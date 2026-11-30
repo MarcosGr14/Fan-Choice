@@ -1,15 +1,18 @@
+import type { DailyLuckRoll } from '../types/dailyLuck';
+import { sumLuckPoints } from './dailyLuck';
 import { dailyIdolPoints } from '../data/voteRules';
 import { IDOLS } from '../data/idols';
 import type { IdolRankings, IdolSubmission } from '../types/idols';
 import type { PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from './periodicVoting';
 
-export function rankIdols(submissions: IdolSubmission[], seasonId: string, onlySubmitted = false, periodic: PeriodicSubmission[] = []): IdolRankings {
+export function rankIdols(submissions: IdolSubmission[], seasonId: string, onlySubmitted = false, periodic: PeriodicSubmission[] = [], luck: DailyLuckRoll[] = []): IdolRankings {
+  const luckPoints = sumLuckPoints(luck, seasonId, 'idol');
   const submittedIds = onlySubmitted
-    ? new Set([...submissions.filter(submission => submission.seasonId === seasonId).flatMap(submission => submission.idolIds),...periodic.filter(v=>v.seasonId===seasonId&&v.kind.endsWith('idols')).flatMap(v=>[...v.selections.male,...v.selections.female])])
+    ? new Set([...submissions.filter(submission => submission.seasonId === seasonId).flatMap(submission => submission.idolIds),...periodic.filter(v=>v.seasonId===seasonId&&v.kind.endsWith('idols')).flatMap(v=>[...v.selections.male,...v.selections.female]), ...luckPoints.keys()])
     : null;
   const rows = IDOLS.filter(idol => !submittedIds || submittedIds.has(idol.id))
-    .map(idol => ({...idol, points:0, favoritePoints:0, votePoints:0, periodicPoints:0, firstPlaces:0, rank:0}));
+    .map(idol => ({...idol, points:0, favoritePoints:0, votePoints:0, periodicPoints:0, luckPoints:0, firstPlaces:0, rank:0}));
   const byId = new Map(rows.map(row => [row.id,row]));
   for (const submission of submissions) {
     if (submission.seasonId !== seasonId) continue;
@@ -25,6 +28,10 @@ export function rankIdols(submissions: IdolSubmission[], seasonId: string, onlyS
     for (const {id,points} of periodicPoints(periodic,seasonId,kind,rows.filter(r=>r.category===category).map(r=>r.id),category)) {
       const row=byId.get(id); if(row){row.periodicPoints=(row.periodicPoints||0)+points;row.points+=points;}
     }
+  }
+  for (const [id, points] of luckPoints) {
+    const row = byId.get(id);
+    if (row) { row.luckPoints = points; row.points += points; }
   }
   // Stable final tiebreak guarantees one winner per category, never across categories.
   const sort = (category: 'male' | 'female') => rows.filter(r => r.category===category)

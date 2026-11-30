@@ -64,7 +64,7 @@ function ArtistEntry({ row, rank, maxVotes, maxStreams, compact = false }: { row
   return <motion.li layout="position" layoutId={`artist-${row.artist.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`ranking-artist-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-artist-compact' : ''}`}>
     <span className="ranking-entry-position">{String(rank).padStart(2, '0')}</span>
     <Portrait src={image} name={row.artist.displayName} initials={initials} priority={rank <= 3} />
-    <div className="ranking-entry-name"><h3>{row.artist.displayName}</h3><p>{row.artist.artistType === 'group' ? 'Grupo' : 'Solista'} · {row.artist.originCountry}</p><span className={`ranking-movement ${row.isNewEntry || row.rankDelta > 0 ? 'is-up' : row.rankDelta < 0 ? 'is-down' : ''}`}>{row.isNewEntry ? 'Nuevo' : row.rankDelta > 0 ? <><ArrowUp size={12} /> {row.rankDelta}</> : row.rankDelta < 0 ? <><ArrowDown size={12} /> {Math.abs(row.rankDelta)}</> : 'Sin cambio'}</span></div>
+    <div className="ranking-entry-name"><h3>{row.artist.displayName}</h3><p>{row.artist.artistType === 'group' ? 'Grupo' : 'Solista'} · {row.artist.originCountry}</p><span className={`ranking-movement ${row.isNewEntry || row.rankDelta > 0 ? 'is-up' : row.rankDelta < 0 ? 'is-down' : ''}`}>{row.isNewEntry ? 'Nuevo' : row.rankDelta > 0 ? <><ArrowUp size={12} /> {row.rankDelta}</> : row.rankDelta < 0 ? <><ArrowDown size={12} /> {Math.abs(row.rankDelta)}</> : 'Sin cambio'}</span>{!!row.luckPoints && <p className="ranking-luck">Suerte diaria +{format(row.luckPoints)}</p>}</div>
     <VoteBars row={row} maxVotes={maxVotes} maxStreams={maxStreams} />
     <div className="ranking-total"><span>Puntos</span><strong><AnimatedNumber value={row.cumulativePoints} /></strong></div>
   </motion.li>;
@@ -87,7 +87,7 @@ function IdolEntry({ idol, rank, compact = false }: { idol: IdolStanding; rank: 
   return <motion.li layout="position" layoutId={`idol-${idol.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`ranking-idol-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-idol-compact' : ''}`}>
     <span className="ranking-entry-position">{String(rank).padStart(2, '0')}</span>
     <IdolPortrait idol={idol} priority={rank <= 3} />
-    <div className="ranking-entry-name"><h3>{idol.name}</h3><p>{idol.group}</p>{rank === 1 && <span className="ranking-movement">{idol.points > 0 ? 'Líder actual' : 'Aún sin votos'}</span>}</div>
+    <div className="ranking-entry-name"><h3>{idol.name}</h3><p>{idol.group}</p>{rank === 1 && <span className="ranking-movement">{idol.points > 0 ? 'Líder actual' : 'Aún sin votos'}</span>}{!!idol.luckPoints && <p className="ranking-luck">Suerte diaria +{format(idol.luckPoints)}</p>}</div>
     <div className="ranking-idol-breakdown"><span>Favoritos <strong>{format(idol.favoritePoints)}</strong></span><span>Votos <strong>{format(idol.votePoints)}</strong></span><span>Mega voto <strong>{format(idol.periodicPoints || 0)}</strong></span></div>
     <div className="ranking-total"><span>Puntos</span><strong><AnimatedNumber value={idol.points} /></strong></div>
   </motion.li>;

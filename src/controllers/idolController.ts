@@ -13,7 +13,7 @@ export function overview(req: Request, res: Response) {
   res.setHeader('Cache-Control','no-store');
   return res.json({season:season || null, catalog:IDOLS, competitionDate:today(),
     seasons:leagueStore.getAllSeasons().filter(s=>s.status !== 'draft'),
-    rankings:frozen || rankIdols(leagueStore.idolSubmissions,season?.id || '',season?.status==='archived',leagueStore.periodicSubmissions)});
+    rankings:frozen || rankIdols(leagueStore.idolSubmissions,season?.id || '',season?.status==='archived',leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls)});
 }
 export function status(req: AuthenticatedRequest, res: Response) {
   const season = leagueStore.getActiveSeason();

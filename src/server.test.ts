@@ -4,6 +4,7 @@
 
 import { app } from './server';
 import http from 'http';
+import { dailyLuckGroups, type DailyLuckStatus, type LuckSelections } from './types/dailyLuck';
 
 export async function runApiIntegrationTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
@@ -202,6 +203,47 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
       }),
     });
     assert(dupSubmitRes.status === 400, 'PUT /api/v1/votes/ballot with duplicate artist must return 400');
+
+    const luckUrl = `${baseUrl}/api/v1/daily-luck`;
+    const luckHeaders = {'Content-Type':'application/json', Authorization:`Bearer ${samToken}`};
+    assert((await fetch(luckUrl)).status === 401, 'Daily luck requires authentication');
+    const status: DailyLuckStatus = await (await fetch(luckUrl, {headers:luckHeaders})).json();
+    assert(status.canRoll && !status.roll, 'The participant starts with one unplayed daily roll');
+    function postLuck(action: string, body: object) {
+      return fetch(`${luckUrl}/${action}`, {method:'POST', headers:luckHeaders, body:JSON.stringify(body)});
+    }
+    const ticket = {date:status.date, seasonId:status.seasonId};
+    assert((await postLuck('roll', {...ticket,date:'2000-01-01'})).status === 409, 'Yesterday’s form cannot roll today');
+    const simultaneous = await Promise.all([postLuck('roll',ticket),postLuck('roll',ticket)]);
+    const plays: DailyLuckStatus[] = await Promise.all(simultaneous.map(res=>res.json()));
+    assert(simultaneous.every(res=>res.ok) && Boolean(plays[0].roll) &&
+      JSON.stringify(plays[0].roll)===JSON.stringify(plays[1].roll), 'Concurrent rolls return the same stored result');
+    const chosen = Object.fromEntries(dailyLuckGroups.map(({key,count}) =>
+      [key,status.catalog[key].slice(0,count).map(item=>item.id)])) as LuckSelections;
+    if (plays[0].canChoose) {
+      assert((await postLuck('choose', {...ticket,selections:{...chosen,maleIdols:[chosen.maleIdols[0],chosen.maleIdols[0]]}})).status === 400,
+        'Winning selection rejects duplicate idols');
+      const claims = await Promise.all([postLuck('choose',{...ticket,selections:chosen}),postLuck('choose',{...ticket,selections:chosen})]);
+      assert(claims.map(res=>res.status).sort().join(',')==='200,409','Only one concurrent claim is accepted');
+    } else {
+      assert(Boolean(plays[0].roll?.selections),'A losing roll assigns its points immediately');
+      assert((await postLuck('choose',{...ticket,selections:chosen})).status===409,'A losing roll cannot choose recipients');
+    }
+    const finalLuck: DailyLuckStatus = await (await fetch(luckUrl,{headers:luckHeaders})).json();
+    const awarded = finalLuck.roll?.selections;
+    assert(!finalLuck.canRoll && !finalLuck.canChoose && dailyLuckGroups.every(({key,count})=>
+      awarded?.[key].length===count && new Set(awarded[key]).size===count &&
+      awarded[key].every(id=>status.catalog[key].some(item=>item.id===id))),
+      'Reload shows six unique eligible selections in the correct categories');
+    const [scoresAfterLuck,idolsAfterLuck] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/league/overview`).then(res=>res.json()),
+      fetch(`${baseUrl}/api/v1/idols`).then(res=>res.json()),
+    ]);
+    assert(Boolean(awarded) && dailyLuckGroups.every(({key,kind,category})=>
+      awarded?.[key].every(id=>kind==='artist'
+        ? scoresAfterLuck.standings[`${category}Stats`].find((row:any)=>row.artist.id===id)?.luckPoints===20
+        : idolsAfterLuck.rankings[category].find((row:any)=>row.id===id)?.luckPoints===10)),
+      'Daily luck points are credited exactly once in both rankings');
 
     // 11. Archive List
     const archiveRes = await fetch(`${baseUrl}/api/v1/archive/seasons`);

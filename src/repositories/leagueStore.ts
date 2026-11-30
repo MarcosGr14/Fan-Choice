@@ -1,3 +1,5 @@
+import type { DailyLuckRoll } from '../types/dailyLuck';
+import { sumLuckPoints } from '../services/dailyLuck';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
 // ==============================================================================
@@ -38,6 +40,8 @@ import { PostgresPersistence } from './postgresPersistence';
 export class LeagueStore {
   public idolSubmissions: IdolSubmission[] = [];
   public periodicSubmissions: PeriodicSubmission[] = [];
+  public dailyLuckRolls: DailyLuckRoll[] = [];
+  public dailyLuckAvailable = true;
   public participants: Map<string, Participant & { passwordHash: string }> = new Map();
   public artists: Map<string, Artist> = new Map();
   public seasons: Map<string, Season> = new Map();
@@ -127,6 +131,9 @@ export class LeagueStore {
       const idolSubmissions = await persistence.loadIdolSubmissions();
       this.idolSubmissions = idolSubmissions;
       this.periodicSubmissions = await persistence.loadPeriodicSubmissions();
+      const dailyLuck = await persistence.loadDailyLuckRolls();
+      this.dailyLuckAvailable = dailyLuck !== null;
+      this.dailyLuckRolls = dailyLuck ?? [];
 
       // Reemplazar por completo el estado de ejemplo
       this.participants.clear();
@@ -197,6 +204,19 @@ export class LeagueStore {
   async savePeriodicSubmission(submission: PeriodicSubmission) {
     if (this.persistence) await this.persistence.savePeriodicSubmission(submission);
     this.periodicSubmissions.push(submission);
+  }
+
+  async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {
+    if (this.persistence) await this.persistence.saveDailyLuckRoll(roll);
+    this.dailyLuckRolls.push(roll);
+  }
+
+  async claimDailyLuckRoll(roll: DailyLuckRoll): Promise<boolean> {
+    const index = this.dailyLuckRolls.findIndex(item => item.participantId === roll.participantId &&
+      item.seasonId === roll.seasonId && item.date === roll.date && item.face >= 4 && !item.selections);
+    if (index < 0 || (this.persistence && !await this.persistence.claimDailyLuckRoll(roll))) return false;
+    this.dailyLuckRolls[index] = roll;
+    return true;
   }
 
   async createSeasonPersisted(season: Season) {
@@ -462,6 +482,15 @@ export class LeagueStore {
         for (const {id,points} of periodicPoints(this.periodicSubmissions,activeSeason.id,kind,ids,category,undefined,endDate)) {
           const stats=statsMap.get(id); if(stats&&points){stats.cumulativePoints+=points;stats.cumulativeVotePoints+=points;}
         }
+      }
+    }
+
+    if (activeSeason) {
+      for (const [id, points] of sumLuckPoints(this.dailyLuckRolls, activeSeason.id, 'artist', endDate)) {
+        const stats = statsMap.get(id);
+        if (!stats) continue;
+        stats.luckPoints = points;
+        stats.cumulativePoints += points;
       }
     }
 

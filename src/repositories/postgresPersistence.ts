@@ -1,3 +1,4 @@
+import type { DailyLuckRoll } from '../types/dailyLuck';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: CAPA DE PERSISTENCIA EN POSTGRES (SUPABASE)
@@ -98,6 +99,40 @@ export class PostgresPersistence {
   async savePeriodicSubmission(s: PeriodicSubmission) {
     await this.pool.query('INSERT INTO periodic_submissions (season_id,participant_id,kind,period_key,submitted_date,selections,scoring_version) VALUES ($1,$2,$3,$4,$5,$6,$7)',
       [s.seasonId,s.participantId,s.kind,s.periodKey,s.submittedDate,JSON.stringify(s.selections),s.scoringVersion ?? 1]);
+  }
+
+  async loadDailyLuckRolls(): Promise<DailyLuckRoll[] | null> {
+    try {
+      const { rows } = await this.pool.query(
+        'SELECT season_id,participant_id,competition_date,face,selections,artist_points,idol_points FROM daily_luck_rolls'
+      );
+      return rows.map(row => ({
+        seasonId:row.season_id, participantId:row.participant_id, date:row.competition_date,
+        face:row.face, selections:row.selections, artistPoints:row.artist_points, idolPoints:row.idol_points,
+      }));
+    } catch (error: any) {
+      if (error.code === '42P01') return null;
+      throw error;
+    }
+  }
+
+  async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO daily_luck_rolls
+         (season_id,participant_id,competition_date,face,selections,artist_points,idol_points)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [roll.seasonId, roll.participantId, roll.date, roll.face,
+        roll.selections ? JSON.stringify(roll.selections) : null, roll.artistPoints, roll.idolPoints]
+    );
+  }
+
+  async claimDailyLuckRoll(roll: DailyLuckRoll): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE daily_luck_rolls SET selections=$4
+       WHERE season_id=$1 AND participant_id=$2 AND competition_date=$3 AND face>=4 AND selections IS NULL`,
+      [roll.seasonId, roll.participantId, roll.date, JSON.stringify(roll.selections)]
+    );
+    return result.rowCount === 1;
   }
 
   async loadArchives(): Promise<ArchivedSeasonRecord[]> {

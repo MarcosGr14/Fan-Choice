@@ -1,3 +1,4 @@
+import * as dailyLuckController from '../controllers/dailyLuckController';
 import * as idolController from '../controllers/idolController';
 import * as periodicController from '../controllers/periodicController';
 // ==============================================================================
@@ -48,6 +49,10 @@ router.post('/idols/votes', authenticate, rateLimiter(30, 60000), idolController
 router.get('/periodic', periodicController.catalog);
 router.get('/periodic/me', authenticate, periodicController.mine);
 router.post('/periodic/votes', authenticate, rateLimiter(20, 60000), periodicController.submit);
+router.get('/daily-luck', authenticate, dailyLuckController.status);
+router.post('/daily-luck/:action(roll|choose)', authenticate, rateLimiter(20, 60000), (req, res, next) => {
+  void dailyLuckController.mutate(req, res, req.params.action === 'roll' ? 'roll' : 'choose').catch(next);
+});
 
 // --- 5. HISTORICAL ARCHIVE ---
 router.get('/archive/seasons', archiveController.listArchivedSeasons);

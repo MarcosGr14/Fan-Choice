@@ -831,3 +831,32 @@
  .nav-tab,.category-tab,.ranking-board-switch button,.ranking-category-switch button,.history-table tr,.vote-confirmation[open] { animation:none!important;transition:none!important; }
  .ranking-artist-entry,.ranking-idol-entry { will-change:auto; }
 }
+
+/* Suerte diaria */
+.daily-luck { display:grid; gap:16px; max-width:880px; margin-inline:auto; }
+.daily-luck-intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,auto); align-items:center; gap:24px; }
+.daily-luck-intro h1 { margin:0 0 12px; font-size:clamp(28px,5vw,43px); }
+.daily-luck-intro p,.daily-luck-choices p { margin:0 0 12px; color:var(--muted); }
+.daily-luck-intro p strong { color:var(--text); }
+.daily-luck-face-wrap { display:grid; justify-items:center; gap:9px; text-align:center; }
+.daily-luck-face-wrap small { color:var(--muted); }
+.daily-luck-face { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:6px; width:90px; height:90px; padding:13px; border:1px solid var(--line); border-radius:18px; background:var(--accent); color:var(--page); }
+.daily-luck-face>span { aspect-ratio:1; place-self:stretch; border-radius:50%; }
+.daily-luck-pip { background:currentColor; }
+.daily-luck-reveal { animation:daily-luck-reveal .32s ease-out both; }
+@keyframes daily-luck-reveal { from { transform:translateY(-5px) rotate(-12deg); } to { transform:none; } }
+.daily-luck-choices h2 { margin:0 0 10px; font-size:clamp(22px,4vw,30px); }
+.daily-luck-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-block:14px; }
+.daily-luck-grid fieldset,.daily-luck-grid>div { min-width:0; padding:12px; border:1px solid var(--line); border-radius:12px; }
+.daily-luck-grid legend,.daily-luck-grid h3 { font-weight:650; }
+.daily-luck-grid select { display:block; width:100%; max-width:100%; margin-block:8px 0; }
+.daily-luck-grid li { display:flex; justify-content:space-between; gap:10px; padding-top:7px; }
+.daily-luck-grid li span { overflow-wrap:anywhere; }
+.daily-luck-grid li strong { white-space:nowrap; }
+.ranking-entry-name .ranking-luck { color:var(--text); white-space:normal; }
+@media(max-width:600px) {
+  .daily-luck-intro { grid-template-columns:minmax(0,1fr) 82px; gap:12px; }
+  .daily-luck-face { width:72px; height:72px; padding:10px; }
+  .daily-luck-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) { .daily-luck-reveal { animation:none; } }

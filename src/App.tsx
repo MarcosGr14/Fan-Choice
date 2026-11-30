@@ -19,6 +19,7 @@ import homeBannerSix from './assets/images/fan-choice-banner-06.webp';
 import homeBannerSeven from './assets/images/fan-choice-banner-07.webp';
 
 const IdolLeague = lazy(() => import('./IdolLeague'));
+const DailyLuck = lazy(() => import('./DailyLuck'));
 const PeriodicVoting = lazy(() => import('./PeriodicVoting'));
 const LifetimeHistory = lazy(() => import('./LifetimeHistory').then(module => ({ default: module.LifetimeHistory })));
 
@@ -85,7 +86,7 @@ function ArchivedIdolRankings({rankings}: {rankings?: IdolRankings}) {
         <ol className="idol-ranking">{rows.map(row => <li key={row.id}>
           <span className="rank-position">{String(row.rank).padStart(2,'0')}</span>
           <IdolPortrait idol={row} priority={row.rank<=3}/>
-          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}</small></div>
+          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}</small></div>
           <div className="idol-total"><small>Total</small><strong>{row.points}</strong></div>
         </li>)}</ol>
       </section>;
@@ -247,7 +248,7 @@ export function App() {
         <button className="theme-toggle" type="button" aria-label={theme==='dark'?'Cambiar al tema Día':'Cambiar al tema Noche'} title={theme==='dark'?'Tema Día':'Tema Noche'} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button>
         {user ? <details className="account-menu"><summary aria-label={`Menú de usuario: ${user.displayName}`}><UserRound size={17}/><span>{user.displayName}</span><ChevronDown className="account-chevron" size={15}/></summary><div className="account-menu-panel"><p className="account-menu-name">{user.displayName}</p><span className="account-menu-role">{user.role==='admin'?'Administración':'Participante'}</span>{user.role==='admin'&&<button type="button" onClick={e=>{navigate('admin');e.currentTarget.closest('details')?.removeAttribute('open');}}>Abrir administración <ArrowRight size={15}/></button>}<button type="button" className="account-logout" onClick={e=>{apiClient.setToken(null);setUser(null);setVotes(null);navigate('rankings');setNotice('Sesión cerrada.');e.currentTarget.closest('details')?.removeAttribute('open');}}><LogOut size={15}/> Cerrar sesión</button></div></details> : <button className="login-header-button" onClick={()=>setShowLogin(true)}><UserRound size={16}/> Entrar</button>}
       </div>
-      <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['idols','Idols'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>
+      <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>
     </div></header>
     <main data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
@@ -263,6 +264,7 @@ export function App() {
       {tab==='ranking' && overview && <RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
+      {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} signedIn={!!user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={user?.id||'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}
       {tab==='voting' && <section className={card+' max-w-3xl mx-auto'}><div className="flex justify-between gap-4"><div><p className="text-emerald-300 text-xs uppercase tracking-widest">Votación diaria</p><h1 className="text-3xl font-bold mt-2">Tu voto de artistas</h1><p className="text-neutral-400 mt-2">{date} · Panamá · hasta las 23:59</p></div><Lock className="text-neutral-600"/></div>

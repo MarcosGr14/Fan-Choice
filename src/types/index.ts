@@ -84,6 +84,7 @@ export interface ArtistCumulativeStats {
   artist: Artist;
   cumulativePoints: number;
   cumulativeVotePoints: number;
+  luckPoints?: number;
   cumulativeBonusPoints: number;
   cumulativeStreams: number;
   daysWithPoints: number;

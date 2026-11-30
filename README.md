@@ -23,6 +23,7 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 
 - **Votación diaria de artistas:** de 5 a 10 artistas por categoría. En idols, de 10 a 25.
 - **Mega Voto semanal:** de 10 a 20 artistas y de 10 a 35 idols por categoría, con una puntuación especial para el primer lugar.
+- **Suerte diaria:** una tirada por participante y día. Con 4–6 eliges a quién apoyar. Con 1–3 la app sortea los mismos premios. Un artista por categoría recibe 20 puntos y dos idols por categoría reciben 10 cada uno.
 - **Favorito mensual:** un artista favorito por categoría y selecciones de bias y bias wrecker para idols.
 - **Rankings de temporada:** Top 10 de hombres y mujeres, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
 - **Estadísticas musicales:** reproducciones integradas en la puntuación de artistas y vistas de actividad e historial.

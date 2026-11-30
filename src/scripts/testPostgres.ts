@@ -12,7 +12,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 await pool.query(await readFile('db/migrations/001_initial_schema.sql','utf8'));
 await pool.query(await readFile('db/migrations/002_lifetime_listening.sql','utf8'));
-for (const file of ['004_idol_voting.sql','005_periodic_voting.sql','006_expand_daily_ballots.sql','007_update_daily_scoring.sql','008_version_periodic_scoring.sql']) {
+for (const file of ['004_idol_voting.sql','005_periodic_voting.sql','006_expand_daily_ballots.sql','007_update_daily_scoring.sql','008_version_periodic_scoring.sql','009_daily_luck.sql']) {
   await pool.query(await readFile(`db/migrations/${file}`,'utf8'));
 }
 await pool.query(await readFile('db/seeds/001_seed_initial_data.sql','utf8'));
@@ -124,6 +124,17 @@ try {
     const ballots = await periodicPersistence.loadPeriodicSubmissions();
     check(ballots.find(b=>b.periodKey==='2000-01')?.scoringVersion===1,'Original periodic writes default to old scoring');
     check(ballots.find(b=>b.periodKey==='2000-02')?.scoringVersion===2,'New periodic scoring version survives reload');
+    const roll = {participantId, seasonId:season.id, date:today(), face:4, selections:null, artistPoints:10, idolPoints:5};
+    await periodicPersistence.saveDailyLuckRoll(roll);
+    let duplicateRollRejected = false;
+    try { await periodicPersistence.saveDailyLuckRoll(roll); }
+    catch (error: any) { duplicateRollRejected = error.code === '23505'; }
+    check(duplicateRollRejected, 'PostgreSQL enforces one roll per participant and date');
+    const claim = {...roll, selections:{maleArtists:['a'],femaleArtists:['b'],maleIdols:['c','d'],femaleIdols:['e','f']}};
+    check(await periodicPersistence.claimDailyLuckRoll(claim), 'PostgreSQL stores the first claim');
+    check(!await periodicPersistence.claimDailyLuckRoll(claim), 'PostgreSQL rejects duplicate claims');
+    const rolls = await periodicPersistence.loadDailyLuckRolls();
+    check(rolls?.[0]?.selections?.femaleIdols.join(',') === 'e,f', 'Daily luck selection survives reload');
   } finally {
     await periodicPersistence.close();
   }
