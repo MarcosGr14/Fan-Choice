@@ -1,4 +1,5 @@
 import type { DailyLuckRoll } from '../types/dailyLuck';
+import type { SpecialEventEntry } from '../types/specialEvents';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: CAPA DE PERSISTENCIA EN POSTGRES (SUPABASE)
@@ -114,6 +115,46 @@ export class PostgresPersistence {
       if (error.code === '42P01') return null;
       throw error;
     }
+  }
+
+  async loadSpecialEvents(): Promise<{
+    startsAt: string;
+    birthdays: Record<string, string>;
+    entries: SpecialEventEntry[];
+  } | null> {
+    try {
+      const { rows } = await this.pool.query(`
+        SELECT starts_at,
+          COALESCE((SELECT jsonb_object_agg(participant_id::text, birthday)
+            FROM public.special_event_birthdays), '{}') AS birthdays,
+          COALESCE((SELECT jsonb_agg(jsonb_build_object(
+            'eventId', event_id, 'participantId', participant_id, 'seasonId', season_id,
+            'date', competition_date, 'face', face, 'points', points, 'selections', selections))
+            FROM public.special_event_entries), '[]') AS entries
+        FROM public.special_event_settings WHERE singleton
+      `);
+      const row = rows[0];
+      return row ? { startsAt: new Date(row.starts_at).toISOString(), birthdays: row.birthdays, entries: row.entries } : null;
+    } catch (error: any) {
+      if (error.code === '42P01') return null;
+      throw error;
+    }
+  }
+
+  async saveSpecialEvent(entry: SpecialEventEntry) {
+    const result = await this.pool.query(`
+      INSERT INTO public.special_event_entries
+        (event_id, participant_id, season_id, competition_date, face, selections, points)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT (event_id, participant_id) DO UPDATE SET selections = EXCLUDED.selections
+      WHERE special_event_entries.face >= 4 AND special_event_entries.selections IS NULL
+        AND special_event_entries.season_id = EXCLUDED.season_id
+        AND special_event_entries.face = EXCLUDED.face
+        AND special_event_entries.points = EXCLUDED.points
+        AND EXCLUDED.selections IS NOT NULL
+    `, [entry.eventId, entry.participantId, entry.seasonId, entry.date, entry.face,
+      entry.selections ? JSON.stringify(entry.selections) : null, entry.points]);
+    return result.rowCount === 1;
   }
 
   async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {

@@ -1,26 +1,17 @@
-import { matchesArtistCategory } from '../types/artistCategory';
 import { randomInt } from 'node:crypto';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import { leagueStore } from '../repositories/leagueStore';
 import { IDOLS } from '../data/idols';
 import { today } from '../services/dates';
+import { specialEventCatalog } from '../services/specialEvents';
 import { hasLuckCandidates, randomLuckSelections, validLuckSelections } from '../services/dailyLuck';
-import { dailyLuckPoints, type DailyLuckRoll, type DailyLuckStatus, type LuckCatalog } from '../types/dailyLuck';
+import { dailyLuckPoints, type DailyLuckRoll, type DailyLuckStatus } from '../types/dailyLuck';
 
 function snapshot(participantId: string, date = today()) {
   const season = leagueStore.getActiveSeason();
   const seasonId = season && season.startDate <= date ? season.id : null;
-  const artists = leagueStore.getAllArtists().filter(artist =>
-    artist.isEligible && artist.status === 'approved' && artist.eligibilityEffectiveDate <= date);
-  const artistOptions = (category: 'male' | 'female') => artists.filter(artist => matchesArtistCategory(artist, category))
-    .map(artist => ({ id: artist.id, name: artist.displayName }));
-  const idolOptions = (category: 'male' | 'female') => IDOLS.filter(idol => idol.category === category)
-    .map(idol => ({ id: idol.id, name: idol.name, detail: idol.group }));
-  const catalog: LuckCatalog = {
-    maleArtists: artistOptions('male'), femaleArtists: artistOptions('female'),
-    maleIdols: idolOptions('male'), femaleIdols: idolOptions('female'),
-  };
+  const catalog = specialEventCatalog(leagueStore.getAllArtists(), date);
   const roll = leagueStore.dailyLuckRolls.find(row => row.participantId === participantId && row.date === date);
   const ready = Boolean(seasonId && leagueStore.dailyLuckAvailable && hasLuckCandidates(catalog));
   return { date, seasonId, catalog, roll, canRoll: ready && !roll,

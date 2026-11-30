@@ -7,6 +7,8 @@ import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season } from './types';
 import type { IdolOverview, IdolRankings, IdolStanding } from './types/idols';
 import { IdolPortrait } from './IdolPortrait';
+import { CelebrationNotice, SpecialEventVoting } from './SpecialEvents';
+import type { CatalogCelebration } from './types/specialEvents';
 import type { LifetimeHistoryCache } from './LifetimeHistory';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { RankingsPage } from './RankingsPage';
@@ -25,6 +27,7 @@ const PeriodicVoting = lazy(() => import('./PeriodicVoting'));
 const LifetimeHistory = lazy(() => import('./LifetimeHistory').then(module => ({ default: module.LifetimeHistory })));
 
 type Overview = {
+  celebrations?: CatalogCelebration[];
   season: Season | null;
   standings: { maleStats: ArtistCumulativeStats[]; femaleStats: ArtistCumulativeStats[]; absoluteChampion: ArtistCumulativeStats | null };
   syncStatus: { lastSyncTimestamp: string; isMockProvider: boolean; status: string; totalRecords: number };
@@ -87,7 +90,7 @@ function ArchivedIdolRankings({rankings}: {rankings?: IdolRankings}) {
         <ol className="idol-ranking">{rows.map(row => <li key={row.id}>
           <span className="rank-position">{String(row.rank).padStart(2,'0')}</span>
           <IdolPortrait idol={row} priority={row.rank<=3}/>
-          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}</small></div>
+          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}{!!row.eventPoints && ` · Eventos ${row.eventPoints}`}</small></div>
           <div className="idol-total"><small>Total</small><strong>{row.points}</strong></div>
         </li>)}</ol>
       </section>;
@@ -254,6 +257,7 @@ export function App() {
     <main data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
       {notice && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 p-4 flex items-center gap-2"><CheckCircle2 size={18}/>{notice}</p>}
+      <CelebrationNotice events={overview?.celebrations} canPrompt={!showLogin && !voteConfirmation}/>
       {!overview && tab==='rankings' && !error && <LoadingSkeleton hero/>}
       {tab==='rankings' && overview && <>
       <section className="season-hero season-hero-premium" aria-roledescription="carrusel" aria-label="Destacados de la temporada"><img src={homeSlides[heroSlide].src} alt="" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="hero-image"/><div className="hero-content"><p className="eyebrow"><Sparkles size={14}/> Fan Choice · Music Awards</p><h1>Fan Choice <span>Awards</span></h1><p className="hero-season-name">{season?.name || 'Entre temporadas'}</p><p className="hero-caption">{homeSlides[heroSlide].artistName} · Foto destacada · K-pop & J-pop</p><div className="hero-actions"><button className={button} onClick={()=>navigate('voting')}>Votar ahora <ArrowRight size={16}/></button><button className="hero-secondary-action" onClick={()=>navigate('idols')}>Explorar idols</button></div></div><div className="hero-side-note"><div className="season-seal"><span>SEASON</span><strong>02</strong><span>{season?.status==='active'?'EN VIVO':'AWARDS'}</span></div><div className="hero-stat"><Users size={17}/><span><strong>{artists.length}</strong> artistas</span></div></div>{homeSlides.length > 1 && <div className="hero-carousel-controls" aria-label="Controles de destacados"><span>{String(heroSlide + 1).padStart(2,'0')} <i/> {String(homeSlides.length).padStart(2,'0')}</span><button type="button" aria-label="Imagen anterior" onClick={()=>setHeroSlide(current=>(current-1+homeSlides.length)%homeSlides.length)}><ArrowLeft size={16}/></button><button type="button" aria-label="Siguiente imagen" onClick={()=>setHeroSlide(current=>(current+1)%homeSlides.length)}><ArrowRight size={16}/></button></div>}<span className="hero-watermark" aria-hidden="true">FC</span><div className="hero-bottomline"><span><i/> {season?.status==='active'?'Temporada activa · en vivo':'Ranking de temporada'}</span><span>Panamá · K-pop · J-pop</span></div></section>
@@ -262,6 +266,8 @@ export function App() {
           <IdolWinnerCard category="male" winner={idolOverview?.rankings.male[0]}/><IdolWinnerCard category="female" winner={idolOverview?.rankings.female[0]}/>
         </div></section>
       </>}
+      {(tab==='rankings' || tab==='luck') && user && <SpecialEventVoting key={user.id} signedIn
+        onSaved={()=>{ void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
       {tab==='ranking' && overview && <RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}

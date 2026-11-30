@@ -6,6 +6,8 @@ process.env.USE_MOCK_LISTENING_DATA = 'true';
 const { runRegressionTests } = await import('../services/regressions.test');
 const { runPeriodicVotingTests } = await import('../services/periodicVoting.test');
 await runRegressionTests();
+const { runSpecialEventTests } = await import('../services/specialEvents.test');
+await runSpecialEventTests();
 const { runScoringEngineTests } = await import('../engine/scoringEngine.test');
 const { runDomainServicesTests } = await import('../services/services.test');
 const { runApiIntegrationTests } = await import('../server.test');

@@ -19,6 +19,13 @@ await pool.query(await readFile('db/seeds/001_seed_initial_data.sql','utf8'));
 const mixedMigration = await readFile('db/migrations/010_mixed_groups_and_artist_catalog.sql','utf8');
 await pool.query(mixedMigration);
 await pool.query(mixedMigration);
+const eventMigration = await readFile('db/migrations/011_special_events.sql','utf8');
+await pool.query(eventMigration);
+const firstActivation = (await pool.query('SELECT starts_at FROM special_event_settings')).rows[0].starts_at;
+await pool.query(eventMigration);
+if (+firstActivation !== +(await pool.query('SELECT starts_at FROM special_event_settings')).rows[0].starts_at) {
+  throw new Error('Reapplying event migration changed the activation time');
+}
 // The backfill below spans yesterday and today in the league timezone.
 await pool.query('UPDATE seasons SET start_date=$1::date-1', [today()]);
 await pool.query('UPDATE artists_catalog SET eligibility_effective_date=$1::date-1', [today()]);
@@ -144,6 +151,16 @@ try {
     const claim = {...roll, selections:{maleArtists:['a'],femaleArtists:['b'],maleIdols:['c','d'],femaleIdols:['e','f']}};
     check(await periodicPersistence.claimDailyLuckRoll(claim), 'PostgreSQL stores the first claim');
     check(!await periodicPersistence.claimDailyLuckRoll(claim), 'PostgreSQL rejects duplicate claims');
+    const specialRoll = { participantId, seasonId: season.id, eventId: 'holiday:2026-12-24',
+      date: '2026-12-24', face: 4, selections: null, points: 80 };
+    check(await periodicPersistence.saveSpecialEvent(specialRoll), 'PostgreSQL stores the special roll');
+    check(!await periodicPersistence.saveSpecialEvent(specialRoll), 'PostgreSQL rejects a duplicate special roll');
+    check(await periodicPersistence.saveSpecialEvent({ ...specialRoll, selections: claim.selections }), 'Winner claims the special roll');
+    check(!await periodicPersistence.saveSpecialEvent({ ...specialRoll, selections: claim.selections }), 'Special roll cannot be claimed twice');
+    await pool.query("INSERT INTO special_event_birthdays VALUES ($1, DATE '2000-02-20')", [participantId]);
+    const events = await periodicPersistence.loadSpecialEvents();
+    check(events?.birthdays[participantId] === '2000-02-20' &&
+      events.entries[0].selections?.maleArtists[0] === 'a', 'Special selections and birthday settings can be reloaded');
     const rolls = await periodicPersistence.loadDailyLuckRolls();
     check(rolls?.[0]?.selections?.femaleIdols.join(',') === 'e,f', 'Daily luck selection survives reload');
   } finally {

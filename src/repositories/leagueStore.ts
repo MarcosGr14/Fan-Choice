@@ -1,6 +1,8 @@
 import { matchesArtistCategory } from '../types/artistCategory';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
+import { catalogCelebrations, eventDay, eventEntryPoints } from '../services/specialEvents';
+import type { SpecialEventEntry } from '../types/specialEvents';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
 // ==============================================================================
@@ -43,6 +45,9 @@ export class LeagueStore {
   public periodicSubmissions: PeriodicSubmission[] = [];
   public dailyLuckRolls: DailyLuckRoll[] = [];
   public dailyLuckAvailable = true;
+  public specialEventsStartsAt: string | null = new Date().toISOString();
+  public specialEventBirthdays: Record<string, string> = {};
+  public specialEventEntries: SpecialEventEntry[] = [];
   public participants: Map<string, Participant & { passwordHash: string }> = new Map();
   public artists: Map<string, Artist> = new Map();
   public seasons: Map<string, Season> = new Map();
@@ -135,6 +140,10 @@ export class LeagueStore {
       const dailyLuck = await persistence.loadDailyLuckRolls();
       this.dailyLuckAvailable = dailyLuck !== null;
       this.dailyLuckRolls = dailyLuck ?? [];
+      const specialEvents = await persistence.loadSpecialEvents();
+      this.specialEventsStartsAt = specialEvents?.startsAt ?? null;
+      this.specialEventBirthdays = specialEvents?.birthdays ?? {};
+      this.specialEventEntries = specialEvents?.entries ?? [];
 
       // Reemplazar por completo el estado de ejemplo
       this.participants.clear();
@@ -210,6 +219,29 @@ export class LeagueStore {
   async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {
     if (this.persistence) await this.persistence.saveDailyLuckRoll(roll);
     this.dailyLuckRolls.push(roll);
+  }
+
+  async saveSpecialEvent(entry: SpecialEventEntry): Promise<boolean> {
+    const existing = this.specialEventEntries.findIndex(row =>
+      row.eventId === entry.eventId && row.participantId === entry.participantId);
+    if (existing >= 0) {
+      const row = this.specialEventEntries[existing];
+      if (row.face === null || row.face < 4 || row.selections || !entry.selections ||
+          row.face !== entry.face || row.seasonId !== entry.seasonId || row.points !== entry.points) return false;
+    }
+    if (this.persistence && !await this.persistence.saveSpecialEvent(entry)) return false;
+    if (existing < 0) this.specialEventEntries.push(entry);
+    else this.specialEventEntries[existing] = entry;
+    return true;
+  }
+
+  getEventPoints(season: Season | undefined, kind: 'artist' | 'idol', now = new Date(), through?: string) {
+    if (!season) return new Map<string, number>();
+    const points = eventEntryPoints(this.specialEventEntries, season.id, kind, through ?? eventDay(now));
+    for (const event of catalogCelebrations(this.getAllArtists(), season, this.specialEventsStartsAt, now, through)) {
+      if (event.kind === kind) points.set(event.targetId, (points.get(event.targetId) ?? 0) + event.points);
+    }
+    return points;
   }
 
   async claimDailyLuckRoll(roll: DailyLuckRoll): Promise<boolean> {
@@ -413,7 +445,7 @@ export class LeagueStore {
   }
 
   // --- LEAGUE STANDINGS CALCULATION ---
-  computeCumulativeStandings(targetDate?: string): {
+  computeCumulativeStandings(targetDate?: string, now = new Date()): {
     maleStats: ArtistCumulativeStats[];
     femaleStats: ArtistCumulativeStats[];
     absoluteChampion: ArtistCumulativeStats | null;
@@ -422,7 +454,7 @@ export class LeagueStore {
     const activeSeason = this.getActiveSeason();
     const endDate = targetDate || new Intl.DateTimeFormat('en-CA', {
       timeZone: CONFIG.LEAGUE_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(new Date());
+    }).format(now);
 
     const statsMap = new Map<string, ArtistCumulativeStats>();
 
@@ -491,6 +523,12 @@ export class LeagueStore {
         const stats = statsMap.get(id);
         if (!stats) continue;
         stats.luckPoints = points;
+        stats.cumulativePoints += points;
+      }
+      for (const [id, points] of this.getEventPoints(activeSeason, 'artist', now, endDate)) {
+        const stats = statsMap.get(id);
+        if (!stats) continue;
+        stats.eventPoints = points;
         stats.cumulativePoints += points;
       }
     }

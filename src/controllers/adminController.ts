@@ -78,22 +78,27 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
   }
 
   // Calculate final cumulative stats
-  const standings = leagueStore.computeCumulativeStandings();
+  const now = new Date();
+  const standings = leagueStore.computeCumulativeStandings(undefined, now);
 
   try {
     const closure = seasonService.closeSeason(season, {
       seasonId: season.id,
+      closedAt: now.toISOString(),
       adminParticipantId: req.user?.id || 'admin',
       adminDisplayName: req.user?.displayName || 'Admin',
       maleStats: standings.maleStats,
       femaleStats: standings.femaleStats,
       totalVotesCast: [...leagueStore.ballots.values()].filter(b => b.seasonId === season.id).reduce((n,b) => n + b.items.length, 0) + leagueStore.periodicSubmissions.filter(v=>v.seasonId===season.id).reduce((n,v)=>n+v.selections.male.length+v.selections.female.length,0) +
         leagueStore.dailyLuckRolls.filter(roll => roll.seasonId === season.id && roll.selections)
-          .reduce((count, roll) => count + Object.values(roll.selections!).flat().length, 0),
+          .reduce((count, roll) => count + Object.values(roll.selections!).flat().length, 0) +
+        leagueStore.specialEventEntries.filter(entry => entry.seasonId === season.id)
+          .reduce((count, entry) => count + (entry.selections ? Object.values(entry.selections).flat().length : 0), 0),
       totalStreamsLogged: [...new Map([...standings.maleStats, ...standings.femaleStats].map(s=>[s.artist.id,s.cumulativeStreams])).values()].reduce((total, streams)=>total+streams,0),
     });
 
-    closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false, leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls);
+    closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false,
+      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now));
 
     // Update in-memory store
     await leagueStore.archiveSeasonPersisted(closure.archivedRecord, closure.frozenResults);

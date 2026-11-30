@@ -860,3 +860,37 @@
   .daily-luck-grid { grid-template-columns:minmax(0,1fr); }
 }
 @media(prefers-reduced-motion:reduce) { .daily-luck-reveal { animation:none; } }
+
+.special-events { display:grid; gap:16px; }
+.special-event-card { display:grid; gap:14px; }
+.event-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 18px; }
+.event-heading h2 { margin:0; font-size:clamp(20px,3.8vw,29px); }
+.event-heading > strong { color:var(--muted); }
+.event-title,.event-roll-result,.event-celebrations summary { display:flex; align-items:center; gap:10px; }
+.event-roll-result span { font-size:2.5rem; line-height:1; }
+.special-event-card p { margin:0; }
+.special-event-card .league-button { justify-self:start; }
+.special-event-card form,.special-event-card fieldset { display:grid; gap:12px; min-inline-size:0; }
+.event-category-controls,.event-candidates,.event-recipients { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.event-category { min-height:44px; border:1px solid var(--line); border-radius:8px; padding:6px 9px; text-align:start; color:var(--text); }
+.event-category.is-active { outline:2px solid var(--accent); outline-offset:-2px; font-weight:700; }
+.event-category span { margin-inline-start:4px; color:var(--muted); }
+.event-search { display:grid; gap:5px; }
+.event-search input { inline-size:100%; }
+.event-select-all { justify-self:start; font-weight:600; text-decoration:underline; min-height:36px; }
+.event-candidates { max-height:310px; overflow:auto; padding:3px; }
+.event-candidate { display:flex; align-items:center; gap:8px; min-height:44px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
+.event-candidate:focus-within { outline:2px solid var(--accent); }
+.event-candidate:has(input:disabled) { opacity:.58; }
+.event-candidate small,.celebration-list small,.event-recipients span { display:block; color:var(--muted); }
+.event-recipients { list-style:none; padding:0; margin:0; overflow-wrap:anywhere; }
+.event-celebrations summary { width:fit-content; cursor:pointer; font-weight:700; }
+.event-celebrations summary span { color:var(--muted); }
+.celebration-list { list-style:none; display:grid; gap:10px; margin:14px 0; padding:0; }
+.celebration-list li { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px; overflow-wrap:anywhere; }
+.celebration-list li > strong { white-space:nowrap; }
+.celebration-list .idol-portrait,.celebration-list li > img { width:42px; height:42px; border-radius:10px; object-fit:cover; }
+.event-dialog { width:min(480px,calc(100% - 32px)); max-height:calc(100dvh - 32px); margin:auto; overflow:auto; color:var(--text); }
+.event-dialog .hero-secondary-action { min-height:44px; padding:8px 12px; color:var(--text); }
+.event-dialog::backdrop { background:rgb(0 0 0 / .55); }
+@media (max-width:480px) { .event-candidates,.event-recipients { grid-template-columns:minmax(0,1fr); } }

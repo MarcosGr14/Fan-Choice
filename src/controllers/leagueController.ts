@@ -4,6 +4,7 @@
 
 import { Request, Response } from 'express';
 import { leagueStore } from '../repositories/leagueStore';
+import { catalogCelebrations, todayCelebrations } from '../services/specialEvents';
 import { validDate } from '../services/dates';
 import { CONFIG } from '../config';
 
@@ -13,7 +14,11 @@ export async function getLeagueOverview(req: Request, res: Response) {
   if (targetDate !== undefined && !validDate(targetDate)) return res.status(400).json({success:false,error:'Fecha inválida.'});
 
   const activeSeason = leagueStore.getActiveSeason();
-  const standings = leagueStore.computeCumulativeStandings(targetDate);
+  const now = new Date();
+  const standings = leagueStore.computeCumulativeStandings(targetDate, now);
+  const celebrations = targetDate ? [] : todayCelebrations(
+    catalogCelebrations(leagueStore.getAllArtists(), activeSeason, leagueStore.specialEventsStartsAt, now), now,
+  );
 
   const maleTop10 = standings.maleStats.slice(0, 10).map((s) => ({
     rank: s.currentRank,
@@ -89,6 +94,7 @@ export async function getLeagueOverview(req: Request, res: Response) {
           timezone: CONFIG.LEAGUE_TIMEZONE,
         }
       : null,
+    celebrations,
     absoluteChampion: absoluteChampPayload,
     standings,
     maleTop10,
