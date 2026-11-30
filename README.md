@@ -22,7 +22,7 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 ## Qué ofrece
 
 - **Votación diaria de artistas:** de 5 a 10 artistas por categoría. En idols, de 10 a 25.
-- **Mega Voto semanal:** de 10 a 20 artistas y de 10 a 35 idols por categoría, con una puntuación especial para el primer lugar.
+- **Mega Voto semanal:** de 10 a 15 artistas y de 10 a 35 idols por categoría, con una puntuación especial para el primer lugar.
 - **Suerte diaria:** una tirada por participante y día. Con 4–6 eliges a quién apoyar. Con 1–3 la app sortea los mismos premios. Un artista por categoría recibe 20 puntos y dos idols por categoría reciben 10 cada uno.
 - **Favorito mensual:** un artista favorito por categoría y selecciones de bias y bias wrecker para idols.
 - **Rankings de temporada:** Top 10 de hombres y mujeres, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
@@ -44,7 +44,7 @@ Los rankings de idols se calculan por separado de los artistas y de Spotify. Las
 
 | Votación | Selección por categoría | Puntuación |
 | --- | --- | --- |
-| Mega Voto semanal · artistas | 10–20 | 100 al #1, 65 del #2 al #5, 40 del #6 al #10, 25 del #11 al #15 y 15 del #16 al #20 |
+| Mega Voto semanal · artistas | 10–15 | 100 al #1, 65 del #2 al #5, 40 del #6 al #10 y 25 del #11 al #15 |
 | Mega Voto semanal · idols | 10–35 | 75 al #1, 55 del #2 al #5, 40 del #6 al #10, 30 del #11 al #15, 20 del #16 al #25 y 12 del #26 al #35 |
 | Favorito mensual · artistas | 1 artista | 150 puntos |
 | Bias del mes · idols | Bias y bias wrecker | 150 y 100 puntos, respectivamente |

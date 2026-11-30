@@ -17,11 +17,15 @@ export function runPeriodicVotingTests(){
  assert(periodicPoints(votes,'s','weekly_artists',['a'],'male',undefined,'2026-11-23')[0].points===0,'future submissions stay out of historical standings');
  const artists=Array.from({length:20},(_,i)=>({id:`m${i}`,category:'male',artistType:'group',status:'approved',isEligible:true}));
  const idols=Array.from({length:10},(_,i)=>({id:`i${i}`,category:'female'}));
- assert(validSelections('weekly_artists',{male:artists.map(x=>x.id),female:artists.map(x=>`f${x.id.slice(1)}`)},{artists:[...artists,...artists.map((x,i)=>({...x,id:`f${i}`,category:'female'}))],idols}),'valid weekly artist ballot passes');
+ const artistSelections = {male:artists.slice(0,15).map(x=>x.id),female:artists.slice(0,15).map((_,i)=>`f${i}`)};
  assert(!validSelections('monthly_idols',{male:['i0','i1'],female:['i0','i1']},{artists,idols}),'monthly idol ballot rejects cross-category selection');
  assert(!validSelections('weekly_artists',{male:['m0'],female:[]},{artists,idols}),'incomplete ballot is rejected');
  const soloCatalog=[...artists,...artists.map((x,i)=>({...x,id:`f${i}`,category:'female'}))].map((x,i)=>i===0?{...x,artistType:'soloist'}:x);
- assert(validSelections('weekly_artists',{male:artists.map(x=>x.id),female:artists.map((_,i)=>`f${i}`)},{artists:soloCatalog,idols}),'weekly artist ballots accept approved eligible soloists alongside groups');
+ assert(validSelections('weekly_artists',artistSelections,{artists:soloCatalog,idols}),'weekly artist ballots accept 15 selections including approved eligible soloists');
+ for (const category of ['male','female'] as const) {
+   const oversized = {...artistSelections,[category]:[...artistSelections[category],category==='male'?'m15':'f15']};
+   assert(!validSelections('weekly_artists',oversized,{artists:soloCatalog,idols}),'weekly artist ballots reject 16 selections in either category');
+ }
  const expanded = {...votes[0], selections:{male:artists.map(x=>x.id),female:[]}};
  assert(periodicPoints([expanded],'s','weekly_artists',['m9','m10','m14'],'male').map(x=>x.points).join(',')==='15,10,10','weekly artist positions 11–15 award 10 points');
  assert(scoringVersionForPeriod(votes,'s','weekly_artists','2026-11-23')===1 &&
@@ -30,8 +34,10 @@ export function runPeriodicVotingTests(){
    'All shared weekly artist positions are worth more than daily positions');
  assert(Array.from({length:25},(_,index)=>index+1).every(rank=>pointsForPeriodicPosition('weekly_idols',rank)>dailyIdolPoints(rank)),
    'All shared weekly idol positions are worth more than daily positions');
- assert(pointsForPeriodicPosition('weekly_artists',20)===15 && pointsForPeriodicPosition('weekly_artists',21)===0 &&
-   pointsForPeriodicPosition('weekly_idols',35)===12 && pointsForPeriodicPosition('weekly_idols',36)===0,'Weekly awards stop at the new limits');
+ const previouslySubmitted = {...expanded, scoringVersion: 2 as const};
+ assert(periodicPoints([previouslySubmitted],'s','weekly_artists',['m14','m15','m19'],'male').map(x=>x.points).join(',')==='25,15,15',
+   'Previously submitted weekly artist ballots retain points through position 20');
+ assert(pointsForPeriodicPosition('weekly_idols',35)===12 && pointsForPeriodicPosition('weekly_idols',36)===0,'Weekly idol awards remain unchanged');
  const female=IDOLS.filter(i=>i.category==='female').slice(0,2);
  const monthlyIdol:PeriodicSubmission={seasonId:'s',participantId:'p',kind:'monthly_idols',periodKey:'2026-11',submittedDate:'2026-11-24',selections:{male:[],female:female.map(i=>i.id)}};
  const historicRanking=rankIdols([{

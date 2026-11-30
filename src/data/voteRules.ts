@@ -48,12 +48,14 @@ const periodicPointBands: Record<PeriodicScoringVersion, Record<PeriodicVoteKind
 };
 
 export function getPeriodicRule(kind: PeriodicVoteKind, version: PeriodicScoringVersion = currentPeriodicScoringVersion) {
-  const bands = periodicPointBands[version][kind];
+  const scoringBands = periodicPointBands[version][kind];
+  // Keep the original scoring bands for already submitted ballots.
+  const bands = kind === 'weekly_artists' ? scoringBands.filter(([through]) => through <= 15) : scoringBands;
   const max = bands[bands.length - 1][0];
   return { min: kind.startsWith('weekly_') ? 10 : max, max, bands };
 }
 
-export function pointsForPeriodicPosition(kind: PeriodicVoteKind, position: number, version?: PeriodicScoringVersion): number {
+export function pointsForPeriodicPosition(kind: PeriodicVoteKind, position: number, version: PeriodicScoringVersion = currentPeriodicScoringVersion): number {
   if (!Number.isInteger(position) || position < 1) return 0;
-  return getPeriodicRule(kind, version).bands.find(([through]) => position <= through)?.[1] ?? 0;
+  return periodicPointBands[version][kind].find(([through]) => position <= through)?.[1] ?? 0;
 }
