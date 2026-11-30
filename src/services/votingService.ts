@@ -1,3 +1,4 @@
+import { matchesArtistCategory } from '../types/artistCategory';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: VOTING SERVICE
 // ==============================================================================
@@ -101,7 +102,7 @@ export class VotingService {
         if (!artist.isEligible || artist.status !== 'approved' || artist.eligibilityEffectiveDate > (input.competitionDate || this.getCompetitionDate(input.currentTime))) {
           errors.push(`El artista '${artist.displayName}' no está actualmente elegible para competir.`);
         }
-        if (artist.category !== input.category) {
+        if (!matchesArtistCategory(artist, input.category)) {
           errors.push(
             `Conflicto de categoría: el artista '${artist.displayName}' pertenece a '${artist.category}', pero se vota en '${input.category}'.`
           );

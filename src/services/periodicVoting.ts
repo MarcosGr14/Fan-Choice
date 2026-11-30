@@ -1,3 +1,4 @@
+import { matchesArtistCategory } from '../types/artistCategory';
 import { currentPeriodicScoringVersion, getPeriodicRule, pointsForPeriodicPosition, validVoteCount, type PeriodicScoringVersion } from '../data/voteRules';
 import type { PeriodicSubmission, PeriodicVoteKind } from '../types/idols';
 import { today } from './dates';
@@ -29,15 +30,15 @@ export function periodicPoints(rows: PeriodicSubmission[], seasonId: string, kin
   return targetIds.map(id=>({id,points:totals.get(id)||0}));
 }
 
-export function validSelections(kind: PeriodicVoteKind, selections: unknown, catalogs: {artists:{id:string;category:string;status?:string;isEligible?:boolean;artistType?:string}[];idols:{id:string;category:string}[]}, version?: PeriodicScoringVersion) {
+export function validSelections(kind: PeriodicVoteKind, selections: unknown, catalogs: {artists:{id:string;category:string;status?:string;isEligible?:boolean;artistType?:string;groupType?:string}[];idols:{id:string;category:string}[]}, version?: PeriodicScoringVersion) {
   if (!selections || typeof selections!=='object') return false;
   const value=selections as {male?:unknown;female?:unknown};
   for (const category of ['male','female'] as const) {
     const ids=value[category];
     const isArtist=kind.endsWith('artists');
     if(!Array.isArray(ids)||!validVoteCount(ids.length, getPeriodicRule(kind, version))||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length) return false;
-    const catalog: {id:string;category:string;status?:string;isEligible?:boolean;artistType?:string}[]=isArtist?catalogs.artists:catalogs.idols;
-    if(ids.some(id=>!catalog.some(item=>item.id===id&&item.category===category&&(!isArtist||(item.status==='approved'&&item.isEligible)))))return false;
+    const catalog: {id:string;category:string;status?:string;isEligible?:boolean;artistType?:string;groupType?:string}[]=isArtist?catalogs.artists:catalogs.idols;
+    if(ids.some(id=>!catalog.some(item=>item.id===id&&(isArtist ? matchesArtistCategory(item, category) : item.category===category)&&(!isArtist||(item.status==='approved'&&item.isEligible)))))return false;
   }
   return true;
 }

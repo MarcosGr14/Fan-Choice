@@ -17,7 +17,7 @@
 
 Fan Choice Awards convierte la participación de los fans en una competencia musical por temporadas. Reúne votos diarios y especiales, posiciones de ranking y reproducciones en una experiencia web adaptable a computadoras y celulares.
 
-Cada temporada mantiene clasificaciones independientes para artistas hombres, artistas mujeres e idols. Los resultados de una temporada cerrada se conservan en el archivo para consultar sus ganadores y rankings.
+Cada temporada mantiene clasificaciones independientes para artistas hombres, artistas mujeres e idols. Los resultados de una temporada cerrada se conservan en el archivo para consultar sus ganadores y rankings. Los grupos mixtos se pueden votar en ambas categorías. Comparten un total que incluye los votos de las dos categorías, con un único registro de reproducciones.
 
 ## Qué ofrece
 

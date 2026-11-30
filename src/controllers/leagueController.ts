@@ -58,7 +58,7 @@ export async function getLeagueOverview(req: Request, res: Response) {
   if (standings.absoluteChampion) {
     const champ = standings.absoluteChampion;
     const allRanked = [...standings.maleStats, ...standings.femaleStats].sort((a, b) => b.cumulativePoints - a.cumulativePoints);
-    const runnerUp = allRanked[1];
+    const runnerUp = allRanked.find(row => row.artist.id !== champ.artist.id);
     const leadMargin = runnerUp ? champ.cumulativePoints - runnerUp.cumulativePoints : 0;
 
     absoluteChampPayload = {
@@ -76,7 +76,7 @@ export async function getLeagueOverview(req: Request, res: Response) {
   const allCurrent = [...standings.maleStats, ...standings.femaleStats];
   const biggestGainer = [...allCurrent].sort((a, b) => b.rankDelta - a.rankDelta)[0];
   const topDaily = [...allCurrent].sort((a, b) => b.todayPoints - a.todayPoints)[0];
-  const newEntries = allCurrent.filter((s) => s.isNewEntry).map((s) => s.artist);
+  const newEntries = [...new Map(allCurrent.filter(s=>s.isNewEntry).map(s=>[s.artist.id,s.artist])).values()];
 
   return res.status(200).json({
     season: activeSeason

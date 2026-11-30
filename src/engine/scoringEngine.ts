@@ -1,3 +1,4 @@
+import { matchesArtistCategory } from '../types/artistCategory';
 import { dailyArtistPoints } from '../data/voteRules';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: PURE DETERMINISTIC SCORING ENGINE
@@ -104,11 +105,9 @@ export function computeDailyScores(
   for (const artist of artists) {
     if (!artist.isEligible || artist.status !== 'approved' || artist.eligibilityEffectiveDate > competitionDate) continue;
 
-    const voteInfo = artist.category === 'male'
-      ? maleVotes.get(artist.id)
-      : femaleVotes.get(artist.id);
-
-    const votePoints = voteInfo ? voteInfo.votePoints : 0;
+    const votePoints =
+      (matchesArtistCategory(artist, 'male') ? maleVotes.get(artist.id)?.votePoints ?? 0 : 0) +
+      (matchesArtistCategory(artist, 'female') ? femaleVotes.get(artist.id)?.votePoints ?? 0 : 0);
 
     const streamRecord = streamMap.get(artist.spotifyArtistId);
     const combinedStreams = streamRecord ? streamRecord.combinedStreams : 0;

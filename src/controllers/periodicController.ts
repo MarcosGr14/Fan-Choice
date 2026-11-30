@@ -1,3 +1,4 @@
+import { isMixedArtist, matchesArtistCategory } from '../types/artistCategory';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import { leagueStore } from '../repositories/leagueStore';
@@ -17,8 +18,14 @@ export function catalog(_req: AuthenticatedRequest,res:Response) {
     const key=currentPeriod(kind);const votes=leagueStore.periodicSubmissions.filter(v=>v.seasonId===season?.id&&v.kind===kind&&v.periodKey===key);
     const isArtist=kind.endsWith('artists');const catalogItems=isArtist?artists:IDOLS;
     const categoryResults=Object.fromEntries((['male','female'] as const).map(category=>{
-      const ids = catalogItems.filter(item => item.category === category).map(item => item.id);
-      const score = season ? periodicPoints(votes, season.id, kind, ids, category).filter(row => row.points > 0) : [];
+      const eligible = catalogItems.filter(item => isArtist ? matchesArtistCategory(item, category) : item.category === category);
+      const ids = eligible.map(item => item.id);
+      const mixed = eligible.filter(isMixedArtist).map(item => item.id);
+      const otherCategory = category === 'male' ? 'female' : 'male';
+      const shared = new Map(season ? periodicPoints(votes, season.id, kind, mixed, otherCategory)
+        .map(({id,points})=>[id,points]) : []);
+      const score = season ? periodicPoints(votes, season.id, kind, ids, category)
+        .map(({id,points})=>({id,points:points+(shared.get(id)??0)})).filter(row=>row.points>0) : [];
       const ranked=score.map(({id,points})=>{const item=catalogItems.find(candidate=>candidate.id===id);return {item,points,name:item?('displayName' in item?item.displayName:item.name):''};}).filter((entry):entry is {item:NonNullable<typeof entry.item>;points:number;name:string}=>!!entry.item).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name)).slice(0,10).map(({item,points})=>({item,points}));
       return [category,ranked];
     }));return [kind,{periodKey:key,voters:votes.length,...categoryResults}];

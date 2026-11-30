@@ -1,3 +1,4 @@
+import { matchesArtistCategory } from '../types/artistCategory';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
@@ -478,7 +479,7 @@ export class LeagueStore {
     // Periodic votes add season points while keeping listening and daily ballot history intact.
     if (activeSeason) for (const kind of ['weekly_artists','monthly_artists'] as const) {
       for (const category of ['male','female'] as const) {
-        const ids=Array.from(statsMap.values()).filter(s=>s.artist.category===category).map(s=>s.artist.id);
+        const ids=Array.from(statsMap.values()).filter(s=>matchesArtistCategory(s.artist, category)).map(s=>s.artist.id);
         for (const {id,points} of periodicPoints(this.periodicSubmissions,activeSeason.id,kind,ids,category,undefined,endDate)) {
           const stats=statsMap.get(id); if(stats&&points){stats.cumulativePoints+=points;stats.cumulativeVotePoints+=points;}
         }
@@ -505,12 +506,12 @@ export class LeagueStore {
       }
     }
 
-    const maleStatsList = Array.from(statsMap.values()).filter((s) => s.artist.category === 'male');
-    const femaleStatsList = Array.from(statsMap.values()).filter((s) => s.artist.category === 'female');
+    const maleStatsList = Array.from(statsMap.values()).filter((s) => matchesArtistCategory(s.artist, 'male'));
+    const femaleStatsList = Array.from(statsMap.values()).filter((s) => matchesArtistCategory(s.artist, 'female'));
 
     const rankedMale = rankLadder(maleStatsList);
     const rankedFemale = rankLadder(femaleStatsList);
-    const absoluteChampion = determineAbsoluteChampion([...rankedMale, ...rankedFemale]);
+    const absoluteChampion = determineAbsoluteChampion([...statsMap.values()]);
 
     return {
       maleStats: rankedMale,

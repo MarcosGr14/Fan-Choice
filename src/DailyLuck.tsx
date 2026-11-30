@@ -71,7 +71,10 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
     setSelections(previous => ({ ...previous, [key]:previous[key].map((value, position) => position === index ? id : value) }));
   }
 
-  const valid = dailyLuckGroups.every(({key}) => selections[key].every(Boolean) && new Set(selections[key]).size === selections[key].length);
+  const repeatArtist = (key: LuckGroup, id: string) =>
+    (key === 'maleArtists' && selections.femaleArtists.includes(id)) ||
+    (key === 'femaleArtists' && selections.maleArtists.includes(id));
+  const valid = selections.maleArtists[0] !== selections.femaleArtists[0] && dailyLuckGroups.every(({key}) => selections[key].every(Boolean) && new Set(selections[key]).size === selections[key].length);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (valid && data?.canChoose) void play('choose');
@@ -108,7 +111,7 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
             aria-label={`${label}, selección ${index + 1}`} disabled={busy} required
             value={selections[key][index]} onChange={event => choose(key, index, event.target.value)}>
             <option value="">Elige participante</option>
-            {data.catalog[key].map(item => <option key={item.id} value={item.id} disabled={selections[key].some((value, position) => position !== index && value === item.id)}>
+            {data.catalog[key].map(item => <option key={item.id} value={item.id} disabled={repeatArtist(key, item.id) || selections[key].some((value, position) => position !== index && value === item.id)}>
               {item.name}{item.detail ? ` · ${item.detail}` : ''}
             </option>)}
           </select>)}

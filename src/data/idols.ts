@@ -1471,5 +1471,179 @@ export const IDOLS: Idol[] = [
     "name": "Yi Hani",
     "group": "TUIDE",
     "category": "female"
+  },
+  {
+    "id": "babymonster-ruka",
+    "name": "Ruka",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-pharita",
+    "name": "Pharita",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-asa",
+    "name": "Asa",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-ahyeon",
+    "name": "Ahyeon",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-rami",
+    "name": "Rami",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-rora",
+    "name": "Rora",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "babymonster-chiquita",
+    "name": "Chiquita",
+    "group": "BABYMONSTER",
+    "category": "female"
+  },
+  {
+    "id": "niziu-mako",
+    "name": "Mako",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-rio",
+    "name": "Rio",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-maya",
+    "name": "Maya",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-riku",
+    "name": "Riku",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-ayaka",
+    "name": "Ayaka",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-mayuka",
+    "name": "Mayuka",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-rima",
+    "name": "Rima",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-miihi",
+    "name": "Miihi",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "niziu-nina",
+    "name": "Nina",
+    "group": "NiziU",
+    "category": "female"
+  },
+  {
+    "id": "tws-shinyu",
+    "name": "Shinyu",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "tws-dohoon",
+    "name": "Dohoon",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "tws-youngjae",
+    "name": "Youngjae",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "tws-hanjin",
+    "name": "Hanjin",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "tws-jihoon",
+    "name": "Jihoon",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "tws-kyungmin",
+    "name": "Kyungmin",
+    "group": "TWS",
+    "category": "male"
+  },
+  {
+    "id": "kard-j-seph",
+    "name": "J.Seph",
+    "group": "KARD",
+    "category": "male"
+  },
+  {
+    "id": "kard-bm",
+    "name": "BM",
+    "group": "KARD",
+    "category": "male"
+  },
+  {
+    "id": "kard-somin",
+    "name": "Somin",
+    "group": "KARD",
+    "category": "female"
+  },
+  {
+    "id": "kard-jiwoo",
+    "name": "Jiwoo",
+    "group": "KARD",
+    "category": "female"
+  },
+  {
+    "id": "solista-gray",
+    "name": "GRAY",
+    "group": "Solista",
+    "category": "male"
+  },
+  {
+    "id": "solista-jay-park",
+    "name": "Jay Park",
+    "group": "Solista",
+    "category": "male"
+  },
+  {
+    "id": "solista-lee-hi",
+    "name": "Lee Hi",
+    "group": "Solista",
+    "category": "female"
   }
 ];

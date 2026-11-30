@@ -16,6 +16,9 @@ for (const file of ['004_idol_voting.sql','005_periodic_voting.sql','006_expand_
   await pool.query(await readFile(`db/migrations/${file}`,'utf8'));
 }
 await pool.query(await readFile('db/seeds/001_seed_initial_data.sql','utf8'));
+const mixedMigration = await readFile('db/migrations/010_mixed_groups_and_artist_catalog.sql','utf8');
+await pool.query(mixedMigration);
+await pool.query(mixedMigration);
 // The backfill below spans yesterday and today in the league timezone.
 await pool.query('UPDATE seasons SET start_date=$1::date-1', [today()]);
 await pool.query('UPDATE artists_catalog SET eligibility_effective_date=$1::date-1', [today()]);
@@ -110,7 +113,15 @@ try {
   check(created.status===201,'Create next season');
   check((await request('/votes/ballot','PUT',ballot,token)).status===403,'Cannot vote before future season starts');
   check((await request('/league/overview')).data.standings.maleStats.every((s:any)=>s.cumulativePoints===0),'New season starts with zero points');
-  check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='30','Frozen results include all artists');
+  check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='42','Frozen results include all artists and both categories for mixed groups');
+  const frozenMixed = await pool.query(`SELECT a.display_name, sr.category, sr.final_points
+    FROM season_results sr JOIN artists_catalog a ON a.id=sr.artist_id
+    WHERE sr.season_id=$1 AND a.group_type='mixed_group'`, [season.id]);
+  for (const name of ['KARD','ALLDAY PROJECT']) {
+    const rows = frozenMixed.rows.filter(row=>row.display_name===name);
+    check(rows.length===2 && rows[0].category!==rows[1].category && rows[0].final_points===rows[1].final_points,
+      `${name} is archived for both categories with one shared total`);
+  }
   const participantId = admin.data.user.id;
   await pool.query(`INSERT INTO periodic_submissions
     (season_id,participant_id,kind,period_key,submitted_date,selections)

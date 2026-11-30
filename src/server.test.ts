@@ -245,6 +245,36 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
         : idolsAfterLuck.rankings[category].find((row:any)=>row.id===id)?.luckPoints===10)),
       'Daily luck points are credited exactly once in both rankings');
 
+    const beforeMixed = await fetch(`${baseUrl}/api/v1/league/overview`).then(res=>res.json());
+    const artistCatalog = await fetch(`${baseUrl}/api/v1/league/artists`).then(res=>res.json());
+    const kard = artistCatalog.artists.find((artist:any)=>artist.displayName==='KARD');
+    const allday = artistCatalog.artists.find((artist:any)=>artist.displayName==='ALLDAY PROJECT');
+    assert(kard?.groupType==='mixed_group' && allday?.groupType==='mixed_group','KARD and ALLDAY PROJECT each have one mixed catalog identity');
+    const mixedHeaders = {'Content-Type':'application/json',Authorization:`Bearer ${adminToken}`};
+    for (const category of ['male','female'] as const) {
+      const other = artistCatalog.artists.filter((artist:any)=>artist.category===category && artist.groupType!=='mixed_group' && artist.isEligible && artist.status==='approved').slice(0,3);
+      const items = [kard,allday,...other].map((artist:any,index)=>({artistId:artist.id,rankPosition:index+1}));
+      const response = await fetch(`${baseUrl}/api/v1/votes/ballot`, {
+        method:'PUT',headers:mixedHeaders,body:JSON.stringify({category,items}),
+      });
+      assert(response.ok,`Both mixed groups can be selected in the ${category} daily ballot`);
+      const current = await fetch(`${baseUrl}/api/v1/league/overview`).then(res=>res.json());
+      for (const [artist,award] of [[kard,50],[allday,45]] as const) {
+        const baseline = beforeMixed.standings.maleStats.find((item:any)=>item.artist.id===artist.id).cumulativePoints;
+        const expected = baseline + award * (category==='male'?1:2);
+        assert(['maleStats','femaleStats'].every(key=>current.standings[key].find((item:any)=>item.artist.id===artist.id)?.cumulativePoints===expected),
+          `${artist.displayName} totals are identical after the ${category} ballot and each award is counted once`);
+      }
+    }
+    const secondWeekly = await fetch(`${baseUrl}/api/v1/periodic/votes`, {
+      method:'POST',headers:{...mixedHeaders,Authorization:`Bearer ${samToken}`},
+      body:JSON.stringify({...weeklyArtistBody,selections:{male:[kard.id,...maleArtists.slice(0,9)],female:[kard.id,...femaleArtists.slice(0,9)]}}),
+    });
+    assert(secondWeekly.ok,'A weekly ballot may include the same mixed group in both categories');
+    const weeklyMixed = (await fetch(`${baseUrl}/api/v1/periodic`).then(res=>res.json())).results.weekly_artists;
+    assert(['male','female'].every(category=>weeklyMixed[category].find((row:any)=>row.item.id===kard.id)?.points===200),
+      'The mixed group has the same weekly total in both category results');
+
     // 11. Archive List
     const archiveRes = await fetch(`${baseUrl}/api/v1/archive/seasons`);
     assert(archiveRes.status === 200, 'GET /api/v1/archive/seasons must return 200');

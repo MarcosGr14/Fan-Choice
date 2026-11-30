@@ -1,3 +1,4 @@
+import { matchesArtistCategory } from '../types/artistCategory';
 import { randomInt } from 'node:crypto';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../middleware/auth';
@@ -12,7 +13,7 @@ function snapshot(participantId: string, date = today()) {
   const seasonId = season && season.startDate <= date ? season.id : null;
   const artists = leagueStore.getAllArtists().filter(artist =>
     artist.isEligible && artist.status === 'approved' && artist.eligibilityEffectiveDate <= date);
-  const artistOptions = (category: 'male' | 'female') => artists.filter(artist => artist.category === category)
+  const artistOptions = (category: 'male' | 'female') => artists.filter(artist => matchesArtistCategory(artist, category))
     .map(artist => ({ id: artist.id, name: artist.displayName }));
   const idolOptions = (category: 'male' | 'female') => IDOLS.filter(idol => idol.category === category)
     .map(idol => ({ id: idol.id, name: idol.name, detail: idol.group }));
@@ -68,7 +69,7 @@ export async function mutate(req: AuthenticatedRequest, res: Response, action: '
   } else {
     if (!state.roll || !state.canChoose) return res.status(409).json({ error: 'Esta tirada no admite una elección pendiente.' });
     const selections: unknown = req.body?.selections;
-    if (!validLuckSelections(selections, state.catalog)) return res.status(400).json({ error: 'Elige un artista y dos idols distintos por categoría.' });
+    if (!validLuckSelections(selections, state.catalog)) return res.status(400).json({ error: 'Elige un artista y dos idols por categoría, sin repetir participantes en la tirada.' });
     if (!await leagueStore.claimDailyLuckRoll({ ...state.roll, selections })) {
       return res.status(409).json({ error: 'Los puntos de esta tirada ya se repartieron.' });
     }
