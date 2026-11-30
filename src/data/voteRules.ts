@@ -2,13 +2,6 @@ import type { PeriodicVoteKind } from '../types/idols';
 
 export const dailyArtistLimits = { min: 5, max: 10 };
 export const dailyIdolLimits = { min: 10, max: 25 };
-export const periodicLimits = {
-  weekly_artists: { min: 10, max: 15 },
-  weekly_idols: { min: 10, max: 25 },
-  monthly_artists: { min: 1, max: 1 },
-  monthly_idols: { min: 2, max: 2 },
-} satisfies Record<PeriodicVoteKind, { min: number; max: number }>;
-
 export function validVoteCount(count: number, limits: { min: number; max: number }): boolean {
   return count >= limits.min && count <= limits.max;
 }
@@ -34,12 +27,33 @@ export function dailyIdolPoints(
   return 30 - position;
 }
 
-export function pointsForPeriodicPosition(kind: PeriodicVoteKind, position: number): number {
-  if (position < 1 || position > periodicLimits[kind].max) return 0;
-  switch (kind) {
-    case 'weekly_artists': return position === 1 ? 25 : position <= 10 ? 15 : 10;
-    case 'weekly_idols': return position === 1 ? 50 : position <= 10 ? 20 : 8;
-    case 'monthly_artists': return 50;
-    case 'monthly_idols': return position === 1 ? 75 : 50;
-  }
+export const currentPeriodicScoringVersion = 2;
+export type PeriodicScoringVersion = 1 | typeof currentPeriodicScoringVersion;
+
+// Each pair is the last position in the band and its points per selection.
+type PointBand = readonly [through: number, points: number];
+const periodicPointBands: Record<PeriodicScoringVersion, Record<PeriodicVoteKind, readonly PointBand[]>> = {
+  1: {
+    weekly_artists: [[1, 25], [10, 15], [15, 10]],
+    weekly_idols: [[1, 50], [10, 20], [25, 8]],
+    monthly_artists: [[1, 50]],
+    monthly_idols: [[1, 75], [2, 50]],
+  },
+  2: {
+    weekly_artists: [[1, 100], [5, 65], [10, 40], [15, 25], [20, 15]],
+    weekly_idols: [[1, 75], [5, 55], [10, 40], [15, 30], [25, 20], [35, 12]],
+    monthly_artists: [[1, 150]],
+    monthly_idols: [[1, 150], [2, 100]],
+  },
+};
+
+export function getPeriodicRule(kind: PeriodicVoteKind, version: PeriodicScoringVersion = currentPeriodicScoringVersion) {
+  const bands = periodicPointBands[version][kind];
+  const max = bands[bands.length - 1][0];
+  return { min: kind.startsWith('weekly_') ? 10 : max, max, bands };
+}
+
+export function pointsForPeriodicPosition(kind: PeriodicVoteKind, position: number, version?: PeriodicScoringVersion): number {
+  if (!Number.isInteger(position) || position < 1) return 0;
+  return getPeriodicRule(kind, version).bands.find(([through]) => position <= through)?.[1] ?? 0;
 }

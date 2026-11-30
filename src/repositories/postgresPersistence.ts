@@ -90,14 +90,14 @@ export class PostgresPersistence {
 
   async loadPeriodicSubmissions(): Promise<PeriodicSubmission[]> {
     try {
-      const { rows } = await this.pool.query('SELECT season_id,participant_id,kind,period_key,submitted_date,selections,created_at FROM periodic_submissions');
-      return rows.map(r=>({seasonId:r.season_id,participantId:r.participant_id,kind:r.kind,periodKey:r.period_key,submittedDate:r.submitted_date,selections:r.selections,createdAt:isoOrUndefined(r.created_at)}));
+      const { rows } = await this.pool.query('SELECT season_id,participant_id,kind,period_key,submitted_date,selections,created_at,scoring_version FROM periodic_submissions');
+      return rows.map(r=>({seasonId:r.season_id,participantId:r.participant_id,kind:r.kind,periodKey:r.period_key,submittedDate:r.submitted_date,selections:r.selections,createdAt:isoOrUndefined(r.created_at),scoringVersion:r.scoring_version}));
     } catch (error: any) { if(error.code==='42P01') return []; throw error; }
   }
 
   async savePeriodicSubmission(s: PeriodicSubmission) {
-    await this.pool.query('INSERT INTO periodic_submissions (season_id,participant_id,kind,period_key,submitted_date,selections) VALUES ($1,$2,$3,$4,$5,$6)',
-      [s.seasonId,s.participantId,s.kind,s.periodKey,s.submittedDate,JSON.stringify(s.selections)]);
+    await this.pool.query('INSERT INTO periodic_submissions (season_id,participant_id,kind,period_key,submitted_date,selections,scoring_version) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [s.seasonId,s.participantId,s.kind,s.periodKey,s.submittedDate,JSON.stringify(s.selections),s.scoringVersion ?? 1]);
   }
 
   async loadArchives(): Promise<ArchivedSeasonRecord[]> {

@@ -12,7 +12,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 await pool.query(await readFile('db/migrations/001_initial_schema.sql','utf8'));
 await pool.query(await readFile('db/migrations/002_lifetime_listening.sql','utf8'));
-for (const file of ['004_idol_voting.sql','005_periodic_voting.sql','006_expand_daily_ballots.sql','007_update_daily_scoring.sql']) {
+for (const file of ['004_idol_voting.sql','005_periodic_voting.sql','006_expand_daily_ballots.sql','007_update_daily_scoring.sql','008_version_periodic_scoring.sql']) {
   await pool.query(await readFile(`db/migrations/${file}`,'utf8'));
 }
 await pool.query(await readFile('db/seeds/001_seed_initial_data.sql','utf8'));
@@ -111,6 +111,22 @@ try {
   check((await request('/votes/ballot','PUT',ballot,token)).status===403,'Cannot vote before future season starts');
   check((await request('/league/overview')).data.standings.maleStats.every((s:any)=>s.cumulativePoints===0),'New season starts with zero points');
   check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='30','Frozen results include all artists');
+  const participantId = admin.data.user.id;
+  await pool.query(`INSERT INTO periodic_submissions
+    (season_id,participant_id,kind,period_key,submitted_date,selections)
+    VALUES ($1,$2,'monthly_idols','2000-01','2000-01-01','{"male":[],"female":[]}')`, [season.id, participantId]);
+  const periodicPersistence = new PostgresPersistence(process.env.DATABASE_URL!);
+  try {
+    await periodicPersistence.savePeriodicSubmission({
+      seasonId:season.id, participantId, kind:'monthly_idols', periodKey:'2000-02',
+      submittedDate:'2000-02-01', selections:{male:[],female:[]}, scoringVersion:2,
+    });
+    const ballots = await periodicPersistence.loadPeriodicSubmissions();
+    check(ballots.find(b=>b.periodKey==='2000-01')?.scoringVersion===1,'Original periodic writes default to old scoring');
+    check(ballots.find(b=>b.periodKey==='2000-02')?.scoringVersion===2,'New periodic scoring version survives reload');
+  } finally {
+    await periodicPersistence.close();
+  }
   console.log(`PostgreSQL lifecycle: ${checks} checks passed.`);
 } finally {
   globalThis.fetch=realFetch;
