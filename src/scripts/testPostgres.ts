@@ -26,6 +26,23 @@ await pool.query(eventMigration);
 if (+firstActivation !== +(await pool.query('SELECT starts_at FROM special_event_settings')).rows[0].starts_at) {
   throw new Error('Reapplying event migration changed the activation time');
 }
+const policyMigration = await readFile('db/migrations/012_protect_league_tables.sql','utf8');
+await pool.query(policyMigration);
+await pool.query(policyMigration);
+const policyClient = await pool.connect();
+try {
+  await policyClient.query(`BEGIN;
+    CREATE ROLE test_data_api NOLOGIN;
+    GRANT USAGE ON SCHEMA public TO test_data_api;
+    GRANT SELECT ON public.participants, public.artists_catalog TO test_data_api;
+    SET LOCAL ROLE test_data_api`);
+  const { rows } = await policyClient.query(`SELECT (SELECT count(*) FROM public.participants)::int AS participants,
+    (SELECT count(*) FROM public.artists_catalog)::int AS artists`);
+  if (rows[0].participants || rows[0].artists) throw new Error('Public database role could read league rows');
+} finally {
+  await policyClient.query('ROLLBACK');
+  policyClient.release();
+}
 // The backfill below spans yesterday and today in the league timezone.
 await pool.query('UPDATE seasons SET start_date=$1::date-1', [today()]);
 await pool.query('UPDATE artists_catalog SET eligibility_effective_date=$1::date-1', [today()]);
@@ -50,9 +67,13 @@ try {
   check(member.status===200,'Participant login');
   const token=admin.data.token;
   const beforeHistory=(await request('/league/overview')).data.standings;
-  const snapshot={success:true,scope:'lifetime',summary:{combined_streams:123456},records:[]};
+  const snapshot={success:true,scope:'lifetime',summary:{combined_streams:123456},records:[],
+    accounts:[{ id:1, spotify_user_id:'internal-fixture-id', nombre_display:'Cuenta 1', necesita_reconexion:false, position:1 }]};
   await leagueStore.saveLifetime(snapshot);
-  check((await request('/league/listening-history')).data.snapshot.summary.combined_streams===123456,'Lifetime snapshot API reads persisted data');
+  const history = (await request('/league/listening-history')).data.snapshot;
+  check(history.summary.combined_streams===123456,'Lifetime snapshot API reads persisted data');
+  check(history.accounts[0].nombre_display==='Cuenta 1' && !('spotify_user_id' in history.accounts[0]) &&
+    !('id' in history.accounts[0]), 'Public listening history omits provider account identifiers');
   const historyReader=new LeagueStore();await historyReader.initFromDatabase();
   check((await historyReader.loadLifetime())?.snapshot.summary.combined_streams===123456,'Lifetime survives restart');await historyReader.close();
   check(JSON.stringify((await request('/league/overview')).data.standings)===JSON.stringify(beforeHistory),'Lifetime import does not change season points');
@@ -73,7 +94,29 @@ try {
     if(String(input).startsWith('https://provider.invalid')) return new Response(JSON.stringify({success:true,date:today(),records:[{spotify_artist_id:selected[0].spotifyArtistId,artist_name:selected[0].displayName,competition_date:today(),account_1_streams:3,account_2_streams:1,combined_streams:4,image_url:'https://example.com/artist.jpg'}]}),{status:200});
     return realFetch(input,init);
   };
-  check((await request('/admin/sync/trigger','POST',{date:today()},token)).status===200,'Sync commits streams');
+  const providerFetch = globalThis.fetch;
+  let markProviderStarted!: () => void;
+  let releaseProvider!: () => void;
+  const providerStarted = new Promise<void>(resolve => { markProviderStarted = resolve; });
+  const providerRelease = new Promise<void>(resolve => { releaseProvider = resolve; });
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith('https://provider.invalid')) {
+      markProviderStarted();
+      await providerRelease;
+    }
+    return providerFetch(input, init);
+  };
+  const blockedSync = request('/admin/sync/trigger','POST',{date:today()},token);
+  await providerStarted;
+  try {
+    const overviewWhileSyncing = await realFetch(base+'/league/overview', {signal:AbortSignal.timeout(1500)});
+    check(overviewWhileSyncing.ok, 'Rankings remain available while the external sync is waiting');
+    await overviewWhileSyncing.body?.cancel();
+  } finally {
+    releaseProvider();
+    globalThis.fetch = providerFetch;
+  }
+  check((await blockedSync).status===200,'Sync commits streams');
   check((await request('/admin/sync/trigger','POST',{date:today()},token)).status===200,'Repeated sync succeeds');
   check(Number((await pool.query('SELECT sum(combined_streams) n FROM daily_listening_stats')).rows[0].n)===4,'Sync does not duplicate streams');
   check((await pool.query('SELECT image_url FROM artists_catalog WHERE id=$1',[selected[0].id])).rows[0].image_url==='https://example.com/artist.jpg','Image persisted');

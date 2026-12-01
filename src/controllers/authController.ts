@@ -16,21 +16,23 @@ function getDummyHash(): string {
 }
 
 export async function login(req: Request, res: Response) {
-  const { username, password } = req.body;
+  const { username, password } = req.body ?? {};
+  res.setHeader('Cache-Control', 'no-store');
 
-  if (!username || !password) {
+  if (typeof username !== 'string' || !username || username.length > 100 ||
+      typeof password !== 'string' || !password || password.length > 1024) {
     return res.status(400).json({
       success: false,
       error: 'Se requiere nombre de usuario y contraseña.',
     });
   }
 
-  const participant = leagueStore.getParticipantByUsername(String(username));
+  const participant = leagueStore.getParticipantByUsername(username);
   let passwordOk = false;
   if (participant) {
-    passwordOk = verifyPassword(String(password), participant.passwordHash);
+    passwordOk = verifyPassword(password, participant.passwordHash);
   } else {
-    verifyPassword(String(password), getDummyHash()); // solo para igualar tiempos
+    verifyPassword(password, getDummyHash()); // solo para igualar tiempos
   }
 
   if (!participant || !passwordOk) {

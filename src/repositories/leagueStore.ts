@@ -122,25 +122,27 @@ export class LeagueStore {
 
     const persistence = this.persistence || new PostgresPersistence(CONFIG.DATABASE_URL);
     try {
-      await persistence.ping();
-
-      const [participants, artists, seasons] = await Promise.all([
+      const [participants, artists, seasons, listening, lastSync, archives,
+        idolSubmissions, periodicSubmissions, dailyLuck, specialEvents] = await Promise.all([
         persistence.loadParticipants(),
         persistence.loadArtists(),
         persistence.loadSeasons(),
+        persistence.loadListeningByDate(),
+        persistence.loadLastSync(),
+        persistence.loadArchives(),
+        persistence.loadIdolSubmissions(),
+        persistence.loadPeriodicSubmissions(),
+        persistence.loadDailyLuckRolls(),
+        persistence.loadSpecialEvents(),
       ]);
       const activeSeason = seasons.find((s) => s.status === 'active');
       const ballots = activeSeason ? await persistence.loadBallots(activeSeason.id) : [];
-      const listening = await persistence.loadListeningByDate();
-      const lastSync = await persistence.loadLastSync();
-      const archives = await persistence.loadArchives();
-      const idolSubmissions = await persistence.loadIdolSubmissions();
+
+      // Publish the refreshed snapshot without yielding to another request.
       this.idolSubmissions = idolSubmissions;
-      this.periodicSubmissions = await persistence.loadPeriodicSubmissions();
-      const dailyLuck = await persistence.loadDailyLuckRolls();
+      this.periodicSubmissions = periodicSubmissions;
       this.dailyLuckAvailable = dailyLuck !== null;
       this.dailyLuckRolls = dailyLuck ?? [];
-      const specialEvents = await persistence.loadSpecialEvents();
       this.specialEventsStartsAt = specialEvents?.startsAt ?? null;
       this.specialEventBirthdays = specialEvents?.birthdays ?? {};
       this.specialEventEntries = specialEvents?.entries ?? [];
@@ -185,6 +187,7 @@ export class LeagueStore {
         console.warn('[LeagueStore] AVISO: no hay ninguna temporada activa en la base de datos.');
       }
       this.initialized = true;
+      this.publicSnapshotRefreshAt = Date.now() + 10_000;
     } catch (err) {
       if (!this.persistence) await persistence.close().catch(() => undefined);
       throw err;
@@ -192,6 +195,18 @@ export class LeagueStore {
   }
 
   private initialized = false;
+  private publicSnapshotRefreshAt = 0;
+  private publicSnapshotRefresh: Promise<void> | null = null;
+
+  refreshPublicSnapshotIfDue() {
+    if (!this.persistence || this.publicSnapshotRefresh || Date.now() < this.publicSnapshotRefreshAt) return;
+    this.publicSnapshotRefreshAt = Date.now() + 10_000;
+    // Public reads can serve the last committed state during a provider sync.
+    this.publicSnapshotRefresh = this.withFreshState(async () => undefined)
+      .catch(() => { console.error('[LeagueStore] No se pudo actualizar la vista pública.'); })
+      .finally(() => { this.publicSnapshotRefresh = null; });
+  }
+
   private workQueue: Promise<unknown> = Promise.resolve();
 
   async withFreshState<T>(work: () => Promise<T>): Promise<T> {

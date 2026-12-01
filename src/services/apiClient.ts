@@ -63,9 +63,11 @@ export class ApiClient {
 
   private async fetchRequest<T>(url: string, method: string, options: RequestInit, headers: Record<string, string>): Promise<ApiResponse<T>> {
     try {
-      const response = await fetch(url, { ...options, method, headers, ...(method === 'GET' ? { cache: 'no-store' as RequestCache } : {}) });
+      const response = await fetch(url, { ...options, method, headers, ...(method === 'GET' ? {
+        cache: 'no-store', signal: options.signal ?? AbortSignal.timeout?.(15_000),
+      } : {}) });
       if (!response.ok) {
-        if (response.status === 401) this.setToken(null);
+        if (response.status === 401 && headers.Authorization === `Bearer ${this.getToken()}`) this.setToken(null);
         const payload: unknown = await response.json().catch(() => null);
         const errorJson = payload && typeof payload === 'object'
           ? payload as { error?: unknown; errors?: unknown; code?: unknown; errorCode?: unknown }

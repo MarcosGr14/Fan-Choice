@@ -85,6 +85,7 @@ export function verifyAuthToken(token: string): AuthUserPayload | null {
  * Express middleware to authenticate requests.
  */
 export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  res.setHeader('Cache-Control', 'no-store');
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ')
     ? authHeader.slice(7)

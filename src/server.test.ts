@@ -4,6 +4,7 @@
 
 import { app } from './server';
 import http from 'http';
+import { gzipSync } from 'node:zlib';
 import { dailyLuckGroups, type DailyLuckStatus, type LuckSelections } from './types/dailyLuck';
 
 export async function runApiIntegrationTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
@@ -38,6 +39,25 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     assert(healthRes.status === 200, 'GET /api/v1/health must return 200');
     const healthData = await healthRes.json();
     assert(healthData.status === 'ok', 'Health status must be ok');
+
+    assert(rootRes.headers.get('content-security-policy')?.includes("script-src 'self'") === true &&
+      !rootRes.headers.has('x-powered-by'), 'Browser script policy and minimal server headers');
+    const malformed = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+    });
+    assert(malformed.status === 400 && (await malformed.json()).errorCode === 'INVALID_BODY',
+      'Invalid JSON returns a stable error code');
+    const oversized = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ padding: 'x'.repeat(33_000) }),
+    });
+    assert(oversized.status === 413 && (await oversized.json()).errorCode === 'BODY_TOO_LARGE',
+      'Requests above the supported body size are rejected early');
+    const encoded = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+      body: new Uint8Array(gzipSync('{}')),
+    });
+    assert(encoded.status === 415 && (await encoded.json()).errorCode === 'UNSUPPORTED_ENCODING',
+      'The API rejects compressed request bodies');
 
     // 2. Auth Login - Valid Admin (Alex)
     const loginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
@@ -305,6 +325,17 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     const syncData = await adminSyncRes.json();
     assert(syncData.success === true, 'Sync result success must be true');
     assert(syncData.syncResult.recordsProcessed >= 20, 'Sync should process sample records');
+
+    const emptyLogin = () => fetch(`${baseUrl}/api/v1/auth/login`, { method: 'POST' });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const response = await emptyLogin();
+      await response.body?.cancel();
+    }
+    const limitedLogin = await emptyLogin();
+    assert(limitedLogin.status === 429 && Number(limitedLogin.headers.get('retry-after')) > 0 &&
+      (await limitedLogin.json()).errorCode === 'RATE_LIMIT', 'Login applies its own rate limit and retry interval');
+    assert((await fetch(`${baseUrl}/api/v1/league/overview`)).status === 200, 'Login throttling leaves rankings available');
+
 
   } catch (err: any) {
     errors.push(`Network or unhandled error: ${err.message}`);

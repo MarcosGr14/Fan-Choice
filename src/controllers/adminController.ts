@@ -108,8 +108,9 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
       message: `Temporada '${season.name}' cerrada y archivada permanentemente.`,
       archivedRecord: closure.archivedRecord,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch (error) {
+    console.error('[Admin] El cierre de temporada no se guardó.');
+    return res.status(500).json({ success: false, errorCode: 'SEASON_CLOSE_FAILED', error: 'No se pudo cerrar la temporada. Inténtalo de nuevo.' });
   }
 }
 

@@ -35,11 +35,11 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 
 ### Artistas
 
-Los votos diarios otorgan **50 puntos al #1**, con cinco puntos menos por posición hasta el **#10, que recibe 5 puntos**. Las reproducciones sincronizadas también suman un bonus diario escalonado. Los votos especiales semanales y mensuales contribuyen a la clasificación de la temporada.
+Los votos diarios otorgan **50 puntos al #1**, con cinco puntos menos por posición hasta el **#10, que recibe 5 puntos**. Las reproducciones sincronizadas también suman un bonus diario escalonado. Los votos semanales y mensuales, la Suerte diaria y los eventos especiales suman al total de temporada.
 
 ### Idols
 
-Los rankings de idols se calculan por separado de los artistas y de Spotify. Las selecciones iniciales de favoritos, los votos diarios y las votaciones especiales semanales y mensuales aportan puntos a la clasificación de cada categoría. En el voto diario, el #1 recibe **30 puntos**, del #2 al #5 **25**, del #6 al #10 **20** y del #11 al #15 **15**. Del #16 al #25, los puntos bajan de **14 a 5**.
+Los rankings de idols se calculan por separado de los artistas y de Spotify. Los favoritos de temporada otorgan 5 puntos por idol elegido. Los votos diarios, semanales y mensuales, la Suerte diaria y los eventos especiales también suman al ranking. En el voto diario, el #1 recibe **30 puntos**, del #2 al #5 **25**, del #6 al #10 **20** y del #11 al #15 **15**. Del #16 al #25, los puntos bajan de **14 a 5**.
 
 ### Votaciones especiales
 
@@ -50,7 +50,19 @@ Los rankings de idols se calculan por separado de los artistas y de Spotify. Las
 | Favorito mensual · artistas | 1 artista | 150 puntos |
 | Bias del mes · idols | Bias y bias wrecker | 150 y 100 puntos, respectivamente |
 
-Los periodos siguen el calendario de Panamá: los votos semanales comienzan los lunes y los mensuales el primer día de cada mes.
+Los votos semanales comienzan los lunes y los mensuales el primer día de cada mes, en horario de Panamá.
+
+### Calendario de eventos
+
+| Evento | Puntos por destinatario |
+| --- | --- |
+| Nochebuena y Nochevieja | 80 mediante una tirada especial |
+| Navidad | 100, con selecciones sin límite por categoría |
+| Año Nuevo | 100, para hasta 10 selecciones por categoría |
+| Cumpleaños de una cuenta participante | 50, con un voto exclusivo y sin límite de selecciones |
+| Cumpleaños de idol o aniversario de debut | 150 automáticos |
+
+Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cumpleaños y aniversarios del catálogo se activan a medianoche en Corea y aparecen en **Celebraciones de hoy**.
 
 ## Identidad
 

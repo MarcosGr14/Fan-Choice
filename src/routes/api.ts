@@ -8,7 +8,6 @@ import * as periodicController from '../controllers/periodicController';
 
 import { Router } from 'express';
 import { authenticate, requireAdmin } from '../middleware/auth';
-import { rateLimiter } from '../middleware/security';
 
 // Controllers
 import * as authController from '../controllers/authController';
@@ -17,7 +16,7 @@ import * as voteController from '../controllers/voteController';
 import * as archiveController from '../controllers/archiveController';
 import * as adminController from '../controllers/adminController';
 import { leagueStore } from '../repositories/leagueStore';
-import { syncLifetime } from '../services/lifetimeService';
+import { syncLifetime, type LifetimeSnapshot } from '../services/lifetimeService';
 import { CONFIG } from '../config';
 
 const router = Router();
@@ -33,7 +32,7 @@ router.get('/health', (_req, res) => {
 });
 
 // --- 2. AUTHENTICATION ---
-router.post('/auth/login', rateLimiter(10, 60000), authController.login);
+router.post('/auth/login', authController.login);
 router.get('/auth/me', authenticate, authController.getMe);
 
 // --- 3. LEAGUE PUBLIC DATA ---
@@ -46,16 +45,15 @@ router.put('/votes/ballot', authenticate, voteController.submitBallot);
 
 router.get('/idols', idolController.overview);
 router.get('/idols/me', authenticate, idolController.status);
-router.post('/idols/votes', authenticate, rateLimiter(30, 60000), idolController.submit);
+router.post('/idols/votes', authenticate, idolController.submit);
 router.get('/periodic', periodicController.catalog);
 router.get('/periodic/me', authenticate, periodicController.mine);
-router.post('/periodic/votes', authenticate, rateLimiter(20, 60000), periodicController.submit);
+router.post('/periodic/votes', authenticate, periodicController.submit);
 router.get('/special-events', authenticate, specialEventsController.status);
-router.post('/special-events', authenticate, rateLimiter(20, 60000), specialEventsController.submit);
+router.post('/special-events', authenticate, specialEventsController.submit);
 router.get('/daily-luck', authenticate, dailyLuckController.status);
-router.post('/daily-luck/:action(roll|choose)', authenticate, rateLimiter(20, 60000), (req, res, next) => {
-  void dailyLuckController.mutate(req, res, req.params.action === 'roll' ? 'roll' : 'choose').catch(next);
-});
+router.post('/daily-luck/:action(roll|choose)', authenticate, (req, res) =>
+  dailyLuckController.mutate(req, res, req.params.action === 'roll' ? 'roll' : 'choose'));
 
 // --- 5. HISTORICAL ARCHIVE ---
 router.get('/archive/seasons', archiveController.listArchivedSeasons);
@@ -70,7 +68,13 @@ router.post('/admin/sync/trigger', authenticate, requireAdmin, adminController.t
 router.get('/league/listening-history', async (_req, res) => {
   const cached = await leagueStore.loadLifetime();
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ success: true, ...cached, available: !!cached });
+  if (!cached) return res.json({ success: true, available: false });
+  const snapshot = cached.snapshot as Partial<LifetimeSnapshot>;
+  const { success, scope, synced_at, timezone, total_records, summary, records } = snapshot;
+  const accounts = snapshot.accounts?.map(({ nombre_display, necesita_reconexion, position }) =>
+    ({ nombre_display, necesita_reconexion, position })) ?? [];
+  return res.json({ success: true, available: true, fetchedAt: cached.fetchedAt,
+    snapshot: { success, scope, synced_at, timezone, total_records, summary, records, accounts } });
 });
 router.post('/admin/sync/history', authenticate, requireAdmin, async (_req, res) => {
   try {
@@ -85,7 +89,11 @@ for (const layer of (router as any).stack) {
   for (const handler of layer.route.stack) {
     const original = handler.handle;
     handler.handle = (req: any, res: any, next: any) => {
-      try { Promise.resolve(original(req, res, next)).catch(next); }
+      try {
+        const completion = Promise.resolve(original(req, res, next));
+        if (handler === layer.route.stack.at(-1)) res.locals.apiCompletion = completion;
+        void completion.catch(next);
+      }
       catch (error) { next(error); }
     };
   }

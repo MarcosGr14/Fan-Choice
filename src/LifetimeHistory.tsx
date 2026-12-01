@@ -4,7 +4,12 @@ import type { LifetimeSnapshot } from './services/lifetimeService';
 import type { Artist } from './types';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { ErrorNotice, toUserError, userErrorFromResponse, type UserError } from './ErrorNotice';
-type HistoryData = {snapshot:LifetimeSnapshot;fetchedAt:string};
+type HistoryData = {
+  snapshot: Omit<LifetimeSnapshot, 'accounts'> & {
+    accounts: Pick<LifetimeSnapshot['accounts'][number], 'nombre_display' | 'necesita_reconexion' | 'position'>[];
+  };
+  fetchedAt: string;
+};
 export type LifetimeHistoryCache = {data: HistoryData | null; loaded: boolean};
 const format = (n: number) => n.toLocaleString('es');
 const date = (s: string | null) => s ? new Date(s).toLocaleString('es', {timeZone:'America/Panama'}) : 'Sin registros';

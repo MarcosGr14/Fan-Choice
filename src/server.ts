@@ -7,20 +7,32 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import { CONFIG } from './config';
-import { securityHeaders, corsMiddleware } from './middleware/security';
+import { securityHeaders, corsMiddleware, rateLimiter } from './middleware/security';
 import apiRouter from './routes/api';
 import { startAutoSync } from './services/autoSync';
 import { leagueStore } from './repositories/leagueStore';
 
 export const app = express();
+app.disable('x-powered-by');
+
+const publicReads = new Set([
+  '/health', '/league/overview', '/league/artists', '/league/listening-history',
+  '/idols', '/periodic', '/archive/seasons',
+]);
 
 // Security and CORS
 app.use(securityHeaders);
 app.use(corsMiddleware);
 
 // Body parsers
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use('/api/v1', rateLimiter(240));
+app.post('/api/v1/auth/login', rateLimiter(10));
+app.post('/api/v1/idols/votes', rateLimiter(30));
+app.post('/api/v1/periodic/votes', rateLimiter(20));
+app.post('/api/v1/daily-luck/:action(roll|choose)', rateLimiter(20));
+app.post('/api/v1/special-events', rateLimiter(20));
+app.use('/api/v1', express.json({ limit: '32kb', inflate: false }),
+  express.urlencoded({ extended: true, limit: '32kb', inflate: false }));
 
 // Global Health Check
 app.get('/health', (_req, res) => {
@@ -29,6 +41,11 @@ app.get('/health', (_req, res) => {
 
 // API v1 Routing
 app.use('/api/v1', (req, res, next) => {
+  if ((req.method === 'GET' || req.method === 'HEAD') &&
+      (publicReads.has(req.path) || /^\/archive\/seasons\/[^/]+$/.test(req.path))) {
+    if (req.path !== '/health' && req.path !== '/league/listening-history') leagueStore.refreshPublicSnapshotIfDue();
+    return next();
+  }
   void leagueStore.withFreshState(async () => {
     // A request may disconnect while waiting for the shared state lock.
     // Its close event has already fired; do not wait forever and retain the lock.
@@ -38,17 +55,34 @@ app.use('/api/v1', (req, res, next) => {
       res.once('close', resolve);
       next();
     });
+    // A disconnected client still owns the write until its handler settles.
+    await res.locals.apiCompletion?.catch(() => undefined);
   }).catch(next);
 }, apiRouter);
-app.use((error: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error('[API]', error.message);
-  if (!res.headersSent) res.status(error.type === 'entity.parse.failed' ? 400 : 503).json({ success: false, error: 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.' });
+app.use((error: { type?: string; code?: string }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(error);
+  const validation = {
+    'entity.parse.failed': [400, 'INVALID_BODY', 'El cuerpo de la solicitud no es válido.'],
+    'entity.too.large': [413, 'BODY_TOO_LARGE', 'La solicitud supera el tamaño permitido.'],
+    'encoding.unsupported': [415, 'UNSUPPORTED_ENCODING', 'La codificación de la solicitud no es compatible.'],
+    'charset.unsupported': [415, 'UNSUPPORTED_CHARSET', 'El juego de caracteres no es compatible.'],
+  } as const;
+  const entry = error.type && Object.hasOwn(validation, error.type) ? validation[error.type as keyof typeof validation] : undefined;
+  if (entry) return res.status(entry[0]).json({ success: false, errorCode: entry[1], error: entry[2] });
+
+  const code = /^[A-Z0-9_]{2,40}$/.test(error.code ?? '') ? error.code : 'UNKNOWN';
+  console.error('[API] Error interno', code);
+  res.status(503).json({ success: false, errorCode: 'SERVICE_UNAVAILABLE', error: 'No se pudo completar la operación. Inténtalo de nuevo.' });
 });
 
 // Serve the built UI when deployed together with the API.
 const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
 if (CONFIG.NODE_ENV === 'production' && existsSync(path.join(distDir, 'index.html'))) {
-  app.use(express.static(distDir));
+  app.use(express.static(distDir, { setHeaders: (res, file) => {
+    if (path.dirname(file) === path.join(distDir, 'assets') && /-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/.test(file)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  } }));
   app.get('*', (req, res, next) => {
     if (req.path === '/api' || req.path.startsWith('/api/')) return next();
     res.sendFile(path.join(distDir, 'index.html'));
