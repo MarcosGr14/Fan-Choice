@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ArrowLeft, Cake, Clapperboard, Film } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Heart, Trophy } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
@@ -19,8 +19,10 @@ async function request<T>(path: string, body?: object) {
   if (!reply.data) throw new ApiRequestError(reply.error ?? 'La solicitud no se pudo completar.', reply.errorCode ?? 'ACTING_REQUEST');
   return reply.data;
 }
-function portrait(person: ActingPerson) {
-  return person.portrait ? <img src={person.portrait} alt="" loading="lazy" decoding="async" width="60" height="60" /> : <span className="acting-initial">{person.name[0]}</span>;
+function portrait(person: ActingPerson, featured = false) {
+  return person.portrait
+    ? <img src={person.portrait} alt={featured ? person.name : ''} loading={featured ? 'eager' : 'lazy'} decoding="async" width={featured ? 240 : 60} height={featured ? 300 : 60} />
+    : <span className="acting-initial" aria-label={featured ? person.name : undefined}>{person.name[0]}</span>;
 }
 function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
   const id = useId();
@@ -125,6 +127,7 @@ export default function ActingLeague({ user, onLogin, onExit }: {
     setArchive('');
     setWorkId('');
     setBallot(kind ?? (next === 'periodic' ? 'weekly' : 'daily'));
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   async function save(body: ActingAction, success: string) {
     if (mutating.current) return;
@@ -182,7 +185,8 @@ export default function ActingLeague({ user, onLogin, onExit }: {
   }
   function top(filter: ActingCategory | 'all') {
     const entries = ranked(filter, rankCountry).slice(0, 10);
-    return <section className="league-panel acting-board"><h2>{genders[filter]}</h2>
+    return <section className="league-panel acting-board" data-category={filter}>
+      <header><h2>{filter === 'all' ? 'Clasificación mixta' : genders[filter]}</h2><span>Top 10</span></header>
       {!entries.length ? <p>Todavía no hay participantes en esta categoría.</p> : <ol>
         {entries.map(({ person, points }, index) => <li key={person.id}><span className="acting-position">{String(index + 1).padStart(2, '0')}</span>
           {portrait(person)}<div><strong>{person.name}</strong><small>{actingCountries[person.country]}</small></div>
@@ -204,6 +208,14 @@ export default function ActingLeague({ user, onLogin, onExit }: {
   const watchPoints = work?.season === null ? 10 : 15;
   const watchCap = Math.min(3, Math.floor((mine?.watchRemaining ?? 0) / watchPoints));
   const actionButton = 'league-button acting-primary';
+  const otherButton = 'acting-secondary';
+  const seasonLinks = [
+    ...(mine?.opening ? [{ title: labels.opening, text: 'Elige a tus favoritos de la temporada.', icon: Heart, open: () => navigate('daily', 'opening') }] : []),
+    ...(mine?.birthday ? [{ title: labels.birthday, text: 'Reparte tus puntos de cumpleaños.', icon: Cake, open: () => navigate('daily', 'birthday') }] : []),
+    { title: sections.periodic, text: 'Votación semanal y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
+    { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
+    { title: sections.watch, text: 'Registra películas y temporadas terminadas.', icon: Film, open: () => navigate('watch') },
+  ];
   const picks = (list: ActingPerson[], selection: string[], limit: number, setSelection: (ids: string[]) => void, points?: (rank: number) => number) => <>
     {selection.length > 0 && <ol className="acting-selection" aria-label="Orden de la selección">{selection.map((id, index) =>
       <li key={id}><span>{people.get(id)?.name} {points ? <small>· {points(index)} pts</small> : null}</span>
@@ -230,49 +242,67 @@ export default function ActingLeague({ user, onLogin, onExit }: {
   }
 
   return <div className="acting">
-    <nav className="site-nav acting-nav" aria-label="Navegación de Actuación">
-      <button type="button" className="nav-tab acting-back" onClick={onExit}><ArrowLeft size={16}/> Música</button>
-      {Object.entries(sections).map(([id, title]) => <button type="button" key={id} className={section === id ? 'nav-tab is-active' : 'nav-tab'}
-        aria-current={section === id ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+    <nav className="acting-nav" aria-label="Navegación de Actuación">
+      <button type="button" className="acting-back" onClick={onExit}><ArrowLeft size={16} aria-hidden="true"/> Música</button>
+      <ul className="acting-nav-links">{Object.entries(sections).map(([id, title]) =>
+        <li key={id}><button type="button" aria-current={section === id ? 'page' : undefined}
+          disabled={busy} onClick={() => navigate(id as Section)}>{title}</button></li>)}</ul>
     </nav>
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}
     {loading && !overview && <LoadingSkeleton />}
     {overview?.available === false && <section className="league-panel acting-section"><h1>Actuación</h1><p>La liga está pendiente de activación.</p></section>}
     {overview?.available && <>
-      {celebrations.length > 0 && <aside className="league-panel acting-celebration"><Cake size={20}/><p><strong>Celebraciones de hoy</strong><br/>
-        {celebrations.map(({ id }) => people.get(id)?.name).join(', ')} · 50 pts por cumpleaños</p></aside>}
       <dialog className="league-panel acting-dialog" aria-labelledby="acting-birthday-title" ref={celebrationDialog} onClose={dismissCelebration}>
         <Cake size={30}/><h2 id="acting-birthday-title">¡Feliz cumpleaños!</h2><p>{prompts.map(({ id }) => people.get(id)?.name).join(', ')}</p>
         <p>El ranking ya incluye sus 50 puntos de cumpleaños.</p><form method="dialog"><button className={actionButton}>Continuar</button></form>
       </dialog>
       {section === 'home' && <>
-        <section className="acting-hero league-panel"><div><p className="eyebrow"><Clapperboard size={16}/> Fan Choice Awards</p>
-          <h1>Actuación</h1><p>{overview.season?.name ?? 'Entre temporadas'} · {overview.people.length} participantes · 4 países</p>
-          <div className="acting-actions"><button type="button" className={actionButton} onClick={() => navigate('daily')}>Votar ahora</button>
-            <button type="button" className="home-link-button" onClick={() => navigate('ranking')}>Ver ranking</button></div></div>
-          <div className="acting-hero-portraits" aria-hidden="true">{(['male','female'] as const).map(gender => {
-            const leader = ranked(gender, 'all').find(entry => entry.points > 0)?.person ??
+        <section className="acting-hero" aria-labelledby="acting-title">
+          <div className="acting-hero-copy">
+            <p className="acting-kicker"><Clapperboard size={16} aria-hidden="true"/> Fan Choice Awards</p>
+            <h1 id="acting-title">Actuación</h1>
+            <p className="acting-season-name">{overview.season?.name ?? 'Entre temporadas'}</p>
+            <p className="acting-hero-meta">{overview.people.length} participantes <span aria-hidden="true">·</span> {countries.length} países</p>
+            <div className="acting-actions">
+              <button type="button" className={actionButton} onClick={() => navigate('daily')}>Votar ahora <ArrowRight size={16} aria-hidden="true"/></button>
+              <button type="button" className={otherButton} onClick={() => navigate('ranking')}>Ver ranking</button>
+            </div>
+          </div>
+          <div className="acting-hero-portraits">{(['male', 'female'] as const).map(gender => {
+            const featured = ranked(gender, 'all').find(entry => entry.points > 0)?.person ??
               overview.people.find(person => person.category === gender);
-            return leader && <div key={leader.id}>{portrait(leader)}</div>;
-          })}</div></section>
-        <section className="league-panel acting-section"><h2>Esta temporada</h2>
-          <div className="acting-actions">{mine?.opening && <button type="button" className={actionButton} onClick={() => navigate('daily','opening')}>Favoritos de apertura</button>}
-          {mine?.birthday && <button type="button" className={actionButton} onClick={() => navigate('daily','birthday')}>Voto de cumpleaños</button>}
-          <button type="button" className="home-link-button" onClick={() => navigate('periodic')}>Mega Voto</button>
-          <button type="button" className="home-link-button" onClick={() => navigate('dice')}>Tirar el dado</button>
-          <button type="button" className="home-link-button" onClick={() => navigate('watch')}>Registrar una obra</button></div>
+            return featured && <div key={featured.id}>{portrait(featured, true)}</div>;
+          })}</div>
         </section>
-        <details className="league-panel acting-section acting-sources"><summary>Fuentes de los retratos</summary>
-          <ul>{overview.people.map(person => <li key={person.id}>{person.portraitSource ?
-            <a href={person.portraitSource} target="_blank" rel="noopener noreferrer">{person.name}</a> : person.name}</li>)}</ul>
-        </details>
-        {user?.role === 'admin' && overview.season && <details className="league-panel acting-section"><summary>Administrar temporada de Actuación</summary>
-          <form onSubmit={event => { event.preventDefault(); if (confirmSeason) void advance(); }}>
-            <Field label="Nombre de la próxima temporada"><input className="league-field" maxLength={80} required value={newSeason} onChange={event => setNewSeason(event.target.value)} /></Field>
-            <label><input type="checkbox" checked={confirmSeason} onChange={event => setConfirmSeason(event.target.checked)} /> Cerrar y archivar la temporada actual</label>
-            <button className={actionButton} disabled={!confirmSeason || !newSeason.trim() || busy}>Abrir nueva temporada</button>
-          </form></details>}
+        {celebrations.length > 0 && <aside className="league-panel acting-celebration"><Cake size={20} aria-hidden="true"/>
+          <p><strong>Celebraciones de hoy</strong><br/>
+            {celebrations.map(({ id }) => people.get(id)?.name).join(', ')} · 50 pts por cumpleaños</p>
+        </aside>}
+        <section className="acting-season" aria-labelledby="acting-season-heading">
+          <h2 id="acting-season-heading">Esta temporada</h2>
+          <div className="acting-season-links">{seasonLinks.map(({ title, text, icon: Icon, open }) =>
+            <button type="button" className="acting-season-link" key={title} onClick={open}>
+              <Icon size={21} aria-hidden="true"/>
+              <span><strong>{title}</strong><small>{text}</small></span>
+              <ArrowRight size={17} aria-hidden="true"/>
+            </button>)}</div>
+        </section>
+        <div className="acting-utilities">
+          <details className="acting-sources">
+            <summary>Fuentes de los retratos <ChevronDown size={16} aria-hidden="true"/></summary>
+            <ul>{overview.people.map(person => <li key={person.id}>{person.portraitSource ?
+              <a href={person.portraitSource} target="_blank" rel="noopener noreferrer">{person.name}</a> : person.name}</li>)}</ul>
+          </details>
+          {user?.role === 'admin' && overview.season && <details>
+            <summary>Administrar temporada de Actuación <ChevronDown size={16} aria-hidden="true"/></summary>
+            <form onSubmit={event => { event.preventDefault(); if (confirmSeason) void advance(); }}>
+              <Field label="Nombre de la próxima temporada"><input className="league-field" maxLength={80} required value={newSeason} onChange={event => setNewSeason(event.target.value)} /></Field>
+              <label><input type="checkbox" checked={confirmSeason} onChange={event => setConfirmSeason(event.target.checked)} /> Cerrar y archivar la temporada actual</label>
+              <button className={actionButton} disabled={!confirmSeason || !newSeason.trim() || busy}>Abrir nueva temporada</button>
+            </form>
+          </details>}
+        </div>
       </>}
       {section === 'ranking' && <><section className="league-panel acting-section"><h1>Ranking de Actuación</h1><div className="acting-filters">
         <Field label="País"><select className="league-field" value={rankCountry} onChange={event => setRankCountry(event.target.value as typeof rankCountry)}>
@@ -281,11 +311,11 @@ export default function ActingLeague({ user, onLogin, onExit }: {
           <option value="split">Actores y actrices por separado</option><option value="all">Clasificación mixta</option><option value="male">Actores</option><option value="female">Actrices</option></select></Field>
         <Field label="Temporada"><select className="league-field" value={archive} onChange={event => setArchive(event.target.value)}>
           <option value="">Temporada activa</option>{overview.seasons.filter(season => season.closedAt).map(season => <option key={season.id} value={season.id}>{season.name}</option>)}</select></Field>
-      </div></section><div className="acting-boards" aria-busy={loading}>{rankCategory === 'split' ? <>{top('male')}{top('female')}</> : top(rankCategory)}</div></>}
+      </div></section><div className={`acting-boards${rankCategory === 'split' ? ' acting-boards--split' : ''}`} aria-busy={loading}>{rankCategory === 'split' ? <>{top('male')}{top('female')}</> : top(rankCategory)}</div></>}
       {(section === 'daily' || section === 'periodic') && <section className="league-panel acting-section"><h1>{labels[ballot]}</h1>
         <div className="acting-actions">{(section === 'daily'
           ? (['daily', ...(mine?.opening ? ['opening'] : []), ...(mine?.birthday ? ['birthday'] : [])] as ActingBallot[])
-          : ['weekly','monthly'] as const).map(kind => <button key={kind} type="button" className={ballot === kind ? actionButton : 'home-link-button'}
+          : ['weekly','monthly'] as const).map(kind => <button key={kind} type="button" className={ballot === kind ? actionButton : otherButton}
             disabled={busy} aria-pressed={ballot === kind} onClick={() => { resetSelection(); setBallot(kind); }}>{labels[kind]}</button>)}</div>
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para votar</button> : mine && <>
           {scopes}
@@ -293,8 +323,8 @@ export default function ActingLeague({ user, onLogin, onExit }: {
             <p>{ballot === 'opening' ? 'Elige a todas las personas que quieras. Cada una recibe 5 puntos.' :
               `${cap} plazas${reserve ? ` · ${reserve} reservadas a Descubrimiento` : ''}.`}
               {ballot !== 'opening' && ballot !== 'birthday' && ` ${votePoints(0)} pts para el primer lugar, ${votePoints(1)} del 2.º al 5.º y ${votePoints(5)} desde el 6.º.`}</p>
-            {reserve > 0 && <div className="acting-actions"><button type="button" className="home-link-button" aria-pressed={!discover} onClick={() => setDiscover(false)}>Voto principal ({selected.length}/{cap - reserve})</button>
-              <button type="button" className="home-link-button" aria-pressed={discover} onClick={() => setDiscover(true)}>Descubrimiento ({extra.length}/{reserve})</button></div>}
+            {reserve > 0 && <div className="acting-actions"><button type="button" className={otherButton} aria-pressed={!discover} onClick={() => setDiscover(false)}>Voto principal ({selected.length}/{cap - reserve})</button>
+              <button type="button" className={otherButton} aria-pressed={discover} onClick={() => setDiscover(true)}>Descubrimiento ({extra.length}/{reserve})</button></div>}
             {discover && <p>Apoya a quienes recibieron menos votos en las últimas cuatro semanas. Cada selección suma 20 puntos.</p>}
             {searchPeople}
             {discover ? picks(pool.filter(person => mine.discovery.includes(person.id) && !selected.includes(person.id) && matches(person.name)), extra, reserve, setExtra, () => 20) :
