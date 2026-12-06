@@ -1,3 +1,4 @@
+import type { ActingOverview } from '../types/acting';
 // Destructive setup is restricted to a disposable loopback test database.
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = 'postgresql://postgres@127.0.0.1:55439/league_test';
@@ -50,6 +51,7 @@ try {
 await pool.query('UPDATE seasons SET start_date=$1::date-1', [today()]);
 await pool.query('UPDATE artists_catalog SET eligibility_effective_date=$1::date-1', [today()]);
 await pool.query('UPDATE participants SET password_hash=$1', [hashPassword('TestPassword2026!')]);
+const actingMigration = await readFile('db/migrations/014_acting_league.sql','utf8');
 const { app } = await import('../server');
 const { leagueStore, LeagueStore } = await import('../repositories/leagueStore');
 await leagueStore.initFromDatabase();
@@ -64,10 +66,39 @@ async function request(path: string, method='GET', body?: unknown, token?: strin
 }
 const realFetch = globalThis.fetch;
 try {
+  check((await request('/acting')).data.available === false, 'Acting safe pending state before migration');
+  await pool.query(actingMigration);
+  await pool.query(actingMigration);
+  check((await pool.query('SELECT count(*)::int AS count FROM acting_seasons')).rows[0].count === 1, 'Idempotent acting migration');
+  const protection = await pool.query(`SELECT relrowsecurity FROM pg_class WHERE relname IN ('acting_seasons','acting_entries','acting_works')`);
+  check(protection.rows.length === 3 && protection.rows.every(row => row.relrowsecurity), 'Acting RLS enabled');
   const admin = await request('/auth/login','POST',{username:'marcos',password:'TestPassword2026!'});
   check(admin.status===200,'Admin login');
   const member = await request('/auth/login','POST',{username:'jackie',password:'TestPassword2026!'});
   check(member.status===200,'Participant login');
+  const actingAuth = member.data.token;
+  const beforeActing = await pool.query('SELECT count(*) FROM daily_votes');
+  const actingCatalog = (await request('/acting')).data;
+  check(actingCatalog.available && actingCatalog.people.length === 229, 'Acting catalog in Postgres');
+  check((await request('/acting/me')).status === 401, 'Acting status requires session');
+  const dailyActing = { kind: 'daily', country: 'KR', category: 'male', ids: ['kr-m-001', 'kr-m-002'] };
+  const race = await Promise.all([request('/acting', 'POST', dailyActing, actingAuth), request('/acting', 'POST', dailyActing, actingAuth)]);
+  check(race.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous acting vote');
+  const ledger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'daily'");
+  check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 12, 'Acting vote persisted with correct points');
+  check((await pool.query('SELECT count(*) FROM daily_votes')).rows[0].count === beforeActing.rows[0].count, 'Acting leaves music votes intact');
+  const movie = { title: 'Local Acting Test', year: 2020, country: 'KR', season: null, cast: ['kr-m-001'], source: 'https://example.test/credits' };
+  check((await request('/acting/works', 'POST', movie, actingAuth)).status === 403, 'Only admins can add work');
+  const added = await request('/acting/works', 'POST', movie, admin.data.token);
+  check(added.status === 201 && ((await request('/acting')).data as ActingOverview).works.some(work => work.id === added.data.id), 'Admin work persists');
+  const watched = { kind: 'watch', workId: added.data.id, ids: ['kr-m-001'] };
+  check((await request('/acting', 'POST', watched, actingAuth)).status === 200, 'Watch records award eligible performer');
+  const archiveId = actingCatalog.season.id;
+  check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
+  const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;
+  check(savedActing.season?.closedAt && (savedActing.ranking.find(entry => entry.id === 'kr-m-001')?.points ?? 0) >= 22, 'Acting archive preserves points');
+  check((await request('/acting', 'POST', watched, actingAuth)).status === 409, 'Watch duplicate blocked across seasons');
+
   const token=admin.data.token;
   const beforeHistory=(await request('/league/overview')).data.standings;
   const snapshot={success:true,scope:'lifetime',summary:{combined_streams:123456},records:[],

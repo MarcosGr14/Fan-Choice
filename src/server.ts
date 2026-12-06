@@ -31,6 +31,7 @@ app.post('/api/v1/idols/votes', rateLimiter(30));
 app.post('/api/v1/periodic/votes', rateLimiter(20));
 app.post('/api/v1/daily-luck/:action(roll|choose)', rateLimiter(20));
 app.post('/api/v1/special-events', rateLimiter(20));
+app.post('/api/v1/acting', rateLimiter(40));
 app.use('/api/v1', express.json({ limit: '32kb', inflate: false }),
   express.urlencoded({ extended: true, limit: '32kb', inflate: false }));
 
@@ -41,6 +42,7 @@ app.get('/health', (_req, res) => {
 
 // API v1 Routing
 app.use('/api/v1', (req, res, next) => {
+  if (req.path === '/acting' && ['GET', 'HEAD'].includes(req.method)) return next();
   if ((req.method === 'GET' || req.method === 'HEAD') &&
       (publicReads.has(req.path) || /^\/archive\/seasons\/[^/]+$/.test(req.path))) {
     if (req.path !== '/health' && req.path !== '/league/listening-history') leagueStore.refreshPublicSnapshotIfDue();

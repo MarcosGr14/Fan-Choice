@@ -1,3 +1,4 @@
+import { createActingDemo, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
@@ -65,6 +66,17 @@ export class LeagueStore {
 
   // null = modo demo (todo en memoria, con los datos de mockData.ts)
   private persistence: PostgresPersistence | null = null;
+
+  private actingDemo = createActingDemo();
+  private actingQueue: Promise<unknown> = Promise.resolve();
+
+  withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {
+    if (this.persistence) return this.persistence.withActing(write, work);
+    if (CONFIG.DATABASE_URL) return Promise.reject(Object.assign(new Error('Database unavailable'), { code: 'ACTING_PENDING' }));
+    const result = this.actingQueue.then(() => work(this.actingDemo));
+    this.actingQueue = result.catch(() => undefined);
+    return result;
+  }
 
   constructor() {
     this.seedInitialState();

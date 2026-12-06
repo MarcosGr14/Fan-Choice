@@ -21,6 +21,7 @@ import homeBannerFive from './assets/images/fan-choice-banner-05.webp';
 import homeBannerSix from './assets/images/fan-choice-banner-06.webp';
 import homeBannerSeven from './assets/images/fan-choice-banner-07.webp';
 
+const ActingLeague = lazy(() => import('./ActingLeague'));
 const IdolLeague = lazy(() => import('./IdolLeague'));
 const DailyLuck = lazy(() => import('./DailyLuck'));
 const PeriodicVoting = lazy(() => import('./PeriodicVoting'));
@@ -104,7 +105,7 @@ export function App() {
     return 'dark';
   });
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('fan-choice-theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0e0e12':'#f4f2ec');},[theme]);
-  const [tab,setTab] = useState('rankings');
+  const [tab,setTab] = useState(() => window.location.pathname === '/actuacion' ? 'acting' : 'rankings');
   const [heroSlide,setHeroSlide] = useState(0);
   const [user,setUser] = useState<Participant | null>(null);
   // Memory-only history cache; discard it whenever the signed-in participant changes.
@@ -140,7 +141,12 @@ export function App() {
   const [voteConfirmation,setVoteConfirmation] = useState<{ category: Category; count: number } | null>(null);
   const retryAction = useRef<(() => Promise<void>) | null>(null);
   const tabRef = useRef(tab);
-  function navigate(nextTab:string) { tabRef.current=nextTab;setTab(nextTab);setError(null);retryAction.current=null;setNotice(''); }
+  function navigate(nextTab:string) {
+    if (nextTab === 'acting' || window.location.pathname === '/actuacion') {
+      window.history.replaceState(null, '', nextTab === 'acting' ? '/actuacion' : '/');
+    }
+    tabRef.current=nextTab;setTab(nextTab);setError(null);retryAction.current=null;setNotice('');
+  }
   function reportError(cause:unknown,retry?:()=>Promise<void>) { setError(toUserError(cause));retryAction.current=retry||null; }
   async function refresh(includeArtists = false) {
     const [o,c] = await Promise.all([
@@ -252,12 +258,13 @@ export function App() {
         <button className="theme-toggle" type="button" aria-label={theme==='dark'?'Cambiar al tema Día':'Cambiar al tema Noche'} title={theme==='dark'?'Tema Día':'Tema Noche'} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button>
         {user ? <details className="account-menu"><summary aria-label={`Menú de usuario: ${user.displayName}`}><UserRound size={17}/><span>{user.displayName}</span><ChevronDown className="account-chevron" size={15}/></summary><div className="account-menu-panel"><p className="account-menu-name">{user.displayName}</p><span className="account-menu-role">{user.role==='admin'?'Administración':'Participante'}</span>{user.role==='admin'&&<button type="button" onClick={e=>{navigate('admin');e.currentTarget.closest('details')?.removeAttribute('open');}}>Abrir administración <ArrowRight size={15}/></button>}<button type="button" className="account-logout" onClick={e=>{apiClient.setToken(null);setUser(null);setVotes(null);navigate('rankings');setNotice('Sesión cerrada.');e.currentTarget.closest('details')?.removeAttribute('open');}}><LogOut size={15}/> Cerrar sesión</button></div></details> : <button className="login-header-button" onClick={()=>setShowLogin(true)}><UserRound size={16}/> Entrar</button>}
       </div>
-      <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>
+      {tab!=='acting' && <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['acting','Actuación'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>}
     </div></header>
     <main data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
       {notice && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 p-4 flex items-center gap-2"><CheckCircle2 size={18}/>{notice}</p>}
-      <CelebrationNotice events={overview?.celebrations} canPrompt={!showLogin && !voteConfirmation}/>
+      {tab!=='acting' && <CelebrationNotice events={overview?.celebrations} canPrompt={!showLogin && !voteConfirmation}/>}
+      {tab==='acting' && <Suspense fallback={<LoadingSkeleton/>}><ActingLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)} onExit={()=>navigate('rankings')}/></Suspense>}
       {!overview && tab==='rankings' && !error && <LoadingSkeleton hero/>}
       {tab==='rankings' && overview && <>
       <section className="season-hero season-hero-premium" aria-roledescription="carrusel" aria-label="Destacados de la temporada"><img src={homeSlides[heroSlide].src} alt="" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="hero-image"/><div className="hero-content"><p className="eyebrow"><Sparkles size={14}/> Fan Choice · Music Awards</p><h1>Fan Choice <span>Awards</span></h1><p className="hero-season-name">{season?.name || 'Entre temporadas'}</p><p className="hero-caption">{homeSlides[heroSlide].artistName} · Foto destacada · K-pop & J-pop</p><div className="hero-actions"><button className={button} onClick={()=>navigate('voting')}>Votar ahora <ArrowRight size={16}/></button><button className="hero-secondary-action" onClick={()=>navigate('idols')}>Explorar idols</button></div></div><div className="hero-side-note"><div className="season-seal"><span>SEASON</span><strong>02</strong><span>{season?.status==='active'?'EN VIVO':'AWARDS'}</span></div><div className="hero-stat"><Users size={17}/><span><strong>{artists.length}</strong> artistas</span></div></div>{homeSlides.length > 1 && <div className="hero-carousel-controls" aria-label="Controles de destacados"><span>{String(heroSlide + 1).padStart(2,'0')} <i/> {String(homeSlides.length).padStart(2,'0')}</span><button type="button" aria-label="Imagen anterior" onClick={()=>setHeroSlide(current=>(current-1+homeSlides.length)%homeSlides.length)}><ArrowLeft size={16}/></button><button type="button" aria-label="Siguiente imagen" onClick={()=>setHeroSlide(current=>(current+1)%homeSlides.length)}><ArrowRight size={16}/></button></div>}<span className="hero-watermark" aria-hidden="true">FC</span><div className="hero-bottomline"><span><i/> {season?.status==='active'?'Temporada activa · en vivo':'Ranking de temporada'}</span><span>Panamá · K-pop · J-pop</span></div></section>

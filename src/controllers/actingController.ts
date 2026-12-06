@@ -1,0 +1,66 @@
+import type { Request, Response } from 'express';
+import { leagueStore } from '../repositories/leagueStore';
+import type { AuthenticatedRequest } from '../middleware/auth';
+import { addActingWork, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
+
+function respondError(res: Response, error: unknown, overview = false) {
+  if (error instanceof ActingError) return res.status(error.status).json({ errorCode: error.code, error: error.message });
+  const code = (error as { code?: string } | null)?.code;
+  if (code === '42P01' || code === 'ACTING_PENDING') {
+    if (overview) return res.json({ available: false, season: null, seasons: [], people: [], ranking: [], celebrations: [], works: [] });
+    return res.status(503).json({ errorCode: 'ACTING_PENDING', error: 'La liga de Actuación está pendiente de activación.' });
+  }
+  throw error;
+}
+
+export async function overview(req: Request, res: Response) {
+  const season = req.query.season;
+  if (season !== undefined && (typeof season !== 'string' || !/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|demo(?:-\d+)?)$/i.test(season))) {
+    return res.status(400).json({ errorCode: 'ACTING_SEASON', error: 'Temporada inválida.' });
+  }
+  try {
+    res.set('Cache-Control', 'no-store');
+    const data = await leagueStore.withActing(false, session => actingOverview(session, new Date(), season));
+    if (season && !data.season) return res.status(404).json({ errorCode: 'ACTING_SEASON', error: 'Temporada desconocida.' });
+    res.json(data);
+  } catch (error) { return respondError(res, error, true); }
+}
+
+export async function status(req: AuthenticatedRequest, res: Response) {
+  const participant = req.user!.id;
+  try {
+    res.json(await leagueStore.withActing(false, session =>
+      actingStatus(session, participant, leagueStore.specialEventBirthdays[participant], new Date())));
+  } catch (error) { return respondError(res, error); }
+}
+
+export async function submit(req: AuthenticatedRequest, res: Response) {
+  const participant = req.user!.id;
+  try {
+    res.json(await leagueStore.withActing(true, session =>
+      submitActing(session, participant, leagueStore.specialEventBirthdays[participant], new Date(), req.body)));
+  } catch (error) { return respondError(res, error); }
+}
+
+export async function advance(req: Request, res: Response) {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!name || name.length > 80 || typeof req.body?.expected !== 'string') {
+    return res.status(400).json({ errorCode: 'ACTING_SEASON_NAME', error: 'Escribe un nombre de hasta 80 caracteres.' });
+  }
+  try {
+    await leagueStore.withActing(true, async session => {
+      const now = new Date();
+      const { season, ranking } = await actingOverview(session, new Date(+now - 1));
+      if (season?.id !== req.body.expected) throw new ActingError('ACTING_SEASON_CHANGED', 'La temporada cambió. Recarga Actuación.', 409);
+      await session.advance(name, now, ranking);
+    });
+    res.json({ success: true });
+  } catch (error) { return respondError(res, error); }
+}
+
+
+export async function addWork(req: Request, res: Response) {
+  try {
+    res.status(201).json(await leagueStore.withActing(true, session => addActingWork(session, req.body, new Date())));
+  } catch (error) { return respondError(res, error); }
+}

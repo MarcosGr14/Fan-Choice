@@ -1,3 +1,4 @@
+import { withActingPostgres, type ActingSession } from './actingPersistence';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import type { SpecialEventEntry } from '../types/specialEvents';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
@@ -57,6 +58,10 @@ export class PostgresPersistence {
     this.pool.on('error', (err) => {
       console.error('[PostgresPersistence] Error inesperado en el pool:', err.message);
     });
+  }
+
+  withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {
+    return withActingPostgres(this.pool, write, work);
   }
 
   async withLock<T>(work: () => Promise<T>): Promise<T> {

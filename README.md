@@ -4,7 +4,7 @@
   <img src="src/assets/images/fan-choice-banner-01.webp" alt="TWICE en el carrusel de Fan Choice Awards" width="100%" />
 </p>
 
-<p align="center"><strong>La música la eligen sus fans.</strong><br />Una plataforma de votación y rankings para artistas e idols de K-pop y J-pop.</p>
+<p align="center"><strong>La música la eligen sus fans.</strong><br />Una plataforma de votación y rankings de música y actuación asiática.</p>
 
 <p align="center">
   <a href="https://fan-choice-production.up.railway.app">Abrir Fan Choice Awards</a>
@@ -63,6 +63,20 @@ Los votos semanales comienzan los lunes y los mensuales el primer día de cada m
 | Cumpleaños de idol o aniversario de debut | 150 automáticos |
 
 Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cumpleaños y aniversarios del catálogo se activan a medianoche en Corea y aparecen en **Celebraciones de hoy**.
+
+## Actuación
+
+La liga de Actuación tiene temporadas y rankings propios para 229 intérpretes de Corea del Sur, China, Tailandia y Japón. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país.
+
+| Voto | #1 | #2–#5 | Desde el #6 |
+| --- | ---: | ---: | ---: |
+| Diario | 12 | 10 | 8 |
+| Mega Voto semanal | 28 | 24 | 20 |
+| Fav Mensual | 65 | 55 | 45 |
+
+Los cupos se ajustan al tamaño de cada categoría. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. La liga también tiene su propio dado diario y suma 50 puntos automáticos en el cumpleaños de cada intérprete, según la hora local del país.
+
+**Vistos** permite registrar películas y temporadas completas. Cada película concede 10 puntos por integrante del reparto elegido y cada temporada concede 15, con un máximo de 30 puntos repartidos por cuenta cada semana.
 
 ## Identidad
 

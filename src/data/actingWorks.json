@@ -1,0 +1,146 @@
+[
+  {
+    "id": "queen-of-tears-s1",
+    "title": "Queen of Tears",
+    "year": 2024,
+    "country": "KR",
+    "season": 1,
+    "cast": [
+      "kr-f-008",
+      "kr-m-027",
+      "kr-f-033"
+    ],
+    "source": "https://tvn.tving.com/en/featured-contents/queen-of-tears/"
+  },
+  {
+    "id": "the-glory-s1",
+    "title": "The Glory",
+    "year": 2022,
+    "country": "KR",
+    "season": 1,
+    "cast": [
+      "kr-f-007"
+    ],
+    "source": "https://www.netflix.com/tudum/articles/the-glory-season-1-cast-guide"
+  },
+  {
+    "id": "lovely-runner-s1",
+    "title": "Lovely Runner",
+    "year": 2024,
+    "country": "KR",
+    "season": 1,
+    "cast": [
+      "kr-m-021",
+      "kr-f-015",
+      "kr-m-072"
+    ],
+    "source": "https://tvn.tving.com/en/featured-contents/lovely-runner/"
+  },
+  {
+    "id": "train-to-busan",
+    "title": "Train to Busan",
+    "year": 2016,
+    "country": "KR",
+    "season": null,
+    "cast": [
+      "kr-m-011"
+    ],
+    "source": "https://www.koreanfilm.or.kr/eng/films/index/filmsView.jsp?movieCd=20156564"
+  },
+  {
+    "id": "exhuma",
+    "title": "Exhuma",
+    "year": 2024,
+    "country": "KR",
+    "season": null,
+    "cast": [
+      "kr-f-021"
+    ],
+    "source": "https://www.koreanfilm.or.kr/eng/news/newfilm.jsp?blbdComCd=601011&mode=VIEW&seq=547"
+  },
+  {
+    "id": "hidden-love-s1",
+    "title": "Hidden Love",
+    "year": 2023,
+    "country": "CN",
+    "season": 1,
+    "cast": [
+      "cn-f-001",
+      "cn-m-009",
+      "cn-m-007"
+    ],
+    "source": "https://www.netflix.com/title/81705641"
+  },
+  {
+    "id": "the-first-frost-s1",
+    "title": "The First Frost",
+    "year": 2025,
+    "country": "CN",
+    "season": 1,
+    "cast": [
+      "cn-m-006",
+      "cn-f-003"
+    ],
+    "source": "https://www.netflix.com/title/81956912"
+  },
+  {
+    "id": "f4-thailand-s1",
+    "title": "F4 Thailand: Boys Over Flowers",
+    "year": 2021,
+    "country": "TH",
+    "season": 1,
+    "cast": [
+      "th-m-005",
+      "th-m-001",
+      "th-m-002",
+      "th-m-003"
+    ],
+    "source": "https://www.youtube.com/watch?v=2FlABhZaPqY"
+  },
+  {
+    "id": "2gether-s1",
+    "title": "2gether: The Series",
+    "year": 2020,
+    "country": "TH",
+    "season": 1,
+    "cast": [
+      "th-m-005",
+      "th-m-001"
+    ],
+    "source": "https://www.gmm-tv.com/contents/VeB58/"
+  },
+  {
+    "id": "my-school-president-s1",
+    "title": "My School President",
+    "year": 2022,
+    "country": "TH",
+    "season": 1,
+    "cast": [
+      "th-m-012",
+      "th-m-007"
+    ],
+    "source": "https://www.youtube.com/watch?v=5MfQ9Npm2-w"
+  },
+  {
+    "id": "alice-in-borderland-s1",
+    "title": "Alice in Borderland",
+    "year": 2020,
+    "country": "JP",
+    "season": 1,
+    "cast": [
+      "jp-m-002"
+    ],
+    "source": "https://about.netflix.com/en/news/14-new-cast-members-introduced-for-netflixs-japanese-original-series-alice-in-borderland"
+  },
+  {
+    "id": "rurouni-kenshin-the-beginning",
+    "title": "Rurouni Kenshin: The Beginning",
+    "year": 2021,
+    "country": "JP",
+    "season": null,
+    "cast": [
+      "jp-m-003"
+    ],
+    "source": "https://www.netflix.com/title/81313229"
+  }
+]

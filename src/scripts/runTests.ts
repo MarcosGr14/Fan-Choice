@@ -8,6 +8,8 @@ const { runPeriodicVotingTests } = await import('../services/periodicVoting.test
 await runRegressionTests();
 const { runSpecialEventTests } = await import('../services/specialEvents.test');
 await runSpecialEventTests();
+const { runActingTests } = await import('../services/actingLeague.test');
+await runActingTests();
 const { runScoringEngineTests } = await import('../engine/scoringEngine.test');
 const { runDomainServicesTests } = await import('../services/services.test');
 const { runApiIntegrationTests } = await import('../server.test');
