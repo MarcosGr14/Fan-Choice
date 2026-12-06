@@ -21,8 +21,8 @@ export async function runSpecialEventTests() {
   }));
   store.artists = new Map(artists.map(artist => [artist.id, artist]));
 
-  assert.equal(Object.keys(artistDebutDays).length, 60);
-  assert.equal(IDOLS.length, 274);
+  assert.equal(Object.keys(artistDebutDays).length, 62);
+  assert.equal(IDOLS.length, 284);
   assert(IDOLS.every(({ id }) => idolBirthdayDays[id]));
   assert.equal(eventDay(makeDate('2026-12-25T04:59:59Z')), '2026-12-24');
   assert.equal(eventDay(makeDate('2026-12-25T05:00:00Z')), '2026-12-25');

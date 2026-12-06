@@ -1645,5 +1645,65 @@ export const IDOLS: Idol[] = [
     "name": "Lee Hi",
     "group": "Solista",
     "category": "female"
+  },
+  {
+    "id": "the-boyz-sangyeon",
+    "name": "Sangyeon",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-jacob",
+    "name": "Jacob",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-younghoon",
+    "name": "Younghoon",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-hyunjae",
+    "name": "Hyunjae",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-juyeon",
+    "name": "Juyeon",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-kevin",
+    "name": "Kevin",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-q",
+    "name": "Q",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-sunwoo",
+    "name": "Sunwoo",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "the-boyz-eric",
+    "name": "Eric",
+    "group": "THE BOYZ",
+    "category": "male"
+  },
+  {
+    "id": "solista-hwasa",
+    "name": "Hwasa",
+    "group": "Solista",
+    "category": "female"
   }
 ];

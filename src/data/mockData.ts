@@ -519,6 +519,35 @@ export const INITIAL_ARTISTS: Artist[] = [
     "isEligible": true,
     "eligibilityEffectiveDate": "2026-08-01"
   },
+  {
+    "id": "art-the-boyz",
+    "displayName": "THE BOYZ",
+    "spotifyArtistId": "0CmvFWTX9zmMNCUi6fHtAx",
+    "searchNormalizedName": "the boyz theboyz tbz 더보이즈",
+    "imageUrl": "https://i.scdn.co/image/ab6761610000e5eb38b74fb284d3ab2f98618e89",
+    "category": "male",
+    "artistType": "group",
+    "groupType": "boy_group",
+    "musicScene": "kpop",
+    "originCountry": "KR",
+    "status": "approved",
+    "isEligible": true,
+    "eligibilityEffectiveDate": "2026-12-05"
+  },
+  {
+    "id": "art-hwasa",
+    "displayName": "Hwasa",
+    "spotifyArtistId": "7bmYpVgQub656uNTu6qGNQ",
+    "searchNormalizedName": "hwasa hwa sa ahn hye jin mamamoo 화사",
+    "imageUrl": "https://i.scdn.co/image/ab6761610000e5eb0e82a43b4f076a736c515e6f",
+    "category": "female",
+    "artistType": "soloist",
+    "musicScene": "kpop",
+    "originCountry": "KR",
+    "status": "approved",
+    "isEligible": true,
+    "eligibilityEffectiveDate": "2026-12-05"
+  },
 ];
 
 export const ACTIVE_SEASON: Season = {

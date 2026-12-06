@@ -29,6 +29,9 @@ if (+firstActivation !== +(await pool.query('SELECT starts_at FROM special_event
 const policyMigration = await readFile('db/migrations/012_protect_league_tables.sql','utf8');
 await pool.query(policyMigration);
 await pool.query(policyMigration);
+const catalogMigration = await readFile('db/migrations/013_add_the_boyz_and_hwasa.sql','utf8');
+await pool.query(catalogMigration);
+await pool.query(catalogMigration);
 const policyClient = await pool.connect();
 try {
   await policyClient.query(`BEGIN;
@@ -81,6 +84,10 @@ try {
   check((await request('/auth/login','POST',{username:'jackie',password:'incorrect'})).status===401,'Reject wrong password');
   check((await request('/admin/artists','POST',{},member.data.token)).status===403,'Participant cannot manage artists');
   const catalog=(await request('/league/artists')).data.artists;
+  check(catalog.filter((artist: any) => artist.spotifyArtistId === '0CmvFWTX9zmMNCUi6fHtAx' &&
+    artist.category === 'male' && artist.artistType === 'group').length === 1, 'THE BOYZ has one male group entry');
+  check(catalog.filter((artist: any) => artist.spotifyArtistId === '7bmYpVgQub656uNTu6qGNQ' &&
+    artist.category === 'female' && artist.artistType === 'soloist').length === 1, 'Hwasa has one female soloist entry');
   const selected=catalog.filter((a:any)=>a.category==='male').slice(0,5);
   const ballot={category:'male',items:selected.map((a:any,i:number)=>({artistId:a.id,rankPosition:i+1}))};
   check((await request('/votes/ballot','PUT',ballot,token)).status===200,'Save real PostgreSQL ballot');
@@ -163,7 +170,7 @@ try {
   check(created.status===201,'Create next season');
   check((await request('/votes/ballot','PUT',ballot,token)).status===403,'Cannot vote before future season starts');
   check((await request('/league/overview')).data.standings.maleStats.every((s:any)=>s.cumulativePoints===0),'New season starts with zero points');
-  check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='42','Frozen results include all artists and both categories for mixed groups');
+  check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='44','Frozen results include all artists and both categories for mixed groups');
   const frozenMixed = await pool.query(`SELECT a.display_name, sr.category, sr.final_points
     FROM season_results sr JOIN artists_catalog a ON a.id=sr.artist_id
     WHERE sr.season_id=$1 AND a.group_type='mixed_group'`, [season.id]);
