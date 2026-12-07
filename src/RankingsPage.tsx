@@ -1,3 +1,4 @@
+import { ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist } from './types/artistCategory';
 import { useEffect, useRef, useState } from 'react';
 import type { TouchEvent } from 'react';
@@ -62,7 +63,8 @@ function VoteBars({ row, maxVotes, maxStreams }: { row: ArtistCumulativeStats; m
 function ArtistEntry({ row, rank, category, maxVotes, maxStreams, compact = false }: { row: ArtistCumulativeStats; rank: number; category: Category; maxVotes: number; maxStreams: number; compact?: boolean }) {
   const initials = row.artist.displayName.split(' ').map((word) => word[0]).slice(0, 2).join('');
   const image = row.artist.imageUrl?.replace('ab6761610000e5eb', 'ab6761610000f178');
-  return <motion.li layout="position" layoutId={`artist-${category}-${row.artist.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`ranking-artist-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-artist-compact' : ''}`}>
+  return <motion.li layout="position" layoutId={`artist-${category}-${row.artist.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`profile-linked-row ranking-artist-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-artist-compact' : ''}`}>
+    <ProfileButton league="artist" id={row.artist.id} name={row.artist.displayName}/>
     <span className="ranking-entry-position">{String(rank).padStart(2, '0')}</span>
     <Portrait src={image} name={row.artist.displayName} initials={initials} priority={rank <= 3} />
     <div className="ranking-entry-name"><h3>{row.artist.displayName}</h3><p>{isMixedArtist(row.artist) ? 'Grupo mixto' : row.artist.artistType === 'group' ? 'Grupo' : 'Solista'} · {row.artist.originCountry}</p><span className={`ranking-movement ${row.isNewEntry || row.rankDelta > 0 ? 'is-up' : row.rankDelta < 0 ? 'is-down' : ''}`}>{row.isNewEntry ? 'Nuevo' : row.rankDelta > 0 ? <><ArrowUp size={12} /> {row.rankDelta}</> : row.rankDelta < 0 ? <><ArrowDown size={12} /> {Math.abs(row.rankDelta)}</> : 'Sin cambio'}</span>{!!row.luckPoints && <p className="ranking-luck">Suerte diaria +{format(row.luckPoints)}</p>}{!!row.eventPoints && <p className="ranking-luck">Eventos +{format(row.eventPoints)}</p>}</div>
@@ -72,11 +74,13 @@ function ArtistEntry({ row, rank, category, maxVotes, maxStreams, compact = fals
 }
 
 function ArtistBoard({ category, rows }: { category: Category; rows: ArtistCumulativeStats[] }) {
-  const topTen = rows.slice(0, 10);
+  const [expanded, setExpanded] = useState(false);
+  const topTen = expanded ? rows : rows.slice(0, 10);
   const maxVotes = Math.max(0, ...topTen.map((row) => row.cumulativeVotePoints));
   const maxStreams = Math.max(0, ...topTen.map((row) => row.cumulativeStreams));
   return <section className={`ranking-board ranking-board-${category}`} aria-label={`Top 10 de artistas: ${categoryName(category)}`}>
-    <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Artistas · Top 10</p><h2>{categoryName(category)}</h2></div><span className="ranking-category-mark">{category === 'male' ? 'Categoría masculina' : 'Categoría femenina'}</span></header>
+    <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Artistas · {expanded ? 'Clasificación completa' : 'Top 10'}</p><h2>{categoryName(category)}</h2></div>
+      {rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
     {topTen.length === 0 ? <p className="ranking-empty">Todavía no hay artistas en esta categoría.</p> : <>
       <ol className="ranking-podium">{topTen.slice(0, 3).map((row, index) => <ArtistEntry key={row.artist.id} row={row} category={category} rank={index + 1} maxVotes={maxVotes} maxStreams={maxStreams} />)}</ol>
       {topTen.length > 3 && <ol className="ranking-rest" start={4}>{topTen.slice(3).map((row, index) => <ArtistEntry key={row.artist.id} row={row} category={category} rank={index + 4} maxVotes={maxVotes} maxStreams={maxStreams} compact />)}</ol>}
@@ -85,7 +89,8 @@ function ArtistBoard({ category, rows }: { category: Category; rows: ArtistCumul
 }
 
 function IdolEntry({ idol, rank, compact = false }: { idol: IdolStanding; rank: number; compact?: boolean }) {
-  return <motion.li layout="position" layoutId={`idol-${idol.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`ranking-idol-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-idol-compact' : ''}`}>
+  return <motion.li layout="position" layoutId={`idol-${idol.id}`} transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }} className={`profile-linked-row ranking-idol-entry${rank === 1 ? ' ranking-first' : ''}${compact ? ' ranking-idol-compact' : ''}`}>
+    <ProfileButton league="idol" id={idol.id} name={idol.name}/>
     <span className="ranking-entry-position">{String(rank).padStart(2, '0')}</span>
     <IdolPortrait idol={idol} priority={rank <= 3} />
     <div className="ranking-entry-name"><h3>{idol.name}</h3><p>{idol.group}</p>{rank === 1 && <span className="ranking-movement">{idol.points > 0 ? 'Líder actual' : 'Aún sin votos'}</span>}{!!idol.luckPoints && <p className="ranking-luck">Suerte diaria +{format(idol.luckPoints)}</p>}{!!idol.eventPoints && <p className="ranking-luck">Eventos +{format(idol.eventPoints)}</p>}</div>
@@ -95,9 +100,11 @@ function IdolEntry({ idol, rank, compact = false }: { idol: IdolStanding; rank: 
 }
 
 function IdolBoard({ category, rows }: { category: Category; rows: IdolStanding[] }) {
-  const topTen = rows.slice(0, 10);
+  const [expanded, setExpanded] = useState(false);
+  const topTen = expanded ? rows : rows.slice(0, 10);
   return <section className={`ranking-board ranking-board-${category}`} aria-label={`Top 10 de idols: ${categoryName(category)}`}>
-    <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Idols · Top 10</p><h2>{categoryName(category)}</h2></div><span className="ranking-category-mark">{category === 'male' ? 'Categoría masculina' : 'Categoría femenina'}</span></header>
+    <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Idols · {expanded ? 'Clasificación completa' : 'Top 10'}</p><h2>{categoryName(category)}</h2></div>
+      {rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
     {!rows.length && <p className="ranking-empty">Todavía no hay idols en esta categoría.</p>}
     {topTen.length > 0 && <>
       <ol className="ranking-podium ranking-idol-podium">{topTen.slice(0, 3).map((idol, index) => <IdolEntry key={idol.id} idol={idol} rank={index + 1} />)}</ol>
@@ -124,7 +131,8 @@ export function RankingsPage({ season, standings, idols, idolError, onRetryIdols
   return <MotionConfig reducedMotion="user"><div className="rankings-page">
     <header className="rankings-page-heading"><div><p className="ranking-eyebrow">Fan Choice · La competencia</p><h1>Ranking</h1><p>Dos categorías independientes. Una clasificación clara y al día.</p></div><span className="ranking-season-label">{season?.name || 'Temporada sin iniciar'}</span></header>
 
-    <section className="absolute-champion-card" aria-label="Campeón absoluto de artistas">
+    <section className="absolute-champion-card profile-linked-row" aria-label="Campeón absoluto de artistas">
+      {championHasPoints && <ProfileButton league="artist" id={champion.artist.id} name={champion.artist.displayName}/>}
       {championHasPoints && champion.artist.imageUrl ? <Portrait src={champion.artist.imageUrl.replace('ab6761610000e5eb', 'ab6761610000f178')} name={champion.artist.displayName} initials={champion.artist.displayName.split(' ').map((word) => word[0]).slice(0, 2).join('')} priority /> : <div className="absolute-champion-icon"><Trophy aria-hidden="true" /></div>}
       <div className="absolute-champion-copy"><p className="ranking-eyebrow"><Crown size={14} /> Campeón absoluto · Artistas</p><h2>{championHasPoints ? champion.artist.displayName : 'Aún sin ganador'}</h2><span>{championHasPoints ? `${isMixedArtist(champion.artist) ? 'Grupo mixto · ambas categorías' : `${champion.artist.artistType === 'group' ? 'Grupo' : 'Solista'} · categoría ${categoryName(champion.artist.category)}`}` : 'Los puntos acumulados de ambas categorías definirán el liderazgo.'}</span></div>
       <div className="absolute-champion-points"><strong><AnimatedNumber value={championHasPoints ? champion.cumulativePoints : 0} /></strong><span>puntos</span></div>

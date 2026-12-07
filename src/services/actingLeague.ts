@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
 import type { ActingEntry, ActingSession } from '../repositories/actingPersistence';
-import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
+import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingAward, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
 type CatalogPerson = ActingPerson & { birthday: string };
@@ -48,17 +48,48 @@ function birthdayPoints(person: CatalogPerson, season: ActingSeason, now: Date) 
   return points;
 }
 
+function actingRanking(entries: ActingEntry[], season: ActingSeason, now: Date): ActingAward[] {
+  const totals = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.seasonId !== season.id) continue;
+    for (const award of entry.awards) totals.set(award.id, (totals.get(award.id) ?? 0) + award.points);
+  }
+  return people.map(person => ({
+    id: person.id, points: (totals.get(person.id) ?? 0) + birthdayPoints(person, season, now),
+  })).sort((a, b) => b.points - a.points || byId.get(a.id)!.name.localeCompare(byId.get(b.id)!.name, 'es') || a.id.localeCompare(b.id));
+}
+
+export async function actingProfileData(session: ActingSession, id: string, now: Date) {
+  const person = byId.get(id)!;
+  const { seasons, entries } = await session.load();
+  const active = seasons.find(season => !season.closedAt);
+  const ranking = active ? actingRanking(entries, active, now) : [];
+  const archived = [];
+  for (const season of seasons.filter(season => season.closedAt)) {
+    const { frozenRanking } = await session.load(undefined, undefined, season.id);
+    if (frozenRanking) archived.push({ season, ranking: frozenRanking });
+  }
+  const breakdown = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.seasonId !== active?.id) continue;
+    const points = entry.awards.find(award => award.id === id)?.points ?? 0;
+    if (points) breakdown.set(entry.kind, (breakdown.get(entry.kind) ?? 0) + points);
+  }
+  if (active) breakdown.set('celebration', birthdayPoints(person, active, now));
+  function pointsThrough(through: string) {
+    if (!active || through < calendarDate(new Date(active.startedAt), panamaOffset)) return 0;
+    const end = new Date(Math.min(+now, Date.parse(through + 'T23:59:59.999-05:00')));
+    return birthdayPoints(person, active, end) + entries.reduce((total, entry) =>
+      entry.seasonId === active.id && entry.day <= through
+        ? total + (entry.awards.find(award => award.id === id)?.points ?? 0) : total, 0);
+  }
+  return { person, active, ranking, archived, breakdown, pointsThrough };
+}
+
 export async function actingOverview(session: ActingSession, now: Date, seasonId?: string): Promise<ActingOverview> {
   const { seasons, entries, frozenRanking } = await session.load(undefined, undefined, seasonId);
   const season = (seasonId ? seasons.find(candidate => candidate.id === seasonId) : seasons.find(candidate => !candidate.closedAt)) ?? null;
-  const totals = new Map<string, number>();
-  for (const entry of entries) {
-    if (entry.seasonId !== season?.id) continue;
-    for (const award of entry.awards) totals.set(award.id, (totals.get(award.id) ?? 0) + award.points);
-  }
-  const ranking = frozenRanking ?? (season ? people.map(person => ({
-    id: person.id, points: (totals.get(person.id) ?? 0) + birthdayPoints(person, season, now),
-  })).sort((a, b) => b.points - a.points || byId.get(a.id)!.name.localeCompare(byId.get(b.id)!.name, 'es') || a.id.localeCompare(b.id)) : []);
+  const ranking = frozenRanking ?? (season ? actingRanking(entries, season, now) : []);
   const celebrations = season && !season.closedAt ? people.flatMap(person => {
     const date = calendarDate(now, offsets[person.country]);
     return date.slice(5) === person.birthday.slice(5) &&

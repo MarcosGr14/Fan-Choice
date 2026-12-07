@@ -122,6 +122,10 @@ try {
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;
   check(savedActing.season?.closedAt && (savedActing.ranking.find(entry => entry.id === 'kr-m-001')?.points ?? 0) >= 22, 'Acting archive preserves points');
   check((await request('/acting', 'POST', watched, actingAuth)).status === 409, 'Watch duplicate blocked across seasons');
+  const actorProfileResponse = await request('/profiles/acting/kr-m-001');
+  check(actorProfileResponse.status === 200 && actorProfileResponse.data.participations[0].history[0].id === archiveId,
+    'Acting profile includes the closed season snapshot');
+
 
   const token=admin.data.token;
   const beforeHistory=(await request('/league/overview')).data.standings;
@@ -219,6 +223,13 @@ try {
   check(third.archivedSeasons.get(season.id)?.totalStreamsLogged===10,'Archive survives restart');
   check(!third.getActiveSeason(),'Closed season remains closed');await third.close();
   check((await request(`/archive/seasons/${season.id}`)).data.archive.totalVotesCast===5,'Archive API restores snapshot');
+  const outsideTop = proposed.frozenResults.find(result => result.finalRank > 10)!;
+  const artistProfile = await request('/profiles/artist/' + outsideTop.artistId);
+  const historicalResult = artistProfile.data.participations[0]?.history.find((row: {id: string}) => row.id === season.id);
+  check(artistProfile.status === 200 && historicalResult?.points === outsideTop.finalPoints &&
+    historicalResult.places.some((place: {rank: number}) => place.rank === outsideTop.finalRank),
+  'Artist profile reads archived places outside the Top 10');
+
   check((await request('/votes/ballot','PUT',ballot,token)).status===403,'Cannot vote without active season');
   const nextDate=new Date(`${today()}T12:00:00Z`);nextDate.setUTCDate(nextDate.getUTCDate()+1);
   const created=await request('/admin/seasons','POST',{name:'Season 2',startDate:nextDate.toISOString().slice(0,10)},token);

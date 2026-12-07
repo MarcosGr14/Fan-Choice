@@ -1,0 +1,48 @@
+.competitor-profile {
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; border: 0;
+  width: min(100%, 36rem); height: 100dvh; max-width: none; max-height: none;
+  background: var(--panel); color: var(--text); overflow: hidden;
+}
+.competitor-profile::backdrop { background: rgb(10 9 16 / 65%); }
+body:has(.competitor-profile[open]) { overflow: hidden; }
+.profile-window { display: flex; flex-direction: column; height: 100%; }
+.profile-top {
+  display: flex; align-items: center; gap: 12px; padding: 12px clamp(16px, 5vw, 32px);
+  border-bottom: 1px solid var(--line); padding-top: max(12px, env(safe-area-inset-top));
+}
+.profile-top button:last-child { margin-inline-start: auto; }
+.profile-top button, .profile-leagues button, .profile-members button, .profile-body [role=alert] button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--surface); cursor: pointer;
+}
+.profile-top button:focus-visible, .profile-leagues button:focus-visible, .profile-members button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.profile-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 5vw, 32px); }
+.profile-identity { display: flex; align-items: center; gap: clamp(12px, 4vw, 22px); margin-bottom: 24px; }
+.profile-identity h2 { font-size: clamp(1.55rem, 5vw, 2.45rem); overflow-wrap: anywhere; line-height: 1.12; }
+.profile-identity p, .profile-participation p { margin-top: 7px; color: var(--muted); }
+.profile-portrait {
+  flex: none; width: clamp(74px, 23vw, 116px); aspect-ratio: 1; overflow: hidden;
+  display: grid; place-items: center; background: var(--surface); border-radius: 14px; font-size: 1.5rem; font-weight: 700;
+}
+.profile-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+.profile-members, .profile-participation section { padding-block: 17px; border-top: 1px solid var(--line); }
+.profile-members h3, .profile-participation h3 { font-size: 1.05rem; font-weight: 700; }
+.profile-members ul, .profile-leagues, .profile-places { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.profile-leagues { margin-bottom: 16px; }
+.profile-leagues button[aria-pressed=true] { border-color: var(--accent); font-weight: 700; }
+.profile-score strong { font-size: 2rem; color: var(--text); }
+.profile-places { color: var(--muted); font-size: .84rem; }
+.profile-places strong { color: var(--text); }
+.profile-places li:not(:last-child) { padding-inline-end: 8px; border-inline-end: 1px solid var(--line); }
+.profile-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; margin-top: 14px; }
+.profile-breakdown div { padding: 7px 9px; background: var(--surface); border-radius: 8px; }
+.profile-breakdown dt { font-size: .78rem; color: var(--muted); }
+.profile-breakdown dd { font-weight: 700; }
+.profile-weeks, .profile-history { margin-top: 11px; font-size: .84rem; }
+.profile-weeks li { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(18px, 1fr) auto; gap: 8px; align-items: center; padding-block: 6px; }
+.profile-week-track { height: 6px; background: var(--surface); border-radius: 8px; overflow: hidden; }
+.profile-week-track span { display: block; height: 100%; background: var(--accent); }
+.profile-history > li { padding-block: 8px; border-bottom: 1px solid var(--line); }
+.profile-history > li > div { display: flex; justify-content: space-between; gap: 10px; }

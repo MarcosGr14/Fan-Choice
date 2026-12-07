@@ -1,3 +1,4 @@
+import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,7 +52,8 @@ function Ladder({title, rows}: {title: string; rows: ArtistCumulativeStats[]}) {
   return <section className="ladder-section"><div className="section-heading"><h2>{title}</h2><span>Top 10</span></div>
     {!rows.length && <p className="league-panel text-neutral-400">Sin artistas en esta categoría.</p>}
     <ol className="ranking-list">
-      {rows.slice(0,10).map((s,i) => <li key={s.artist.id} className={'artist-row '+(i<3?'podium-row ':'')+(i===0?'first-place':'')} style={{'--row-index':i} as React.CSSProperties}>
+      {rows.slice(0,10).map((s,i) => <li key={s.artist.id} className={'artist-row profile-linked-row '+(i<3?'podium-row ':'')+(i===0?'first-place':'')} style={{'--row-index':i} as React.CSSProperties}>
+        <ProfileButton league="artist" id={s.artist.id} name={s.artist.displayName}/>
         <div className="rank-position"><span className="sr-only">Posición </span><strong>{String(i+1).padStart(2,'0')}</strong><span className={'rank-change '+(s.isNewEntry || s.rankDelta>0?'rank-up':s.rankDelta<0?'rank-down':'')}>{s.isNewEntry?'NUEVO':s.rankDelta>0?`↑ ${s.rankDelta}`:s.rankDelta<0?`↓ ${Math.abs(s.rankDelta)}`:'—'}</span></div>
         <div className="artist-photo"><span aria-hidden="true" className="photo-initials">{s.artist.displayName.split(' ').map(word=>word[0]).slice(0,2).join('')}</span>{s.artist.imageUrl && <img src={i<3?s.artist.imageUrl.replace('ab6761610000e5eb','ab6761610000f178'):s.artist.imageUrl} alt={s.artist.displayName} loading={i<3?"eager":"lazy"} fetchPriority={i<3?"high":"low"} decoding="async" width={110} height={110} onError={e=>{if(e.currentTarget.getAttribute('src')!==s.artist.imageUrl){e.currentTarget.src=s.artist.imageUrl;}else{e.currentTarget.style.display='none';}}}/>}</div>
         <div className="artist-identity"><h3>{s.artist.displayName}</h3><p>{s.artist.artistType==='group'?'Grupo':'Solista'} · {s.artist.originCountry}</p><span className="today-score">Hoy +{s.todayPoints}</span></div>
@@ -88,7 +90,7 @@ function ArchivedIdolRankings({rankings}: {rankings?: IdolRankings}) {
       const rows = rankings[category].slice(0,10);
       return <section className="ladder-section" key={category}>
         <div className="section-heading"><h3>{category==='male'?'Hombres':'Mujeres'}</h3><span>Top 10 · Idols</span></div>
-        <ol className="idol-ranking">{rows.map(row => <li key={row.id}>
+        <ol className="idol-ranking">{rows.map(row => <li key={row.id} className="profile-linked-row"><ProfileButton league="idol" id={row.id} name={row.name}/>
           <span className="rank-position">{String(row.rank).padStart(2,'0')}</span>
           <IdolPortrait idol={row} priority={row.rank<=3}/>
           <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}{!!row.eventPoints && ` · Eventos ${row.eventPoints}`}</small></div>
@@ -257,7 +259,7 @@ export function App() {
   const otherCategory: Category = category==='male'?'female':'male';
   const otherVoted = votes?.competitionDate===date && votes?.[otherCategory==='male'?'maleBallot':'femaleBallot'].status==='saved';
   const canVote = !!user && !!season && season.startDate<=date && votes?.competitionDate===date && !votes?.isLocked && !votedToday;
-  return <div className="league-app">
+  return <CompetitorProfiles><div className="league-app">
     <header className="site-header"><div className="header-inner" ref={setHeaderElement}>
       <a href="/" className="brand" aria-label="Fan Choice Awards, inicio"><span className="brand-mark"><img src="/icons/favicon-48.png?v=2" alt="" width="48" height="48"/></span><span>Fan Choice <b>Awards</b></span></a>
       <div className="header-actions">
@@ -315,7 +317,7 @@ export function App() {
     </main>
     {voteConfirmation && <VoteConfirmation category={voteConfirmation.category} topSize={voteConfirmation.count} onClose={()=>setVoteConfirmation(null)}/>}
     {showLogin && <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5"><section role="dialog" aria-modal="true" aria-labelledby="login-title" className={card+' w-full max-w-md bg-neutral-950'}><h2 id="login-title" className="text-2xl font-bold mb-2">Entrar</h2><p className="text-neutral-400 text-sm mb-6">Usa tu usuario y contraseña para votar.</p><form className="space-y-4" onSubmit={e=>{e.preventDefault();void action(async()=>{const d=await unwrap(apiClient.login(username.trim(),password));apiClient.setToken(d.token);setUser(d.user);setPassword('');setShowLogin(false);setNotice(`Bienvenido, ${d.user.displayName}.`);});}}><input autoFocus required autoComplete="username" aria-label="Usuario" className={field} placeholder="Usuario" value={username} onChange={e=>setUsername(e.target.value)}/><input required type="password" autoComplete="current-password" aria-label="Contraseña" className={field} placeholder="Contraseña" value={password} onChange={e=>setPassword(e.target.value)}/>{error && <ErrorNotice compact error={error} onDismiss={()=>setError(null)}/>}<div className="flex justify-between items-center"><button type="button" className="text-neutral-400" disabled={busy} onClick={()=>{setShowLogin(false);setPassword('');setError(null);}}>Cancelar</button><button disabled={busy} className={button}>{busy?'Entrando…':'Entrar'}</button></div></form></section></div>}
-  </div>;
+  </div></CompetitorProfiles>;
 }
 
 export default App;

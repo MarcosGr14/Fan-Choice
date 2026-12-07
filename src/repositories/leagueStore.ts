@@ -70,6 +70,16 @@ export class LeagueStore {
   private actingDemo = createActingDemo();
   private actingQueue: Promise<unknown> = Promise.resolve();
 
+  async artistProfileHistory(artistId: string) {
+    if (this.persistence) return this.persistence.artistProfileHistory(artistId);
+    return [...this.archivedSeasons.values()].sort((a, b) => b.season.startDate.localeCompare(a.season.startDate))
+      .flatMap(({ season, maleTop10, femaleTop10 }) => (['male', 'female'] as const).flatMap(category => {
+        const row = (category === 'male' ? maleTop10 : femaleTop10).find(item => item.artist.id === artistId);
+        return row ? [{ seasonId: season.id, name: season.name, category,
+          rank: row.currentRank, points: row.cumulativePoints }] : [];
+      }));
+  }
+
   withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {
     if (this.persistence) return this.persistence.withActing(write, work);
     if (CONFIG.DATABASE_URL) return Promise.reject(Object.assign(new Error('Database unavailable'), { code: 'ACTING_PENDING' }));

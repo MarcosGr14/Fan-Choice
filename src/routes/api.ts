@@ -1,3 +1,4 @@
+import { getCompetitorProfile } from '../services/competitorProfiles';
 import * as actingController from '../controllers/actingController';
 import * as specialEventsController from '../controllers/specialEventsController';
 import * as dailyLuckController from '../controllers/dailyLuckController';
@@ -39,6 +40,16 @@ router.get('/auth/me', authenticate, authController.getMe);
 // --- 3. LEAGUE PUBLIC DATA ---
 router.get('/league/overview', leagueController.getLeagueOverview);
 router.get('/league/artists', leagueController.getArtistsCatalog);
+
+router.get('/profiles/:league/:id', async (req, res) => {
+  const { league, id } = req.params;
+  if ((league !== 'artist' && league !== 'idol' && league !== 'acting') || !/^[a-z0-9._-]{1,100}$/i.test(id)) {
+    return res.status(404).json({ error: 'Perfil no encontrado.' });
+  }
+  const profile = await getCompetitorProfile(leagueStore, { league, id }, new Date());
+  res.set('Cache-Control', 'no-store');
+  return profile ? res.json(profile) : res.status(404).json({ error: 'Perfil no encontrado.' });
+});
 
 // --- 4. VOTING (AUTHENTICATED) ---
 router.get('/votes/today', authenticate, voteController.getTodayVotes);

@@ -1,3 +1,4 @@
+import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
 import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -74,6 +75,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [category, setCategory] = useState<ActingCategory>('male');
   const [diceScopeIndex, setDiceScopeIndex] = useState(0);
   const [animateDice, setAnimateDice] = useState(false);
+  const [expandedRank, setExpandedRank] = useState<Partial<Record<ActingCategory | 'all', boolean>>>({});
   const [rankCountry, setRankCountry] = useState<ActingCountry | 'all'>('all');
   const [rankCategory, setRankCategory] = useState<keyof typeof rankViews>('split');
   const [archive, setArchive] = useState('');
@@ -221,11 +223,14 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     });
   }
   function top(filter: ActingCategory | 'all') {
-    const entries = ranked(filter, rankCountry).slice(0, 10);
+    const rows = ranked(filter, rankCountry);
+    const expanded = Boolean(expandedRank[filter]);
+    const entries = expanded ? rows : rows.slice(0, 10);
     return <section className="league-panel acting-board" data-category={filter}>
-      <header><h2>{filter === 'all' ? 'Clasificación mixta' : genders[filter]}</h2><span>Top 10</span></header>
+      <header><h2>{filter === 'all' ? 'Clasificación mixta' : genders[filter]}</h2>{rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded}
+        onClick={() => setExpandedRank(value => ({ ...value, [filter]: !value[filter] }))}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
       {!entries.length ? <p>Todavía no hay participantes en esta categoría.</p> : <ol>
-        {entries.map(({ person, points }, index) => <li key={person.id}><span className="acting-position">{String(index + 1).padStart(2, '0')}</span>
+        {entries.map(({ person, points }, index) => <li key={person.id} className="profile-linked-row"><ProfileButton league="acting" id={person.id} name={person.name}/><span className="acting-position">{String(index + 1).padStart(2, '0')}</span>
           {portrait(person)}<div><strong>{person.name}</strong><small>{actingCountries[person.country]}</small></div>
           <b className="acting-points">{points.toLocaleString('es-PA')} <small>pts</small></b></li>)}</ol>}
     </section>;

@@ -198,6 +198,15 @@ export class PostgresPersistence {
       [a.id,a.spotifyArtistId,a.displayName,a.searchNormalizedName,a.imageUrl || null,a.category,a.artistType,a.groupType || null,a.musicScene,a.originCountry,a.status,a.isEligible,a.eligibilityEffectiveDate]);
   }
 
+  async artistProfileHistory(artistId: string) {
+    const { rows } = await this.pool.query<{ seasonId: string; name: string; category: Category; rank: number; points: number }>(
+      `SELECT s.id AS "seasonId", s.name, r.category, r.final_rank AS rank, r.final_points AS points
+       FROM season_results r JOIN seasons s ON s.id = r.season_id
+       WHERE r.artist_id = $1 AND s.status = 'archived'
+       ORDER BY s.start_date DESC, r.category`, [artistId]);
+    return rows;
+  }
+
   async archiveSeason(record: ArchivedSeasonRecord, results: SeasonFrozenResult[]): Promise<void> {
     const client = await this.pool.connect();
     try {

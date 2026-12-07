@@ -44,7 +44,7 @@ app.get('/health', (_req, res) => {
 app.use('/api/v1', (req, res, next) => {
   if (req.path === '/acting' && ['GET', 'HEAD'].includes(req.method)) return next();
   if ((req.method === 'GET' || req.method === 'HEAD') &&
-      (publicReads.has(req.path) || /^\/archive\/seasons\/[^/]+$/.test(req.path))) {
+      (publicReads.has(req.path) || /^\/profiles\/(?:artist|idol|acting)\/[^/]+$/.test(req.path) || /^\/archive\/seasons\/[^/]+$/.test(req.path))) {
     if (req.path !== '/health' && req.path !== '/league/listening-history') leagueStore.refreshPublicSnapshotIfDue();
     return next();
   }

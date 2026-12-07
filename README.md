@@ -80,6 +80,10 @@ En un cupo de una sola plaza se dan los puntos del primer puesto. En cupos largo
 
 **Vistos** permite registrar una película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 3 puntos. Si compite más de uno, puedes dar 4 puntos extra a tu favorito.
 
+## Perfiles de participantes
+
+Desde los rankings se puede abrir la ficha de cada participante. Una persona que compite en varias ligas tiene una sola ficha con su posición, puntos e historial por separado. Los grupos muestran a sus integrantes inscritos. La evolución semanal presenta hasta seis semanas en horario de Panamá y compara el mismo tramo de días con el de hace dos semanas cuando ya existe historial suficiente.
+
 ## Identidad
 
 La interfaz conserva la marca Fan Choice con una dirección visual moderna y editorial, paleta **Tinta + Volt**, tipografías Onest y Unbounded, imágenes de artistas y microinteracciones discretas.
