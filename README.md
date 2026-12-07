@@ -66,7 +66,7 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 
 ## Actuación
 
-La liga de Actuación tiene temporadas y rankings propios para 229 intérpretes de Corea del Sur, China, Tailandia y Japón. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país.
+La liga de Actuación tiene temporadas y rankings propios para 230 intérpretes de Corea del Sur, China, Tailandia y Japón. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país.
 
 | Voto | #1 | #2–#5 | Desde el #6 |
 | --- | ---: | ---: | ---: |

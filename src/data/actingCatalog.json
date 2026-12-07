@@ -2210,6 +2210,16 @@
     "portraitCandidate": "https://static.tvmaze.com/uploads/images/original_untouched/531/1328308.jpg"
   },
   {
+    "id": "jp-m-015",
+    "country": "JP",
+    "category": "male",
+    "name": "Ren Nagase",
+    "birthday": "1999-01-23",
+    "portrait": "/acting/portraits/jp-m-015.webp",
+    "portraitSource": "https://starto.jp/s/p/artist/114/profile",
+    "portraitCandidate": "https://starto.jp/images/81/350/251bff5fe491af6e009a2ffb443ed.png"
+  },
+  {
     "id": "jp-f-001",
     "country": "JP",
     "category": "female",

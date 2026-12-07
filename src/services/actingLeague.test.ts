@@ -8,9 +8,9 @@ export async function runActingTests() {
   const date = new Date('2026-12-07T05:30:00Z');
   const session = createActingDemo(new Date('2026-12-01T05:00:00Z'));
   const overview = await actingOverview(session, date);
-  assert.equal(overview.people.length, 229);
-  assert.equal(new Set(overview.people.map(person => person.id)).size, 229);
-  assert.equal(new Set(overview.people.map(person => person.portrait)).size, 229);
+  assert.equal(overview.people.length, 230);
+  assert.equal(new Set(overview.people.map(person => person.id)).size, 230);
+  assert.equal(new Set(overview.people.map(person => person.portrait)).size, 230);
   assert(overview.people.every(person => person.portrait && existsSync('public' + person.portrait)));
   const leeJooMyung = overview.people.find(person => person.id === 'kr-m-026');
   assert.deepEqual(leeJooMyung && { name: leeJooMyung.name, category: leeJooMyung.category },
@@ -20,7 +20,7 @@ export async function runActingTests() {
   assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [90, 125, 38]);
   const bands = Object.fromEntries(Object.entries(actingCaps).map(([country]) => [country,
     ['male', 'female'].map(category => overview.people.filter(person => person.country === country && person.category === category).length)]));
-  assert.deepEqual(bands, { KR: [103, 52], CN: [16, 3], TH: [23, 10], JP: [14, 8] });
+  assert.deepEqual(bands, { KR: [103, 52], CN: [16, 3], TH: [23, 10], JP: [15, 8] });
   assert.equal(actingPeriods(new Date('2026-12-07T04:59:59Z')).week, '2026-11-30');
   assert.equal(actingPeriods(date).week, '2026-12-07');
   const korea = overview.people.filter(person => person.country === 'KR' && person.category === 'male').map(person => person.id);
@@ -87,6 +87,13 @@ export async function runActingTests() {
   await assert.rejects(addActingWork(session, { ...movie, title: 'obra de prueba!' }, date), { code: 'ACTING_WORK_DUPLICATE' });
   assert((await actingOverview(session, date)).works.some(work => work.id === id));
 
+  const renNagase = overview.people.find(person => person.id === 'jp-m-015');
+  assert.equal(renNagase?.name, 'Ren Nagase');
+  const beforeRenBirthday = await actingOverview(session, new Date('2027-01-22T14:59:59Z'));
+  const onRenBirthday = await actingOverview(session, new Date('2027-01-22T15:00:00Z'));
+  assert(onRenBirthday.celebrations.some(event => event.id === 'jp-m-015'));
+  assert.equal(onRenBirthday.ranking.find(entry => entry.id === 'jp-m-015')!.points -
+    beforeRenBirthday.ranking.find(entry => entry.id === 'jp-m-015')!.points, 50);
   const eric = overview.people.find(person => person.name === 'Eric');
   assert(!eric, 'Music-only entries must not appear in acting');
   const birthdayPerson = overview.people.find(person => person.name === 'Yoo Seon-ho')!;

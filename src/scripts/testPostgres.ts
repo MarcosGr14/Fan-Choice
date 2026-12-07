@@ -79,7 +79,7 @@ try {
   const actingAuth = member.data.token;
   const beforeActing = await pool.query('SELECT count(*) FROM daily_votes');
   const actingCatalog = (await request('/acting')).data;
-  check(actingCatalog.available && actingCatalog.people.length === 229, 'Acting catalog in Postgres');
+  check(actingCatalog.available && actingCatalog.people.length === 230, 'Acting catalog in Postgres');
   check((await request('/acting/me')).status === 401, 'Acting status requires session');
   const dailyActing = { kind: 'daily', country: 'KR', category: 'male', ids: ['kr-m-001', 'kr-m-002'] };
   const race = await Promise.all([request('/acting', 'POST', dailyActing, actingAuth), request('/acting', 'POST', dailyActing, actingAuth)]);
