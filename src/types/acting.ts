@@ -11,11 +11,23 @@ export const actingCaps = {
   JP: { daily: [7, 4], weekly: [10, 6], monthly: [4, 2] },
 } as const;
 
-export const actingBands = {
-  daily: [12, 10, 8],
-  weekly: [28, 24, 20],
-  monthly: [65, 55, 45],
+const actingPointRanges = {
+  daily: { first: 14, last: 3 },
+  weekly: { first: 32, last: 9 },
+  monthly: { first: 70, last: 30 },
 } as const;
+
+export function actingVotePoints(kind: ActingBallot, rank: number, orderedCap: number) {
+  if (kind === 'opening') return 5;
+  if (kind === 'birthday') return 30;
+
+  const { first, last } = actingPointRanges[kind];
+  if (orderedCap <= 1) return first;
+
+  // One point of separation per position is the minimum for integer scores.
+  const highest = Math.max(first, last + orderedCap - 1);
+  return highest - Math.round(rank * (highest - last) / (orderedCap - 1));
+}
 
 export function actingCap(country: ActingCountry, category: ActingCategory, kind: ActingBallot) {
   if (kind === 'opening') return Infinity;
@@ -30,9 +42,21 @@ export type ActingPerson = {
   id: string; name: string; country: ActingCountry; category: ActingCategory;
   portrait: string | null; portraitSource: string | null;
 };
+export const actingWatchWindow = { start: '2026-10-01', end: '2027-10-31' } as const;
+export const actingWatchPoints = { cast: 3, favorite: 4 } as const;
+const actingUtcOffsets = { KR: 9, CN: 8, TH: 7, JP: 9 };
+
+export function actingCountryDate(now: Date, country: ActingCountry) {
+  return new Date(now.getTime() + actingUtcOffsets[country] * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function actingWatchInWindow(date: string | null): date is string {
+  return date !== null && date >= actingWatchWindow.start && date <= actingWatchWindow.end;
+}
+
 export type ActingWork = {
   id: string; title: string; year: number; country: ActingCountry;
-  season: number | null; cast: string[]; source: string;
+  season: number | null; cast: string[]; source: string; countedOn: string | null;
 };
 export type ActingSeason = { id: string; name: string; startedAt: string; closedAt: string | null };
 export type ActingAward = { id: string; points: number };
@@ -55,11 +79,11 @@ export type ActingOverview = {
 };
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
-  submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; watchRemaining: number; dice: ActingDice | null;
+  submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
 };
 export type ActingAction = {
   kind: ActingBallot; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
 } | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }
-  | { kind: 'watch'; workId: string; ids: string[] };
+  | { kind: 'watch'; workId: string; completed: true; favoriteId?: string };

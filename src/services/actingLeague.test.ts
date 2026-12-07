@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
-import { actingCaps, actingDiceScopes, type ActingAward } from '../types/acting';
+import { actingCaps, actingDiceScopes, actingVotePoints, discoveryCap, type ActingAward } from '../types/acting';
 import { actingOverview, actingPeriods, actingStatus, addActingWork, submitActing } from './actingLeague';
 
 export async function runActingTests() {
@@ -18,6 +18,18 @@ export async function runActingTests() {
   const totals = (type: 'daily' | 'weekly' | 'monthly') => Object.values(actingCaps)
     .flatMap(table => table[type]).reduce<number>((a, b) => a + b, 0);
   assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [90, 125, 38]);
+  for (const kind of ['daily', 'weekly', 'monthly'] as const) {
+    for (const table of Object.values(actingCaps)) {
+      for (const cap of table[kind]) {
+        const orderedCap = cap - (kind === 'weekly' ? discoveryCap(cap) : 0);
+        const points = Array.from({ length: orderedCap }, (_, rank) => actingVotePoints(kind, rank, orderedCap));
+        assert(points.every((point, rank) => Number.isInteger(point) && point > 0 &&
+          (rank === 0 || point < points[rank - 1])));
+      }
+    }
+  }
+  assert.equal(actingVotePoints('monthly', 0, 1), 70);
+
   const bands = Object.fromEntries(Object.entries(actingCaps).map(([country]) => [country,
     ['male', 'female'].map(category => overview.people.filter(person => person.country === country && person.category === category).length)]));
   assert.deepEqual(bands, { KR: [103, 52], CN: [16, 3], TH: [23, 10], JP: [15, 8] });
@@ -30,15 +42,18 @@ export async function runActingTests() {
   await submitActing(session, 'one', undefined, date, daily);
   await assert.rejects(submitActing(session, 'one', undefined, date, daily), { code: 'ACTING_DUPLICATE' });
   const dailyEntry = (await session.load()).entries.find(entry => entry.kind === 'daily')!;
-  assert.deepEqual(dailyEntry.awards.slice(0, 7).map(award => award.points), [12, 10, 10, 10, 10, 8, 8]);
+  assert.deepEqual(dailyEntry.awards.map(award => award.points), Array.from({ length: 35 }, (_, rank) => 37 - rank));
+  await submitActing(session, 'partial', undefined, date, { ...daily, ids: korea.slice(0, 3) });
+  const partial = await actingStatus(session, 'partial', undefined, date);
+  assert.deepEqual(partial.ballots['demo:daily:2026-12-07:KR:male'].map(award => award.points), [37, 36, 35]);
   const weekly = { ...daily, kind: 'weekly', ids: korea.slice(0, 46), discovery: korea.slice(46, 48) };
   await submitActing(session, 'one', undefined, date, weekly);
-  assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'weekly')!.awards.slice(0, 7).map(award => award.points),
-    [28, 24, 24, 24, 24, 20, 20]);
+  assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'weekly')!.awards.map(award => award.points),
+    [...Array.from({ length: 46 }, (_, rank) => 54 - rank), 20, 20]);
   const monthly = { ...daily, kind: 'monthly', ids: korea.slice(0, 12) };
   await submitActing(session, 'one', undefined, date, monthly);
   assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'monthly')!.awards.slice(0, 7).map(award => award.points),
-    [65, 55, 55, 55, 55, 45, 45]);
+    [70, 66, 63, 59, 55, 52, 48]);
   await submitActing(session, 'one', undefined, date, { ...daily, kind: 'opening', ids: korea });
   await assert.rejects(submitActing(session, 'two', undefined, new Date('2026-12-08T05:00Z'), { ...daily, kind: 'opening' }), { code: 'ACTING_CLOSED' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...monthly, kind: 'birthday' }), { code: 'ACTING_CLOSED' });
@@ -75,17 +90,26 @@ export async function runActingTests() {
   assert.equal(legacyClaim.dice?.awards.length, 3);
   assert.equal((await actingStatus(session, 'one', undefined, date)).ballots['demo:daily:2026-12-07:KR:male'].length, 35);
 
-  const hidden = overview.works.find(work => work.id === 'hidden-love-s1')!;
-  const watch = { kind: 'watch', workId: hidden.id, ids: hidden.cast.slice(0, 2) };
-  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, ids: korea.slice(0, 1) }), { code: 'ACTING_SELECTION' });
-  await submitActing(session, 'one', undefined, date, watch);
-  assert.equal((await actingStatus(session, 'one', undefined, date)).watchRemaining, 0);
+  const movie = { title: 'Obra de prueba', countedOn: '2026-10-01', country: 'KR', season: null,
+    cast: korea.slice(0, 4), source: 'https://example.test/cast' };
+  for (const countedOn of ['2026-09-30', '2027-11-01', '2027-02-30', '2026-2-01']) {
+    await assert.rejects(addActingWork(session, { ...movie, countedOn }), { code: 'ACTING_WATCH_WINDOW' });
+  }
+  const { id } = await addActingWork(session, movie);
+  const upcoming = await addActingWork(session, { ...movie, title: 'El último episodio', season: 2, countedOn: '2027-10-31' });
+  await assert.rejects(addActingWork(session, { ...movie, title: 'obra de prueba!' }), { code: 'ACTING_WORK_DUPLICATE' });
+  const watch = { kind: 'watch', workId: id, completed: true, favoriteId: korea[1] };
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, completed: false }), { code: 'ACTING_WATCH_INCOMPLETE' });
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, favoriteId: korea[4] }), { code: 'ACTING_WATCH_FAVORITE' });
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, workId: upcoming.id }), { code: 'ACTING_WATCH_NOT_RELEASED' });
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, workId: 'hidden-love-s1' }), { code: 'ACTING_WATCH_WINDOW' });
+  const savedWatch = await submitActing(session, 'one', undefined, date, watch);
+  assert(savedWatch.watched.includes(id));
+  assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'watch')?.awards,
+    movie.cast.map(personId => ({ id: personId, points: personId === korea[1] ? 7 : 3 })));
+  await submitActing(session, 'two', undefined, date, { ...watch, favoriteId: undefined });
   await assert.rejects(submitActing(session, 'one', undefined, date, watch), { code: 'ACTING_DUPLICATE' });
-  await assert.rejects(submitActing(session, 'one', undefined, date, { kind: 'watch', workId: 'train-to-busan', ids: ['kr-m-011'] }), { code: 'ACTING_WATCH_CAP' });
-  const movie = { title: 'Obra de prueba', year: 2020, country: 'KR', season: null, cast: korea.slice(0, 1), source: 'https://example.test/cast' };
-  const { id } = await addActingWork(session, movie, date);
-  await assert.rejects(addActingWork(session, { ...movie, title: 'obra de prueba!' }, date), { code: 'ACTING_WORK_DUPLICATE' });
-  assert((await actingOverview(session, date)).works.some(work => work.id === id));
+  assert((await actingOverview(session, date)).works.some(work => work.id === id && work.countedOn === movie.countedOn));
 
   const renNagase = overview.people.find(person => person.id === 'jp-m-015');
   assert.equal(renNagase?.name, 'Ren Nagase');

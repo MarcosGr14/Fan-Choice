@@ -61,6 +61,11 @@ export async function advance(req: Request, res: Response) {
 
 export async function addWork(req: Request, res: Response) {
   try {
-    res.status(201).json(await leagueStore.withActing(true, session => addActingWork(session, req.body, new Date())));
-  } catch (error) { return respondError(res, error); }
+    res.status(201).json(await leagueStore.withActing(true, session => addActingWork(session, req.body)));
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === '42703') {
+      return res.status(503).json({ errorCode: 'ACTING_PENDING', error: 'El registro de obras está pendiente de activación.' });
+    }
+    return respondError(res, error);
+  }
 }

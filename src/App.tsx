@@ -150,11 +150,10 @@ export function App() {
   }
   function reportError(cause:unknown,retry?:()=>Promise<void>) { setError(toUserError(cause));retryAction.current=retry||null; }
   async function refresh(includeArtists = false) {
-    const [o,c] = await Promise.all([
-      unwrap(apiClient.getOverview()),
-      includeArtists ? unwrap(apiClient.getArtists()) : Promise.resolve(null),
+    await Promise.all([
+      unwrap(apiClient.getOverview()).then(setOverview),
+      includeArtists ? unwrap(apiClient.getArtists()).then(data => setArtists(data.artists)) : Promise.resolve(),
     ]);
-    setOverview(o);if(c)setArtists(c.artists);
   }
   async function refreshIdolOverview() {
     try {
@@ -168,23 +167,25 @@ export function App() {
   }
   async function refreshVotes() {
     if (!apiClient.getToken()) {setVotes(null);return;}
-    setVotes(await unwrap(apiClient.getTodayVotes()));
+    const token = apiClient.getToken();
+    const today = await unwrap(apiClient.getTodayVotes());
+    if (apiClient.getToken() === token) setVotes(today);
   }
   useEffect(() => {
     let active = true;
-    void refresh(true).catch(e => {if(active)reportError(e,()=>refresh(true));});
-    if (apiClient.getToken()) void unwrap(apiClient.getMe()).then(d => {if(active){setUser(d.user);void refreshVotes().catch(e=>reportError(e,refreshVotes));}}).catch(e=>{if(active)reportError(e,()=>unwrap(apiClient.getMe()).then(d=>setUser(d.user)));});
+    if (apiClient.getToken()) void unwrap(apiClient.getMe()).then(d => {if(active)setUser(d.user);}).catch(e=>{if(active)reportError(e,()=>unwrap(apiClient.getMe()).then(d=>setUser(d.user)));});
     const interval = setInterval(() => {
       if(!active || document.visibilityState!=='visible') return;
       setDate(localDate());
+      if (tabRef.current === 'acting') return;
       refreshCycle.current+=1;
       void refresh(refreshCycle.current%5===0).catch(e=>{if(tabRef.current==='rankings'||tabRef.current==='ranking')reportError(e,()=>refresh(true));});
-      if(refreshCycle.current%5===0) void refreshIdolOverview();
+      if(refreshCycle.current%5===0 && ['rankings','ranking'].includes(tabRef.current)) void refreshIdolOverview();
     },60000);
     return () => {active=false;clearInterval(interval);};
   },[]);
   useEffect(() => { setVoteConfirmation(null);setSelections({male:emptyBallot(),female:emptyBallot()}); }, [date,user?.id]);
-  useEffect(() => { if(user) void refreshVotes().catch(e=>{if(tabRef.current==='voting')reportError(e,refreshVotes);}); },[date,user?.id]);
+  useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting')reportError(e,refreshVotes);}); },[date,user?.id,tab]);
   useEffect(() => {
     if(!votes || votes.competitionDate!==date) return;
     setSelections(previous=>{
@@ -197,7 +198,11 @@ export function App() {
   },[votes?.competitionDate,votes?.maleBallot.status,votes?.maleBallot.items,votes?.femaleBallot.status,votes?.femaleBallot.items,date]);
   useEffect(() => {
     // Existing standings stay visible while a returning view refreshes.
-    if (tab==='rankings' || tab==='ranking') { void refresh().catch(e=>reportError(e,()=>refresh(true))); void refreshIdolOverview(); }
+    const showStandings = tab==='rankings' || tab==='ranking';
+    if (tab!=='acting' && (showStandings || !overview || !artists.length)) {
+      void refresh(!artists.length).catch(e=>{if(tabRef.current===tab)reportError(e,()=>refresh(true));});
+    }
+    if (showStandings) void refreshIdolOverview();
     if (tab==='archive') void refreshArchives().catch(e=>reportError(e,refreshArchives));
   }, [tab]);
   async function action(work: () => Promise<void>) {
@@ -309,7 +314,7 @@ export function App() {
       <footer className="border-t border-neutral-800 pt-6 text-xs text-neutral-500 flex flex-wrap justify-between gap-3"><span>Fan Choice Most Populars</span><span>Votos + Bonus · Panamá</span></footer>
     </main>
     {voteConfirmation && <VoteConfirmation category={voteConfirmation.category} topSize={voteConfirmation.count} onClose={()=>setVoteConfirmation(null)}/>}
-    {showLogin && <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5"><section role="dialog" aria-modal="true" aria-labelledby="login-title" className={card+' w-full max-w-md bg-neutral-950'}><h2 id="login-title" className="text-2xl font-bold mb-2">Entrar</h2><p className="text-neutral-400 text-sm mb-6">Usa tu usuario y contraseña para votar.</p><form className="space-y-4" onSubmit={e=>{e.preventDefault();void action(async()=>{const d=await unwrap(apiClient.login(username.trim(),password));apiClient.setToken(d.token);setUser(d.user);setPassword('');await refreshVotes();setShowLogin(false);setNotice(`Bienvenido, ${d.user.displayName}.`);});}}><input autoFocus required autoComplete="username" aria-label="Usuario" className={field} placeholder="Usuario" value={username} onChange={e=>setUsername(e.target.value)}/><input required type="password" autoComplete="current-password" aria-label="Contraseña" className={field} placeholder="Contraseña" value={password} onChange={e=>setPassword(e.target.value)}/>{error && <ErrorNotice compact error={error} onDismiss={()=>setError(null)}/>}<div className="flex justify-between items-center"><button type="button" className="text-neutral-400" disabled={busy} onClick={()=>{setShowLogin(false);setPassword('');setError(null);}}>Cancelar</button><button disabled={busy} className={button}>{busy?'Entrando…':'Entrar'}</button></div></form></section></div>}
+    {showLogin && <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5"><section role="dialog" aria-modal="true" aria-labelledby="login-title" className={card+' w-full max-w-md bg-neutral-950'}><h2 id="login-title" className="text-2xl font-bold mb-2">Entrar</h2><p className="text-neutral-400 text-sm mb-6">Usa tu usuario y contraseña para votar.</p><form className="space-y-4" onSubmit={e=>{e.preventDefault();void action(async()=>{const d=await unwrap(apiClient.login(username.trim(),password));apiClient.setToken(d.token);setUser(d.user);setPassword('');setShowLogin(false);setNotice(`Bienvenido, ${d.user.displayName}.`);});}}><input autoFocus required autoComplete="username" aria-label="Usuario" className={field} placeholder="Usuario" value={username} onChange={e=>setUsername(e.target.value)}/><input required type="password" autoComplete="current-password" aria-label="Contraseña" className={field} placeholder="Contraseña" value={password} onChange={e=>setPassword(e.target.value)}/>{error && <ErrorNotice compact error={error} onDismiss={()=>setError(null)}/>}<div className="flex justify-between items-center"><button type="button" className="text-neutral-400" disabled={busy} onClick={()=>{setShowLogin(false);setPassword('');setError(null);}}>Cancelar</button><button disabled={busy} className={button}>{busy?'Entrando…':'Entrar'}</button></div></form></section></div>}
   </div>;
 }
 

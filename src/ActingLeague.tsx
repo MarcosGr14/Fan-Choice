@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Gl
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
-import { actingBands, actingCap, actingCountries, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
+import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
   type ActingCountry, type ActingOverview, type ActingPerson, type ActingStatus } from './types/acting';
 import './acting.css';
 
@@ -43,13 +43,12 @@ function ActingPeriod({ monthly, week, month, cap, reserve }: { monthly: boolean
   const seconds = Math.max(0, Math.floor((closesAt - now) / 1000));
   const date = new Date(`${monthly ? month + '-01' : week}T12:00:00Z`).toLocaleDateString('es-PA',
     { day: monthly ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const [first, next, rest] = actingBands[monthly ? 'monthly' : 'weekly'];
+  const kind = monthly ? 'monthly' : 'weekly';
   const main = cap - reserve;
   return <div className="periodic-banner league-panel acting-period">
     <div><p className="eyebrow">{monthly ? 'Cada día 1' : 'Cada lunes'} · hora de Panamá</p><h2>{date}</h2>
-      <p>{cap} {cap === 1 ? 'plaza' : 'plazas'} · #1 {first} pts
-        {main > 1 && ` · #2${main > 2 ? `–${Math.min(main, 5)}` : ''} ${next} pts`}
-        {main > 5 && ` · #6+ ${rest} pts`}
+      <p>{cap} {cap === 1 ? 'plaza' : 'plazas'} · #1 {actingVotePoints(kind, 0, main)} pts
+        {main > 1 && ` · #${main} ${actingVotePoints(kind, main - 1, main)} pts · Menos puntos por cada puesto`}
         {reserve > 0 && ` · Descubrimiento ${reserve === 1 ? '1 plaza' : `${reserve} plazas`} · 20 pts c/u`}</p></div>
     <div className="periodic-clock" aria-label="Tiempo restante del periodo">
       {[[Math.floor(seconds / 86400), 'días'],[Math.floor(seconds / 3600) % 24, 'h'],
@@ -84,7 +83,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [extra, setExtra] = useState<string[]>([]);
   const [discover, setDiscover] = useState(false);
   const [workId, setWorkId] = useState('');
-  const [workForm, setWorkForm] = useState({ title: '', year: '', country: 'KR', season: '', source: '' });
+  const [workForm, setWorkForm] = useState({ title: '', countedOn: '', country: 'KR', season: '', source: '' });
   const [castQuery, setCastQuery] = useState('');
   const [castIds, setCastIds] = useState<string[]>([]);
   const [newSeason, setNewSeason] = useState('');
@@ -99,21 +98,23 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     let active = true;
     setLoading(true);
     setError(undefined);
-    void (async () => {
-      try {
-        const data = await request<ActingOverview>(archive ? '/acting?season=' + encodeURIComponent(archive) : '/acting');
-        if (!active) return;
-        setOverview(data);
-        if (data.available && user) {
-          const status = await request<ActingStatus>('/acting/me');
-          if (active) setMine(status);
-        }
-      } catch (failure) {
-        if (active) setError(failure);
-      } finally {
-        if (active) setLoading(false);
+    const overviewRequest = request<ActingOverview>(archive ? '/acting?season=' + encodeURIComponent(archive) : '/acting')
+      .then(data => {
+        if (active) setOverview(data);
+        return data;
+      });
+    const statusRequest = user && !archive ? request<ActingStatus>('/acting/me') : Promise.resolve(null);
+    void Promise.allSettled([overviewRequest, statusRequest]).then(([result, status]) => {
+      if (!active) return;
+      setLoading(false);
+      if (result.status === 'rejected') {
+        setError(result.reason);
+      } else if (result.value.available && status.status === 'rejected') {
+        setError(status.reason);
+      } else if (status.status === 'fulfilled' && status.value) {
+        setMine(status.value);
       }
-    })();
+    });
     return () => { active = false; };
   }, [user?.id, reload, archive]);
   useEffect(() => { setSelected([]); setExtra([]); }, [mine?.date, mine?.seasonId]);
@@ -202,9 +203,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setBusy(true); setError(undefined);
     try {
       const result = await request<{ id: string }>('/acting/works', {
-        ...workForm, year: Number(workForm.year), season: workForm.season ? Number(workForm.season) : null, cast: castIds,
+        ...workForm, season: workForm.season ? Number(workForm.season) : null, cast: castIds,
       });
-      setWorkForm({ title: '', year: '', country: 'KR', season: '', source: '' });
+      setWorkForm({ title: '', countedOn: '', country: 'KR', season: '', source: '' });
       setCastIds([]); setCastQuery(''); setQuery(''); setWorkId(result.id); setSelected([]);
       setNotice('La obra ya se puede registrar como vista.');
       setReload(value => value + 1);
@@ -260,8 +261,10 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     return person ? [person] : [];
   });
   const work = overview?.works.find(entry => entry.id === workId);
-  const watchPoints = work?.season === null ? 10 : 15;
-  const watchCap = Math.min(3, Math.floor((mine?.watchRemaining ?? 0) / watchPoints));
+  const watchReady = work && actingWatchInWindow(work.countedOn) &&
+    work.countedOn <= actingCountryDate(new Date(), work.country);
+  const watchedWorks = mine ? overview?.works.filter(entry =>
+    actingWatchInWindow(entry.countedOn) || mine.watched.includes(entry.id)) ?? [] : [];
   const actionButton = 'league-button acting-primary';
   const otherButton = 'acting-secondary';
   const seasonLinks = [
@@ -319,8 +322,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   }
   const searchPeople = <Field label="Buscar por nombre"><input className="league-field" type="search" value={query} onChange={event => setQuery(event.target.value)} /></Field>;
   function votePoints(rank: number) {
-    if (ballot === 'opening' || ballot === 'birthday') return ballot === 'opening' ? 5 : 30;
-    return actingBands[ballot][rank === 0 ? 0 : rank < 5 ? 1 : 2];
+    return actingVotePoints(ballot, rank, cap - reserve);
   }
 
   return <div className="acting">
@@ -465,7 +467,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             {section === 'daily' && <p>{ballot === 'opening' ? 'Elige a todas las personas que quieras. Cada una recibe 5 puntos.' :
               `Hasta ${cap} ${cap === 1 ? 'persona' : 'personas'}.`}
               {ballot === 'birthday' && ' Cada persona recibe 30 puntos.'}
-              {ballot === 'daily' && ` ${votePoints(0)} pts para el primer lugar${cap > 1 ? `, ${votePoints(1)} del 2.º al ${Math.min(cap, 5)}.º` : ''}${cap > 5 ? ` y ${votePoints(5)} desde el 6.º` : ''}.`}</p>}
+              {ballot === 'daily' && ` ${votePoints(0)} pts para el primer puesto${cap > 1 ? ` y ${votePoints(cap - 1)} para el puesto ${cap}. Cada puesto vale menos que el anterior` : ''}.`}</p>}
             {reserve > 0 && <div className="acting-actions"><button type="button" className={otherButton} aria-pressed={!discover} onClick={() => setDiscover(false)}>Voto principal ({selected.length}/{cap - reserve})</button>
               <button type="button" className={otherButton} aria-pressed={discover} onClick={() => setDiscover(true)}>Descubrimiento ({extra.length}/{reserve})</button></div>}
             {discover && <p>Apoya a quienes recibieron menos votos en las últimas cuatro semanas. Cada selección suma 20 puntos.</p>}
@@ -517,30 +519,44 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         </section>}
       </>}
       {section === 'watch' && <section className="league-panel acting-section"><h1><Film size={25}/> Vistos</h1>
-        <p>Marca una película o temporada que terminaste y apoya a integrantes de su reparto. Puedes repartir hasta 30 puntos por semana.</p>
+        <p>Registra películas y temporadas completas. Cuenta el estreno de la película o del último episodio, del 1 de octubre de 2026 al 31 de octubre de 2027.</p>
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para registrar</button> : mine && <>
-          <p><strong>{mine.watchRemaining} puntos disponibles esta semana</strong></p>
           <Field label="Buscar título o participante"><input className="league-field" type="search" value={query} onChange={event => setQuery(event.target.value)} /></Field>
           <Field label="Obra"><select className="league-field" value={workId} disabled={busy} onChange={event => { setWorkId(event.target.value); setSelected([]); }}>
-            <option value="">Selecciona una obra</option>{overview.works.filter(entry => entry.id === workId || matches(entry.title) || entry.cast.some(id => matches(people.get(id)?.name ?? '')))
+            <option value="">Selecciona una obra</option>{watchedWorks.filter(entry => entry.id === workId || matches(entry.title) || entry.cast.some(id => matches(people.get(id)?.name ?? '')))
               .map(entry => <option key={entry.id} value={entry.id}>{entry.title} ({entry.year}){entry.season && ` · T${entry.season}`}{mine.watched.includes(entry.id) ? ' · Registrada' : ''}</option>)}</select></Field>
-          {work && <><a href={work.source} target="_blank" rel="noopener noreferrer">Consultar el reparto</a>
-            {mine.watched.includes(work.id) ? <p>Ya registraste esta obra.</p> : <><p>{watchPoints} puntos por persona del reparto. Puedes elegir hasta {Math.min(watchCap, work.cast.length)}.</p>
-              {picks(work.cast.flatMap(id => people.get(id) ? [people.get(id)!] : []), selected, watchCap, setSelected)}
-              <button type="button" className={actionButton} disabled={busy || loading || !selected.length}
-                onClick={() => void save({ kind: 'watch', workId: work.id, ids: selected }, 'Obra registrada y puntos asignados.')}>Marcar como vista</button></>}</>}
+          {!watchedWorks.length && <p>Todavía no hay obras registradas para este periodo.</p>}
+          {work && <><a href={work.source} target="_blank" rel="noopener noreferrer">Consultar la ficha de la obra</a>
+            {mine.watched.includes(work.id) ? <p>Ya registraste esta obra.</p> :
+              !watchReady ? <p>Podrás registrar la obra cuando se estrene la película o el último episodio ({work.countedOn}).</p> : <>
+              <p>{work.cast.length} {work.cast.length === 1 ? 'intérprete recibe' : 'intérpretes reciben'} {actingWatchPoints.cast} puntos por persona.
+                {work.cast.length > 1 && ` Puedes dar ${actingWatchPoints.favorite} puntos extra a tu favorito.`}</p>
+              {work.cast.length > 1 && <Field label="Tu favorito del reparto (opcional)">
+                <select className="league-field" disabled={busy} value={selected[0] ?? ''}
+                  onChange={event => setSelected(event.target.value ? [event.target.value] : [])}>
+                  <option value="">Sin favorito</option>
+                  {work.cast.map(id => <option key={id} value={id}>{people.get(id)?.name ?? id}</option>)}
+                </select>
+              </Field>}
+              <button type="button" className={actionButton} disabled={busy || loading}
+                onClick={() => void save({ kind: 'watch', workId: work.id, completed: true, favoriteId: selected[0] },
+                  'Obra terminada registrada y puntos asignados.')}>La terminé</button>
+            </>}</>}
         </>}
         {user?.role === 'admin' && <details><summary>Agregar una obra al catálogo</summary>
           <form onSubmit={event => { event.preventDefault(); void addWork(); }}>
             <div className="acting-filters">
               <Field label="Título"><input className="league-field" required maxLength={120} value={workForm.title} onChange={e => setWorkForm({ ...workForm, title: e.target.value })} /></Field>
-              <Field label="Año de estreno"><input className="league-field" required type="number" min={1888} max={new Date().getFullYear()} value={workForm.year} onChange={e => setWorkForm({ ...workForm, year: e.target.value })} /></Field>
+              <Field label={workForm.season ? 'Fecha del episodio final' : 'Fecha de estreno de la película'}>
+                <input className="league-field" required type="date" min={actingWatchWindow.start} max={actingWatchWindow.end}
+                  value={workForm.countedOn} onChange={e => setWorkForm({ ...workForm, countedOn: e.target.value })} />
+              </Field>
               <Field label="País de la obra"><select className="league-field" value={workForm.country} onChange={e => setWorkForm({ ...workForm, country: e.target.value })}>
                 {countries.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
               <Field label="Temporada de la serie (vacío para películas)"><input className="league-field" type="number" min={1} max={99} value={workForm.season} onChange={e => setWorkForm({ ...workForm, season: e.target.value })} /></Field>
             </div>
-            <Field label="Enlace al reparto acreditado"><input className="league-field" type="url" required maxLength={1000} value={workForm.source} onChange={e => setWorkForm({ ...workForm, source: e.target.value })} /></Field>
-            <Field label="Buscar a alguien del reparto"><input className="league-field" type="search" value={castQuery} onChange={e => setCastQuery(e.target.value)} /></Field>
+            <Field label="Enlace a la ficha o al reparto acreditado"><input className="league-field" type="url" required maxLength={1000} value={workForm.source} onChange={e => setWorkForm({ ...workForm, source: e.target.value })} /></Field>
+            <Field label="Busca y agrega a todos los integrantes que compiten"><input className="league-field" type="search" value={castQuery} onChange={e => setCastQuery(e.target.value)} /></Field>
             {picks(castQuery.trim() ? overview.people.filter(person => entered(person.name).includes(entered(castQuery.trim()))) :
               overview.people.filter(person => castIds.includes(person.id)), castIds, overview.people.length, setCastIds)}
             <button className={actionButton} disabled={busy || !castIds.length}>Guardar obra</button>

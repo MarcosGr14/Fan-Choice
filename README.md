@@ -68,15 +68,17 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 
 La liga de Actuación tiene temporadas y rankings propios para 230 intérpretes de Corea del Sur, China, Tailandia y Japón. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país.
 
-| Voto | #1 | #2–#5 | Desde el #6 |
-| --- | ---: | ---: | ---: |
-| Diario | 12 | 10 | 8 |
-| Mega Voto semanal | 28 | 24 | 20 |
-| Fav Mensual | 65 | 55 | 45 |
+Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cupo del país y la categoría. Se usa la misma escala aunque la papeleta se envíe con plazas libres.
 
-Los cupos se ajustan al tamaño de cada categoría. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
+| Voto | Primer puesto | Última plaza del cupo |
+| --- | ---: | ---: |
+| Diario | 14 como mínimo | 3 |
+| Mega Voto semanal | 32 como mínimo | 9 |
+| Favorito mensual | 70 | 30 |
 
-**Vistos** permite registrar películas y temporadas completas. Cada película concede 10 puntos por integrante del reparto elegido y cada temporada concede 15, con un máximo de 30 puntos repartidos por cuenta cada semana.
+En un cupo de una sola plaza se dan los puntos del primer puesto. En cupos largos, el máximo sube para que cada posición tenga un puntaje entero diferente. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
+
+**Vistos** permite registrar una película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 3 puntos. Si compite más de uno, puedes dar 4 puntos extra a tu favorito.
 
 ## Identidad
 

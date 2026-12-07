@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
 import type { ActingEntry, ActingSession } from '../repositories/actingPersistence';
-import { actingBands, actingCap, actingCountries, actingDicePool, actingDiceScopes, discoveryCap, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
+import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
 type CatalogPerson = ActingPerson & { birthday: string };
@@ -10,7 +10,7 @@ const people = catalog as CatalogPerson[];
 const publicPeople = people.map(({ id, name, country, category, portrait, portraitSource }) =>
   ({ id, name, country, category, portrait, portraitSource }));
 const byId = new Map(people.map(person => [person.id, person]));
-const workList = works as ActingWork[];
+const workList: ActingWork[] = works.map(work => ({ ...work, countedOn: null })) as ActingWork[];
 const byWork = new Map(workList.map(work => [work.id, work]));
 const dayMs = 86_400_000;
 const panamaOffset = -5;
@@ -74,7 +74,6 @@ function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[],
   const own = entries.filter(entry => entry.participantId === participant);
   const watch = own.filter(entry => entry.kind === 'watch');
   const dice = own.filter(entry => entry.kind === 'dice' && entry.day >= week && entry.day <= date);
-  const weeklyWatch = watch.filter(entry => entry.day >= week && entry.day <= date);
   const counts = new Map<string, number>();
   for (const entry of entries) {
     if (!['daily', 'weekly', 'monthly'].includes(entry.kind) || entry.day < cutoff || entry.day >= week) continue;
@@ -95,7 +94,6 @@ function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[],
     submitted: own.filter(entry => entry.seasonId === season?.id).map(entry => entry.key),
     ballots: Object.fromEntries(ballots.map(entry => [entry.key, entry.awards])),
     watched: watch.map(entry => entry.key.slice('watch:'.length)),
-    watchRemaining: Math.max(0, 30 - weeklyWatch.flatMap(entry => entry.awards).reduce((sum, award) => sum + award.points, 0)),
     dice: dice.find(entry => entry.day === date)?.dice ?? null,
     diceExcluded: dice.flatMap(entry => entry.awards.map(award => award.id)), discovery };
 }
@@ -120,7 +118,7 @@ function validateIds(value: unknown, eligible: readonly string[], limit: number,
 export async function submitActing(session: ActingSession, participantId: string, birthday: string | undefined, now: Date, body: unknown,
   roll = () => randomInt(1, 7)) {
   if (!body || typeof body !== 'object') throw new ActingError('ACTING_ACTION', 'Solicitud de Actuación inválida.');
-  const { kind, country, category, ids, discovery, workId, expected } = body as Record<string, unknown>;
+  const { kind, country, category, ids, discovery, workId, completed, favoriteId, expected } = body as Record<string, unknown>;
   const periods = actingPeriods(now);
   const { seasons, entries } = await session.load(participantId, periods.cutoff);
   const season = seasons.find(candidate => !candidate.closedAt);
@@ -139,12 +137,20 @@ export async function submitActing(session: ActingSession, participantId: string
   if (kind === 'watch') {
     const work = typeof workId === 'string' ? byWork.get(workId) ?? (await session.works()).find(candidate => candidate.id === workId) : undefined;
     if (!work) throw new ActingError('ACTING_WORK', 'No encontramos esa obra en el catálogo.');
+    if (status.watched.includes(work.id)) throw new ActingError('ACTING_DUPLICATE', 'Ya registraste esta obra.', 409);
+    if (!actingWatchInWindow(work.countedOn)) throw new ActingError('ACTING_WATCH_WINDOW', 'La obra queda fuera del periodo de Vistos.');
+    if (work.countedOn > actingCountryDate(now, work.country)) {
+      throw new ActingError('ACTING_WATCH_NOT_RELEASED', 'La película o el episodio final todavía no se ha estrenado.');
+    }
+    if (completed !== true) throw new ActingError('ACTING_WATCH_INCOMPLETE', 'Confirma que terminaste la obra.');
+    if (favoriteId !== undefined && (work.cast.length < 2 || typeof favoriteId !== 'string' || !work.cast.includes(favoriteId))) {
+      throw new ActingError('ACTING_WATCH_FAVORITE', 'Elige a alguien del reparto que participa en la liga.');
+    }
     entry.kind = kind;
     entry.key = `watch:${work.id}`;
-    const points = work.season === null ? 10 : 15;
-    entry.awards = validateIds(ids, work.cast, 3).map(id => ({ id, points }));
-    if (status.watched.includes(work.id)) throw new ActingError('ACTING_DUPLICATE', 'Ya registraste esta obra.', 409);
-    if (entry.awards.length * points > status.watchRemaining) throw new ActingError('ACTING_WATCH_CAP', 'La selección supera tus puntos disponibles esta semana.', 409);
+    entry.awards = work.cast.map(id => ({
+      id, points: actingWatchPoints.cast + (id === favoriteId ? actingWatchPoints.favorite : 0),
+    }));
   } else if (kind === 'roll') {
     if (status.dice) return status;
     const scopes: ActingDiceScope[] = (Object.keys(actingCountries) as ActingCountry[]).flatMap(country =>
@@ -200,8 +206,7 @@ export async function submitActing(session: ActingSession, participantId: string
     const main = validateIds(ids, pool, cap - reserve, 0);
     const extra = validateIds(discovery ?? [], pool.filter(id => status.discovery.includes(id) && !main.includes(id)), reserve, 0);
     if (!main.length && !extra.length) throw new ActingError('ACTING_SELECTION', 'Elige al menos una persona.');
-    entry.awards = main.map((id, rank) => ({ id, points:
-      kind === 'opening' ? 5 : kind === 'birthday' ? 30 : actingBands[kind][rank === 0 ? 0 : rank < 5 ? 1 : 2] }));
+    entry.awards = main.map((id, rank) => ({ id, points: actingVotePoints(kind, rank, cap - reserve) }));
     entry.awards.push(...extra.map(id => ({ id, points: 20 })));
   }
   await session.save(entry);
@@ -209,29 +214,35 @@ export async function submitActing(session: ActingSession, participantId: string
 }
 
 
-export async function addActingWork(session: ActingSession, body: unknown, now: Date) {
+export async function addActingWork(session: ActingSession, body: unknown) {
   if (!body || typeof body !== 'object') throw new ActingError('ACTING_WORK', 'Obra inválida.');
-  const { title, year, country, season, cast, source } = body as Partial<ActingWork>;
+  const { title, country, season, cast, source, countedOn } = body as Partial<ActingWork>;
   const cleanTitle = typeof title === 'string' ? title.trim() : '';
-  if (!cleanTitle || cleanTitle.length > 120 || !Number.isInteger(year) || year! < 1888 || year! > now.getUTCFullYear() ||
+  if (!cleanTitle || cleanTitle.length > 120 ||
       !country || !Object.hasOwn(actingCountries, country) ||
       (season !== null && (!Number.isInteger(season) || season! < 1 || season! > 99))) {
-    throw new ActingError('ACTING_WORK', 'Revisa el título, año, país y número de temporada.');
+    throw new ActingError('ACTING_WORK', 'Revisa el título, país y número de temporada.');
   }
+  if (typeof countedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(countedOn) ||
+      !actingWatchInWindow(countedOn) || !Number.isFinite(Date.parse(countedOn)) ||
+      new Date(countedOn).toISOString().slice(0, 10) !== countedOn) {
+    throw new ActingError('ACTING_WATCH_WINDOW', 'Introduce una fecha válida entre el 1 de octubre de 2026 y el 31 de octubre de 2027.');
+  }
+  const year = Number(countedOn.slice(0, 4));
   const normalized = (value: string) => value.normalize('NFKD').toLowerCase().replace(/\p{Diacritic}/gu, '')
     .replace(/[^\p{Letter}\p{Number}]+/gu, '');
   if (!normalized(cleanTitle) || typeof source !== 'string' || source.length > 1000 ||
       !URL.canParse(source) || new URL(source).protocol !== 'https:' || new URL(source).username || new URL(source).password) {
     throw new ActingError('ACTING_WORK_SOURCE', 'Incluye un título y un enlace HTTPS al reparto acreditado.');
   }
-  const key = (value: string, release: number, part: number | null) => `${normalized(value)}:${release}:${part ?? 0}`;
-  const workKey = key(cleanTitle, year!, season!);
+  const key = (value: string, release: number, part: number | null) => `${normalized(value)}:${part === null ? 'film:' + release : 'season:' + part}`;
+  const workKey = key(cleanTitle, year, season!);
   const existing = [...workList, ...await session.works()];
   if (existing.some(work => key(work.title, work.year, work.season) === workKey)) {
     throw new ActingError('ACTING_WORK_DUPLICATE', 'Esta película o temporada ya está en el catálogo.', 409);
   }
   const castIds = validateIds(cast, people.map(person => person.id), people.length);
   const id = 'work-' + createHash('sha256').update(workKey).digest('hex').slice(0, 32);
-  await session.addWork({ id, title: cleanTitle, year: year!, country, season: season!, cast: castIds, source });
+  await session.addWork({ id, title: cleanTitle, year, country, season: season!, cast: castIds, source, countedOn });
   return { id };
 }

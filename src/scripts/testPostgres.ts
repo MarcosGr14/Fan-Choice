@@ -70,6 +70,10 @@ try {
   await pool.query(actingMigration);
   await pool.query(actingMigration);
   check((await pool.query('SELECT count(*)::int AS count FROM acting_seasons')).rows[0].count === 1, 'Idempotent acting migration');
+  check((await request('/acting')).data.available === true, 'Acting overview works before the Vistos migration');
+  const watchMigration = await readFile('db/migrations/015_acting_watch_dates.sql', 'utf8');
+  await pool.query(watchMigration);
+  await pool.query(watchMigration);
   const protection = await pool.query(`SELECT relrowsecurity FROM pg_class WHERE relname IN ('acting_seasons','acting_entries','acting_works')`);
   check(protection.rows.length === 3 && protection.rows.every(row => row.relrowsecurity), 'Acting RLS enabled');
   const admin = await request('/auth/login','POST',{username:'marcos',password:'TestPassword2026!'});
@@ -85,7 +89,7 @@ try {
   const race = await Promise.all([request('/acting', 'POST', dailyActing, actingAuth), request('/acting', 'POST', dailyActing, actingAuth)]);
   check(race.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous acting vote');
   const ledger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'daily'");
-  check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 12, 'Acting vote persisted with correct points');
+  check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 37, 'Acting vote persisted with correct points');
   check((await pool.query('SELECT count(*) FROM daily_votes')).rows[0].count === beforeActing.rows[0].count, 'Acting leaves music votes intact');
   const diceRace = await Promise.all([request('/acting', 'POST', { kind: 'roll' }, actingAuth),
     request('/acting', 'POST', { kind: 'roll' }, actingAuth)]);
@@ -103,12 +107,16 @@ try {
   } else {
     check(roll?.awards.length === 16, 'Acting dice stores all randomized recipients');
   }
-  const movie = { title: 'Local Acting Test', year: 2020, country: 'KR', season: null, cast: ['kr-m-001'], source: 'https://example.test/credits' };
+  const movie = { title: 'Local Acting Test', countedOn: '2026-10-01', country: 'KR', season: null, cast: ['kr-m-001', 'kr-m-002'], source: 'https://example.test/credits' };
   check((await request('/acting/works', 'POST', movie, actingAuth)).status === 403, 'Only admins can add work');
   const added = await request('/acting/works', 'POST', movie, admin.data.token);
   check(added.status === 201 && ((await request('/acting')).data as ActingOverview).works.some(work => work.id === added.data.id), 'Admin work persists');
-  const watched = { kind: 'watch', workId: added.data.id, ids: ['kr-m-001'] };
-  check((await request('/acting', 'POST', watched, actingAuth)).status === 200, 'Watch records award eligible performer');
+  const watched = { kind: 'watch', workId: added.data.id, completed: true, favoriteId: 'kr-m-002' };
+  const watchRace = await Promise.all([request('/acting', 'POST', watched, actingAuth), request('/acting', 'POST', watched, actingAuth)]);
+  check(watchRace.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous Vistos record');
+  const watchLedger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'watch'");
+  check(watchLedger.rowCount === 1 && watchLedger.rows[0].awards.map((award: {points: number}) => award.points).join() === '3,7',
+    'Vistos persists points for the full cast and favorite');
   const archiveId = actingCatalog.season.id;
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;

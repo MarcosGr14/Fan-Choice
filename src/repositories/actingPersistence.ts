@@ -33,13 +33,13 @@ function postgresSession(db: Connection): ActingSession {
       return { seasons, entries, frozenRanking };
     },
     async works() {
-      const { rows } = await db.query<ActingWork>(`SELECT id,title,year,country,season,cast_ids AS "cast",source
-        FROM public.acting_works ORDER BY title,id`);
+      const { rows } = await db.query<ActingWork>(`SELECT id,title,year,country,season,cast_ids AS "cast",source,
+        to_jsonb(work)->>'counted_on' AS "countedOn" FROM public.acting_works AS work ORDER BY title,id`);
       return rows;
     },
     async addWork(work) {
-      await db.query(`INSERT INTO public.acting_works (id,title,year,country,season,cast_ids,source)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [work.id,work.title,work.year,work.country,work.season,work.cast,work.source]);
+      await db.query(`INSERT INTO public.acting_works (id,title,year,country,season,cast_ids,source,counted_on)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [work.id,work.title,work.year,work.country,work.season,work.cast,work.source,work.countedOn]);
     },
     async save(entry) {
       await db.query(`INSERT INTO public.acting_entries
