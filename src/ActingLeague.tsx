@@ -1,7 +1,9 @@
+import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
+import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
-import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Trophy, Users } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -9,6 +11,8 @@ import { apiClient, ApiRequestError } from './services/apiClient';
 import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
   type ActingCountry, type ActingOverview, type ActingPerson, type ActingStatus } from './types/acting';
 import './acting.css';
+
+const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', watch: 'Vistos' } as const;
 type Section = keyof typeof sections;
@@ -81,8 +85,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [archive, setArchive] = useState('');
   const [ballot, setBallot] = useState<ActingBallot>('daily');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string[]>([]);
-  const [extra, setExtra] = useState<string[]>([]);
+  const [localSelection, setLocalSelection] = useState<string[]>([]);
   const [discover, setDiscover] = useState(false);
   const [workId, setWorkId] = useState('');
   const [workForm, setWorkForm] = useState({ title: '', countedOn: '', country: 'KR', season: '', source: '' });
@@ -119,7 +122,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     });
     return () => { active = false; };
   }, [user?.id, reload, archive]);
-  useEffect(() => { setSelected([]); setExtra([]); }, [mine?.date, mine?.seasonId]);
+  useEffect(() => { setLocalSelection([]); }, [mine?.date, mine?.seasonId]);
 
   useEffect(() => {
     const refresh = () => {
@@ -154,7 +157,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setPrompts([]);
   }
   function resetSelection() {
-    setSelected([]); setExtra([]); setQuery(''); setDiscover(false); setNotice(''); setError(undefined);
+    setLocalSelection([]); setQuery(''); setDiscover(false); setNotice(''); setError(undefined);
   }
   function navigate(next: Section, kind?: ActingBallot) {
     if (busy) return;
@@ -174,6 +177,11 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setError(undefined);
     try {
       const status = await request<ActingStatus>('/acting', { ...body, expected: `${mine?.seasonId}:${mine?.date}` });
+      if ('country' in body && status.submitted.includes(ballotKey)) {
+        mainDraft.set([]);
+        discoveryDraft.set([]);
+      }
+      if (body.kind === 'claim') diceDraft.set([]);
       setMine(status);
       if (body.kind === 'roll' && status.dice) setAnimateDice(true);
       resetSelection();
@@ -208,7 +216,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         ...workForm, season: workForm.season ? Number(workForm.season) : null, cast: castIds,
       });
       setWorkForm({ title: '', countedOn: '', country: 'KR', season: '', source: '' });
-      setCastIds([]); setCastQuery(''); setQuery(''); setWorkId(result.id); setSelected([]);
+      setCastIds([]); setCastQuery(''); setQuery(''); setWorkId(result.id); setLocalSelection([]);
       setNotice('La obra ya se puede registrar como vista.');
       setReload(value => value + 1);
     } catch (failure) { setError(failure); }
@@ -243,6 +251,17 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const reserve = ballot === 'weekly' ? discoveryCap(cap) : 0;
   const period = ballot === 'daily' || ballot === 'birthday' ? mine?.date : ballot === 'weekly' ? mine?.week : ballot === 'monthly' ? mine?.month : 'season';
   const ballotKey = `${mine?.seasonId}:${ballot}:${period}:${country}:${category}`;
+  const inBallot = section === 'daily' || section === 'periodic';
+  const draftKey = (slot: string) => inBallot
+    ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', ballot, period, country, category, slot) : null;
+  const mainDraft = useBallotDraft(draftKey('main'));
+  const discoveryDraft = useBallotDraft(draftKey('discovery'));
+  const diceDraft = useBallotDraft(section === 'dice' && mine?.dice?.pending
+    ? ballotDraftKey(user?.id, mine.seasonId, 'acting-luck', mine.date) : null);
+  const selected = inBallot ? mainDraft.picks : section === 'dice' ? diceDraft.picks : localSelection;
+  const extra = discoveryDraft.picks;
+  const setSelected = inBallot ? mainDraft.set : section === 'dice' ? diceDraft.set : setLocalSelection;
+  const setExtra = discoveryDraft.set;
   const saved = mine?.submitted.includes(ballotKey);
   const voteOpen = mine && (ballot !== 'opening' || mine.opening) && (ballot !== 'birthday' || mine.birthday);
   const dice = mine?.dice;
@@ -391,6 +410,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             </article>;
           })}</div>
         </section>
+        <Suspense fallback={null}><WeeklyHighlights acting/></Suspense>
         <section className="acting-season" aria-labelledby="acting-season-heading">
           <h2 id="acting-season-heading">Esta temporada</h2>
           <div className="acting-season-links">{seasonLinks.map(({ title, text, icon: Icon, open }) =>
@@ -473,6 +493,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
               `Hasta ${cap} ${cap === 1 ? 'persona' : 'personas'}.`}
               {ballot === 'birthday' && ' Cada persona recibe 30 puntos.'}
               {ballot === 'daily' && ` ${votePoints(0)} pts para el primer puesto${cap > 1 ? ` y ${votePoints(cap - 1)} para el puesto ${cap}. Cada puesto vale menos que el anterior` : ''}.`}</p>}
+            <DraftNote present={Boolean(selected.length || extra.length)}
+              stored={(!selected.length || mainDraft.stored) && (!extra.length || discoveryDraft.stored)}/>
             {reserve > 0 && <div className="acting-actions"><button type="button" className={otherButton} aria-pressed={!discover} onClick={() => setDiscover(false)}>Voto principal ({selected.length}/{cap - reserve})</button>
               <button type="button" className={otherButton} aria-pressed={discover} onClick={() => setDiscover(true)}>Descubrimiento ({extra.length}/{reserve})</button></div>}
             {discover && <p>Apoya a quienes recibieron menos votos en las últimas cuatro semanas. Cada selección suma 20 puntos.</p>}
@@ -511,6 +533,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           {searchPeople}
           {picks(dicePool.filter(person => matches(person.name)), diceSelected, diceScope.quota,
             ids => setSelected(current => [...current.filter(id => !belongsTo(id, diceScope)), ...ids]))}
+          <DraftNote present={selected.length > 0} stored={diceDraft.stored}/>
           <button type="button" className={actionButton} disabled={busy || loading || selected.length !== diceQuota}
             onClick={() => void save({ kind: 'claim', ids: selected }, 'Puntos del dado guardados.')}>Confirmar puntos</button>
         </section>}

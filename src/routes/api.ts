@@ -1,3 +1,4 @@
+import { getWeeklyHighlights } from '../services/weeklyHighlights';
 import { getCompetitorProfile } from '../services/competitorProfiles';
 import * as actingController from '../controllers/actingController';
 import * as specialEventsController from '../controllers/specialEventsController';
@@ -40,6 +41,15 @@ router.get('/auth/me', authenticate, authController.getMe);
 // --- 3. LEAGUE PUBLIC DATA ---
 router.get('/league/overview', leagueController.getLeagueOverview);
 router.get('/league/artists', leagueController.getArtistsCatalog);
+
+router.get('/weekly-highlights/:league', async (req, res) => {
+  const { league } = req.params;
+  if (league !== 'artist' && league !== 'idol' && league !== 'acting') {
+    return res.status(404).json({ error: 'Liga no encontrada.' });
+  }
+  res.set('Cache-Control', 'no-store');
+  return res.json(await getWeeklyHighlights(leagueStore, league, new Date()));
+});
 
 router.get('/profiles/:league/:id', async (req, res) => {
   const { league, id } = req.params;

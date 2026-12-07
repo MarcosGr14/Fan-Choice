@@ -1,3 +1,6 @@
+import { ballotDraftKey } from './useBallotDraft';
+import { useLuckDraft } from './useLuckDraft';
+import { DraftNote } from './DraftNote';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cake, Dices, Gift, X } from 'lucide-react';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
@@ -8,7 +11,6 @@ import type { CatalogCelebration, SpecialEvent, SpecialEventsStatus } from './ty
 
 const emptyCelebrations: CatalogCelebration[] = [];
 const storageKey = 'fan-choice-seen-celebrations';
-const emptySelections = (): LuckSelections => ({ maleArtists: [], femaleArtists: [], maleIdols: [], femaleIdols: [] });
 
 function CelebrationList({ events }: { events: CatalogCelebration[] }) {
   return <ul className="celebration-list">{events.map(event => <li key={event.id}>
@@ -63,13 +65,14 @@ async function requestEvents(body?: object) {
   return response.data;
 }
 
-function EventCard({ event, catalog, busy, play }: {
-  event: SpecialEvent; catalog: LuckCatalog; busy: boolean;
+function EventCard({ event, catalog, busy, play, draftKey }: {
+  event: SpecialEvent; catalog: LuckCatalog; busy: boolean; draftKey: string | null;
   play: (action: 'roll' | 'select', selections?: LuckSelections) => void;
 }) {
   const [group, setGroup] = useState<LuckGroup>('maleArtists');
   const [search, setSearch] = useState('');
-  const [selection, setSelection] = useState(emptySelections);
+  const draft = useLuckDraft(draftKey);
+  const selection = draft.selections;
   const options = catalog[group].filter(item => `${item.name} ${item.detail ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const selected = new Set(Object.values(selection).flat());
   const groupCount = dailyLuckGroups.find(item => item.key === group)!.count;
@@ -78,12 +81,13 @@ function EventCard({ event, catalog, busy, play }: {
   const face = event.entry?.face;
   const canSave = event.kind === 'gift' ? selected.size > 0 : dailyLuckGroups.every(({ key, count }) => selection[key].length === count);
 
+  useEffect(() => { if (saved) draft.clear(); }, [Boolean(saved), draftKey]);
+
   function toggle(id: string) {
-    setSelection(previous => {
-      const items = previous[group];
-      if (items.includes(id)) return { ...previous, [group]: items.filter(value => value !== id) };
-      if ((limit !== null && items.length >= limit) || Object.values(previous).some(ids => ids.includes(id))) return previous;
-      return { ...previous, [group]: [...items, id] };
+    draft.set(group, items => {
+      if (items.includes(id)) return items.filter(value => value !== id);
+      if ((limit !== null && items.length >= limit) || selected.has(id)) return items;
+      return [...items, id];
     });
   }
 
@@ -105,6 +109,7 @@ function EventCard({ event, catalog, busy, play }: {
       <form onSubmit={e => { e.preventDefault(); if (canSave) play('select', selection); }}>
         <fieldset disabled={busy}>
           <legend className="sr-only">Elige los destinatarios</legend>
+          <DraftNote stored={draft.stored} present={draft.present}/>
           <div className="event-category-controls">{dailyLuckGroups.map(({ key, label }) =>
             <button key={key} type="button" className={group === key ? 'event-category is-active' : 'event-category'}
               aria-pressed={group === key} onClick={() => { setGroup(key); setSearch(''); }}>
@@ -113,9 +118,9 @@ function EventCard({ event, catalog, busy, play }: {
           <label className="event-search"><span>Buscar en la categoría</span><input type="search" className="league-field"
             value={search} onChange={e => setSearch(e.target.value)}/></label>
           {limit === null && <button type="button" className="event-select-all" disabled={!options.length}
-            onClick={() => setSelection(previous => {
-              const elsewhere = new Set(dailyLuckGroups.filter(item => item.key !== group).flatMap(item => previous[item.key]));
-              return { ...previous, [group]: [...new Set([...previous[group], ...options.filter(item => !elsewhere.has(item.id)).map(item => item.id)])] };
+            onClick={() => draft.set(group, previous => {
+              const elsewhere = new Set(dailyLuckGroups.filter(item => item.key !== group).flatMap(item => selection[item.key]));
+              return [...new Set([...previous, ...options.filter(item => !elsewhere.has(item.id)).map(item => item.id)])];
             })}>Seleccionar {search.trim() ? 'resultados visibles' : 'toda la categoría'}</button>}
           <div className="event-candidates">{options.length ? options.map(item => {
             const checked = selection[group].includes(item.id);
@@ -129,7 +134,8 @@ function EventCard({ event, catalog, busy, play }: {
   </article>;
 }
 
-export function SpecialEventVoting({ signedIn, onSaved }: { signedIn: boolean; onSaved: () => void }) {
+export function SpecialEventVoting({ account, onSaved }: { account: string; onSaved: () => void }) {
+  const signedIn = Boolean(account);
   const [status, setStatus] = useState<SpecialEventsStatus | null>(null);
   const [error, setError] = useState<UserError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -174,6 +180,7 @@ export function SpecialEventVoting({ signedIn, onSaved }: { signedIn: boolean; o
   return <section className="special-events" aria-label="Eventos especiales">
     {error && <ErrorNotice compact error={error} onRetry={() => void refresh()}/>}
     {catalog && status!.events.map(event => <EventCard key={`${status!.seasonId}:${event.id}`} event={event} catalog={catalog} busy={busy}
+      draftKey={ballotDraftKey(account, status!.seasonId, 'music-event', event.id)}
       play={(action, selections) => void play(event.id, action, selections)}/>)}
   </section>;
 }

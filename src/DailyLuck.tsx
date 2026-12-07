@@ -1,12 +1,11 @@
+import { ballotDraftKey } from './useBallotDraft';
+import { useLuckDraft } from './useLuckDraft';
+import { DraftNote } from './DraftNote';
 import { LuckDie } from './LuckDie';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import { ApiRequestError, apiClient } from './services/apiClient';
-import { dailyLuckGroups, dailyLuckPoints, type DailyLuckStatus, type LuckGroup, type LuckSelections } from './types/dailyLuck';
-
-function emptySelections(): LuckSelections {
-  return { maleArtists: [''], femaleArtists: [''], maleIdols: ['', ''], femaleIdols: ['', ''] };
-}
+import { dailyLuckGroups, dailyLuckPoints, type DailyLuckStatus, type LuckGroup } from './types/dailyLuck';
 
 async function requestLuck(action?: 'roll' | 'choose', body?: object): Promise<DailyLuckStatus> {
   const response = await apiClient.request<DailyLuckStatus>(action ? `/daily-luck/${action}` : '/daily-luck', action ? {
@@ -16,9 +15,11 @@ async function requestLuck(action?: 'roll' | 'choose', body?: object): Promise<D
   return response.data;
 }
 
-export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; onLogin: () => void }) {
+export default function DailyLuck({ account, onLogin }: { account?: string; onLogin: () => void }) {
+  const signedIn = Boolean(account);
   const [data, setData] = useState<DailyLuckStatus | null>(null);
-  const [selections, setSelections] = useState(emptySelections);
+  const draft = useLuckDraft(ballotDraftKey(account, data?.seasonId, 'music-luck', data?.date), true);
+  const selections = draft.selections;
   const [error, setError] = useState<UserError | null>(null);
   const [busy, setBusy] = useState(false);
   const [animate, setAnimate] = useState(false);
@@ -44,7 +45,6 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
   }, [data, refresh]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { setSelections(emptySelections()); }, [data?.date, data?.seasonId]);
 
   async function play(move: 'roll' | 'choose') {
     if (!data?.seasonId || action.current) return;
@@ -54,6 +54,7 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
     setError(null);
     try {
       const next = await requestLuck(move, { date:data.date, seasonId:data.seasonId, ...(move === 'choose' ? {selections} : {}) });
+      if (move === 'choose') draft.clear();
       setAnimate(move === 'roll' && !data.roll && !!next.roll);
       setData(next);
     } catch (problem) {
@@ -65,7 +66,7 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
   }
 
   function choose(key: LuckGroup, index: number, id: string) {
-    setSelections(previous => ({ ...previous, [key]:previous[key].map((value, position) => position === index ? id : value) }));
+    draft.set(key, previous => previous.map((value, position) => position === index ? id : value));
   }
 
   const repeatArtist = (key: LuckGroup, id: string) =>
@@ -95,6 +96,7 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
     {data?.canChoose && <form className="league-panel daily-luck-choices" onSubmit={submit}>
       <h2>Elige a quién apoyar</h2>
       <p>Confirma tus seis selecciones antes de medianoche, hora de Panamá.</p>
+      <DraftNote stored={draft.stored} present={draft.present}/>
       <div className="daily-luck-grid">
         {dailyLuckGroups.map(({key, label, count}) => <fieldset key={key}>
           <legend>{label}</legend>

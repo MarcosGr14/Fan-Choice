@@ -4,7 +4,7 @@ import { actingIdolLinks, artistIdolLinks, misamoMembers } from '../data/profile
 import type { LeagueStore } from '../repositories/leagueStore';
 import { actingCountries, type ActingAward, type ActingCountry, type ActingSeason } from '../types/acting';
 import type { CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
-import type { Artist, Category } from '../types';
+import type { Artist, Category, Season } from '../types';
 import { actingPeriods, actingProfileData } from './actingLeague';
 import { rankIdols } from './idolService';
 
@@ -88,12 +88,16 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
       { label: 'Eventos', points: first.eventPoints ?? 0 }] : [] };
 }
 
+export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string) {
+  return rankIdols(store.idolSubmissions.filter(row => row.competitionDate <= through), season.id, false,
+    store.periodicSubmissions.filter(row => row.submittedDate <= through), store.dailyLuckRolls.filter(row => row.date <= through),
+    store.getEventPoints(season, 'idol', now, through));
+}
+
 function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: Date): ProfileParticipation {
   const season = store.getActiveSeason();
   const read = (through: string) => season && through >= season.startDate
-    ? rankIdols(store.idolSubmissions.filter(row => row.competitionDate <= through), season.id, false,
-      store.periodicSubmissions.filter(row => row.submittedDate <= through), store.dailyLuckRolls.filter(row => row.date <= through),
-      store.getEventPoints(season, 'idol', now, through))[idol.category].find(row => row.id === idol.id) : undefined;
+    ? currentIdolRankingsThrough(store, season, now, through)[idol.category].find(row => row.id === idol.id) : undefined;
   const row = read(actingPeriods(now).date);
   const places = (rank: number) => [{ label: categoryLabel(idol.category), rank }];
   const current = row && season ? { id: season.id, name: season.name, points: row.points, places: places(row.rank) } : null;

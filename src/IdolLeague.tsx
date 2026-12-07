@@ -1,3 +1,5 @@
+import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
+import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
 import { currentDailyScoringVersion, dailyIdolLimits, dailyIdolPoints, validVoteCount } from './data/voteRules';
 import React, { useEffect, useRef, useState } from 'react';
@@ -23,8 +25,9 @@ export default function IdolLeague({user,onLogin}: {user: Participant | null; on
   const [view,setView] = useState<'ranking'|'vote'>('ranking');
   const [seasonId,setSeasonId] = useState('');
   const [search,setSearch] = useState('');
-  const [favorites,setFavorites] = useState<string[]>([]);
-  const [picks,setPicks] = useState<Record<Category,string[]>>({male:[],female:[]});
+  const openingDraft = useBallotDraft(ballotDraftKey(user?.id, status?.seasonId, 'idol-opening'));
+  const rankedDraft = useBallotDraft(ballotDraftKey(user?.id, status?.seasonId, 'idol-daily', status?.competitionDate, category));
+  const favorites = openingDraft.picks;
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState<UserError | null>(null);
   const [confirmed,setConfirmed] = useState<{ category: Category; count: number } | null>(null);
@@ -50,7 +53,7 @@ export default function IdolLeague({user,onLogin}: {user: Participant | null; on
     const timer=setInterval(()=>{if(document.visibilityState==='visible')void load();},60000);
     return ()=>{clearInterval(timer);generation.current++;};
   },[seasonId,user?.id]);
-  useEffect(()=>{setPicks({male:[],female:[]});setFavorites([]);setConfirmed(null);},[status?.seasonId,status?.competitionDate]);
+  useEffect(()=>{setConfirmed(null);},[status?.seasonId,status?.competitionDate]);
   useEffect(()=>{if(status?.seasonId && status.favorites===null && !seasonId) setView('vote');},[status?.seasonId,seasonId]);
   useEffect(()=>{
     const dialog=favoriteDialog.current;
@@ -67,7 +70,7 @@ export default function IdolLeague({user,onLogin}: {user: Participant | null; on
   const ready = !!user && active && status?.seasonId===data.season?.id && status?.competitionDate===currentDate();
   const onboarding = ready && status?.favorites===null;
   const rows = data.rankings[category];
-  const selection = picks[category];
+  const selection = rankedDraft.picks;
   const saved = ready ? status?.[category] : null;
   const catalog = data.catalog.filter(i=>(onboarding || i.category===category) && `${i.name} ${i.group}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   async function save(kind: 'favorites'|'daily') {
@@ -77,22 +80,24 @@ export default function IdolLeague({user,onLogin}: {user: Participant | null; on
     try {
       await request('/idols/votes',{method:'POST',body:JSON.stringify({kind,category:kind==='favorites'?'all':target,idolIds:kind==='favorites'?favorites:selection,seasonId:data!.season!.id,competitionDate:status!.competitionDate})});
       setStatus(previous=>previous ? {...previous,...(kind==='favorites'?{favorites:[...favorites]}:{[target]:[...selection],dailyScoringVersions:{...previous.dailyScoringVersions,[target]:currentDailyScoringVersion}})}:previous);
+      (kind === 'favorites' ? openingDraft : rankedDraft).set([]);
       setConfirmFavorites(false);
       if(kind==='daily') { setConfirmDaily(false); setConfirmed({ category: target, count: selection.length }); }
       void load();
     } catch(e) {setError(toUserError(e));} finally {saveLock.current=false;setBusy(false);}
   }
   function toggle(id:string) {
-    if(onboarding) setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-    else setPicks(old=>({...old,[category]:old[category].includes(id)?old[category].filter(x=>x!==id):old[category].length<dailyIdolLimits.max?[...old[category],id]:old[category]}));
+    const draft = onboarding ? openingDraft : rankedDraft;
+    draft.set(old => old.includes(id) ? old.filter(x => x !== id)
+      : onboarding || old.length < dailyIdolLimits.max ? [...old, id] : old);
   }
   function move(index:number,delta:number) {
-    setPicks(old=>{
-      const next=[...old[category]];
+    rankedDraft.set(old=>{
+      const next=[...old];
       const destination=index+delta;
       if(index<0 || index>=next.length || destination<0 || destination>=next.length) return old;
       [next[index],next[destination]]=[next[destination],next[index]];
-      return {...old,[category]:next};
+      return next;
     });
   }
   return <section className="idol-league space-y-6">
@@ -109,6 +114,7 @@ export default function IdolLeague({user,onLogin}: {user: Participant | null; on
     {view==='vote' && (!user ? <div className="league-panel"><p>Entra para elegir tus favoritos y votar.</p><button className="league-button" onClick={onLogin}>Entrar</button></div> : !active ? <p className="league-panel">La votación está cerrada para esta temporada.</p> : !ready ? <LoadingSkeleton/> : <>
       {saved && !onboarding ? <section className="league-panel"><h2>Ya votaste hoy</h2><NextVoteClock competitionDate={status!.competitionDate}/><ol className="idol-saved">{saved.map((id,index)=><li key={id}>{index+1}. {data.catalog.find(i=>i.id===id)?.name} <span>{dailyIdolPoints(index + 1, status?.dailyScoringVersions?.[category] ?? 1)} puntos</span></li>)}</ol></section> : <>
         <div className="league-panel"><h2>{onboarding?'Elige tus favoritos de temporada':'Tu voto de idols'}</h2><p className="text-neutral-400">{onboarding?'Marca todos los que quieras, de ambas categorías. Cada uno recibe 5 puntos. Esta selección se guarda una sola vez por temporada.':`Elige de ${dailyIdolLimits.min} a ${dailyIdolLimits.max} idols y ordénalos. El #1 recibe 30 pts; del #2 al #5, 25; del #6 al #10, 20; del #11 al #15, 15. Del #16 al #25 bajan de 14 a 5 pts.`}</p></div>
+        <DraftNote stored={(onboarding ? openingDraft : rankedDraft).stored} present={(onboarding ? favorites : selection).length > 0}/>
         {!onboarding && <ol className="idol-saved league-panel">{selection.map((id,index)=><li key={id}><span>{index+1}. {data.catalog.find(i=>i.id===id)?.name} · {dailyIdolPoints(index + 1)} pts</span><div><button disabled={busy || index===0} aria-label="Subir posición" onClick={()=>move(index,-1)}>↑</button><button disabled={busy || index===selection.length-1} aria-label="Bajar posición" onClick={()=>move(index,1)}>↓</button><button disabled={busy} aria-label="Quitar idol" onClick={()=>toggle(id)}>×</button></div></li>)}{!selection.length && <li>Tu selección aparecerá aquí.</li>}</ol>}
         <input type="search" className="league-field" placeholder="Buscar idol o grupo" aria-label="Buscar idol o grupo" value={search} onChange={e=>setSearch(e.target.value)}/>
         <div className="idol-picker">{catalog.map(idol=>{const selected=(onboarding?favorites:selection).includes(idol.id);return <button key={idol.id} type="button" aria-pressed={selected} disabled={busy || (!onboarding && selection.length>=dailyIdolLimits.max && !selected)} className={selected?'selected':''} onClick={()=>toggle(idol.id)}><IdolPortrait idol={idol}/><span><strong>{idol.name}</strong><small>{idol.group} · {idol.category==='male'?'Hombres':'Mujeres'}</small></span><b>{selected?(onboarding?'✓':selection.indexOf(idol.id)+1):'+'}</b></button>;})}</div>

@@ -1,3 +1,5 @@
+import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
+import { DraftNote } from './DraftNote';
 import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
@@ -22,6 +24,7 @@ import homeBannerFive from './assets/images/fan-choice-banner-05.webp';
 import homeBannerSix from './assets/images/fan-choice-banner-06.webp';
 import homeBannerSeven from './assets/images/fan-choice-banner-07.webp';
 
+const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 const ActingLeague = lazy(() => import('./ActingLeague'));
 const IdolLeague = lazy(() => import('./IdolLeague'));
 const DailyLuck = lazy(() => import('./DailyLuck'));
@@ -40,7 +43,6 @@ type ArchiveSummary = { seasonId: string; name: string; closedAt: string; totalV
 const field = 'league-field';
 const button = 'league-button';
 const card = 'league-panel';
-const emptyBallot = () => Array<string>(dailyArtistLimits.max).fill('');
 function localDate() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Panama', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
 function time(value: string) { return new Date(value).toLocaleString('es', {timeZone: 'America/Panama'}); }
 async function unwrap<T>(request: Promise<ApiResponse<T>>): Promise<T> {
@@ -121,7 +123,6 @@ export function App() {
   const [archive,setArchive] = useState<ArchivedSeasonRecord | null>(null);
   const [votes,setVotes] = useState<Votes | null>(null);
   const [category,setCategory] = useState<Category>('male');
-  const [selections,setSelections] = useState<Record<Category,string[]>>({male:emptyBallot(),female:emptyBallot()});
   const [error,setError] = useState<UserError | null>(null);
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -186,18 +187,8 @@ export function App() {
     },60000);
     return () => {active=false;clearInterval(interval);};
   },[]);
-  useEffect(() => { setVoteConfirmation(null);setSelections({male:emptyBallot(),female:emptyBallot()}); }, [date,user?.id]);
+  useEffect(() => { setVoteConfirmation(null); }, [date,user?.id]);
   useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting')reportError(e,refreshVotes);}); },[date,user?.id,tab]);
-  useEffect(() => {
-    if(!votes || votes.competitionDate!==date) return;
-    setSelections(previous=>{
-      const fromBallot=(items:Votes['maleBallot']['items'])=>Array.from({length:dailyArtistLimits.max},(_,i)=>items.find(it=>it.rankPosition===i+1)?.artistId || '');
-      return {
-        male:votes.maleBallot.status==='saved'?fromBallot(votes.maleBallot.items):previous.male,
-        female:votes.femaleBallot.status==='saved'?fromBallot(votes.femaleBallot.items):previous.female,
-      };
-    });
-  },[votes?.competitionDate,votes?.maleBallot.status,votes?.maleBallot.items,votes?.femaleBallot.status,votes?.femaleBallot.items,date]);
   useEffect(() => {
     // Existing standings stay visible while a returning view refreshes.
     const showStandings = tab==='rankings' || tab==='ranking';
@@ -220,6 +211,7 @@ export function App() {
     const items=selection.slice(0,selectedArtistCount).map((artistId,i)=>({artistId,rankPosition:i+1}));
     try {
       const { ballot } = await unwrap(apiClient.submitBallot(target,items,date));
+      draft.set([]);
       setVotes(previous=>previous && previous.competitionDate===date ? {...previous,[target==='male'?'maleBallot':'femaleBallot']:{status:'saved',items:ballot.items}} : previous);
       setVoteConfirmation({ category: target, count: items.length });
     } catch(e) {
@@ -249,7 +241,9 @@ export function App() {
   }, [homeSlides.length]);
   useEffect(() => { if (heroSlide >= homeSlides.length) setHeroSlide(0); }, [heroSlide, homeSlides.length]);
   const eligible = artists.filter(a=>matchesArtistCategory(a,category) && a.isEligible && a.status==='approved' && a.eligibilityEffectiveDate<=date);
-  const selection = selections[category];
+  const draft = useBallotDraft(ballotDraftKey(user?.id, season?.id, 'music-daily', date, category), dailyArtistLimits.max);
+  const eligibleIds = new Set(eligible.map(artist => artist.id));
+  const selection = draft.picks.map(id => eligibleIds.has(id) ? id : '');
   const selectedArtistCount = selection.filter(Boolean).length;
   const validArtistDraft = validVoteCount(selectedArtistCount, dailyArtistLimits)
     && selection.slice(0, selectedArtistCount).every(Boolean)
@@ -280,13 +274,14 @@ export function App() {
           <article className="winner-card winner-overall"><div className="winner-card-art"><span>01</span><div className="winner-orbit"/></div><div className="winner-overall-copy"><p className="winner-card-label"><Trophy size={14}/> Campeón absoluto · Artistas</p><div className="winner-main-identity"><div className="champion-photo"><span className="photo-initials" aria-hidden="true">{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName.split(' ').map(word=>word[0]).slice(0,2).join('') : 'FC'}</span>{season && champion && champion.cumulativePoints>0 && champion.artist.imageUrl && <img src={champion.artist.imageUrl.replace('ab6761610000e5eb','ab6761610000f178')} alt={champion.artist.displayName} loading="eager" decoding="async" width={108} height={108} onError={e=>{if(e.currentTarget.getAttribute('src')!==champion.artist.imageUrl){e.currentTarget.src=champion.artist.imageUrl!;}else{e.currentTarget.style.display='none';}}}/>}</div><div className="champion-info"><h3>{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName : 'Aún sin ganador'}</h3><p className="winner-category">{season && champion?.cumulativePoints ? (champion.artist.artistType==='group'?'Grupo':'Solista')+' · '+(isMixedArtist(champion.artist)?'Mixto':champion.artist.category==='male'?'Categoría hombres':'Categoría mujeres') : 'Los votos definirán al campeón absoluto'}</p></div></div><div className="winner-scoreline"><strong>{season ? champion?.cumulativePoints || 0 : 0}</strong><span>puntos acumulados</span></div></div></article>
           <IdolWinnerCard category="male" winner={idolOverview?.rankings.male[0]}/><IdolWinnerCard category="female" winner={idolOverview?.rankings.female[0]}/>
         </div></section>
+        <Suspense fallback={null}><WeeklyHighlights/></Suspense>
       </>}
-      {(tab==='rankings' || tab==='luck') && user && <SpecialEventVoting key={user.id} signedIn
+      {(tab==='rankings' || tab==='luck') && user && <SpecialEventVoting key={user.id} account={user.id}
         onSaved={()=>{ void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
       {tab==='ranking' && overview && <RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
-      {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} signedIn={!!user} onLogin={()=>setShowLogin(true)}/></Suspense>}
+      {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} account={user?.id} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={user?.id||'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}
       {tab==='voting' && <section className={card+' music-vote-panel'}><div className="flex justify-between gap-4"><div><p className="text-emerald-300 text-xs uppercase tracking-widest">Votación diaria</p><h1 className="text-3xl font-bold mt-2">Tu voto de artistas</h1><p className="text-neutral-400 mt-2">{date} · Panamá · hasta las 23:59</p></div><Lock className="text-neutral-600"/></div>
@@ -300,7 +295,7 @@ export function App() {
             {season && !otherVoted && <button type="button" className={button+' other-vote-button'} onClick={()=>setCategory(otherCategory)}>Votar en {otherCategory==='male'?'Hombres':'Mujeres'} <span aria-hidden="true">→</span></button>}
             {otherVoted && <p className="both-votes-done"><CheckCircle2 size={16} aria-hidden="true"/> Ya completaste ambas categorías.</p>}
           </div> : <>
-          <div className="artist-ballot-fields">{selection.map((id,i)=><label key={i} className="artist-ballot-field"><span className="text-emerald-300 font-bold text-xl">{i+1}</span><select aria-label={`Artista en posición ${i+1}`} className={field} value={id} disabled={!canVote || savingVotes[category]} onChange={e=>setSelections(previous=>({...previous,[category]:previous[category].map((v,j)=>j===i?e.target.value:v)}))}><option value="">Selecciona un artista</option>{eligible.map(a=><option key={a.id} value={a.id} disabled={selection.includes(a.id)&&id!==a.id}>{a.displayName}{isMixedArtist(a) ? ' · Mixto' : ''}</option>)}</select><span className="text-sm text-neutral-500">{dailyArtistPoints(i + 1)} pts</span></label>)}</div>
+          <DraftNote stored={draft.stored} present={selectedArtistCount > 0}/><div className="artist-ballot-fields">{selection.map((id,i)=><label key={i} className="artist-ballot-field"><span className="text-emerald-300 font-bold text-xl">{i+1}</span><select aria-label={`Artista en posición ${i+1}`} className={field} value={id} disabled={!canVote || savingVotes[category]} onChange={event=>{const id=event.target.value;draft.set(previous=>previous.map((v,j)=>j===i?id:v));}}><option value="">Selecciona un artista</option>{eligible.map(a=><option key={a.id} value={a.id} disabled={selection.includes(a.id)&&id!==a.id}>{a.displayName}{isMixedArtist(a) ? ' · Mixto' : ''}</option>)}</select><span className="text-sm text-neutral-500">{dailyArtistPoints(i + 1)} pts</span></label>)}</div>
           <button className={button+' mt-7'} disabled={savingVotes[category] || !canVote || !validArtistDraft} onClick={()=>void submitVote()}>{savingVotes[category]?'Guardando…':'Guardar selección'}</button><p className="text-xs text-neutral-500 mt-4">Elige de {dailyArtistLimits.min} a {dailyArtistLimits.max} artistas por categoría, en orden y sin dejar espacios.</p>
           </>}
 

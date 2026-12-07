@@ -59,6 +59,24 @@ function actingRanking(entries: ActingEntry[], season: ActingSeason, now: Date):
   })).sort((a, b) => b.points - a.points || byId.get(a.id)!.name.localeCompare(byId.get(b.id)!.name, 'es') || a.id.localeCompare(b.id));
 }
 
+export async function actingProfilePeriods(session: ActingSession, now: Date, previousDay: string) {
+  const { seasons, entries } = await session.load();
+  const season = seasons.find(item => !item.closedAt);
+  if (!season) return { current: [], baseline: [] };
+  const rows = (through: string, instant: Date) => {
+    if (instant < new Date(season.startedAt)) return [];
+    const ranking = actingRanking(entries.filter(entry => entry.day <= through), season, instant);
+    return categories.flatMap(category => ranking.filter(row => byId.get(row.id)?.category === category)
+      .map((row, index) => {
+        const person = byId.get(row.id)!;
+        return { league: 'acting' as const, id: row.id, name: person.name, portrait: person.portrait,
+          category: category === 'male' ? 'Actores' : 'Actrices', rank: index + 1, points: row.points };
+      }));
+  };
+  return { current: rows(calendarDate(now, panamaOffset), now),
+    baseline: rows(previousDay, new Date(previousDay + 'T23:59:59.999-05:00')) };
+}
+
 export async function actingProfileData(session: ActingSession, id: string, now: Date) {
   const person = byId.get(id)!;
   const { seasons, entries } = await session.load();
