@@ -12,12 +12,15 @@ export async function runActingTests() {
   assert.equal(new Set(overview.people.map(person => person.id)).size, 229);
   assert.equal(new Set(overview.people.map(person => person.portrait)).size, 229);
   assert(overview.people.every(person => person.portrait && existsSync('public' + person.portrait)));
+  const leeJooMyung = overview.people.find(person => person.id === 'kr-m-026');
+  assert.deepEqual(leeJooMyung && { name: leeJooMyung.name, category: leeJooMyung.category },
+    { name: 'Lee Joo-myung', category: 'female' });
   const totals = (type: 'daily' | 'weekly' | 'monthly') => Object.values(actingCaps)
     .flatMap(table => table[type]).reduce<number>((a, b) => a + b, 0);
   assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [90, 125, 38]);
   const bands = Object.fromEntries(Object.entries(actingCaps).map(([country]) => [country,
     ['male', 'female'].map(category => overview.people.filter(person => person.country === country && person.category === category).length)]));
-  assert.deepEqual(bands, { KR: [104, 51], CN: [16, 3], TH: [23, 10], JP: [14, 8] });
+  assert.deepEqual(bands, { KR: [103, 52], CN: [16, 3], TH: [23, 10], JP: [14, 8] });
   assert.equal(actingPeriods(new Date('2026-12-07T04:59:59Z')).week, '2026-11-30');
   assert.equal(actingPeriods(date).week, '2026-12-07');
   const korea = overview.people.filter(person => person.country === 'KR' && person.category === 'male').map(person => person.id);

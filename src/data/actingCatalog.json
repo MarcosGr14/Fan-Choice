@@ -252,12 +252,12 @@
   {
     "id": "kr-m-026",
     "country": "KR",
-    "category": "male",
-    "name": "Lee Jun-myeong",
-    "birthday": "2004-03-25",
+    "category": "female",
+    "name": "Lee Joo-myung",
+    "birthday": "1993-12-01",
     "portrait": "/acting/portraits/kr-m-026.webp",
-    "portraitSource": "https://watch.plex.tv/en-GB/person/lee-jun-myeong",
-    "portraitCandidate": "https://watch.plex.tv/_next/static/media/watch-social-share.14b2sbwc3buhf.png"
+    "portraitSource": "https://es.wikipedia.org/wiki/Lee_Joo-myung",
+    "portraitCandidate": null
   },
   {
     "id": "kr-m-027",
