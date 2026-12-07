@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
 import type { ActingEntry, ActingSession } from '../repositories/actingPersistence';
-import { actingBands, actingCap, actingCountries, discoveryCap, type ActingCategory, type ActingCountry, type ActingDice,
+import { actingBands, actingCap, actingCountries, actingDicePool, actingDiceScopes, discoveryCap, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
 type CatalogPerson = ActingPerson & { birthday: string };
@@ -86,10 +86,14 @@ function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[],
     return pool.filter(person => (counts.get(person.id) ?? 0) <= median).map(person => person.id);
   }));
   const start = season ? calendarDate(new Date(season.startedAt), panamaOffset) : '';
+  const ballots = own.filter(entry => entry.seasonId === season?.id &&
+    (entry.kind === 'opening' || (entry.kind === 'monthly' && entry.key.includes(`:monthly:${month}:`)) ||
+      (entry.kind === 'weekly' && entry.day >= week) || ((entry.kind === 'birthday' || entry.kind === 'daily') && entry.day === date)));
   return { date, week, month, seasonId: season?.id ?? null,
     opening: Boolean(season && date >= start && Date.parse(date) < Date.parse(start) + 7 * dayMs),
     birthday: Boolean(season && accountBirthday?.slice(5) === date.slice(5)),
     submitted: own.filter(entry => entry.seasonId === season?.id).map(entry => entry.key),
+    ballots: Object.fromEntries(ballots.map(entry => [entry.key, entry.awards])),
     watched: watch.map(entry => entry.key.slice('watch:'.length)),
     watchRemaining: Math.max(0, 30 - weeklyWatch.flatMap(entry => entry.awards).reduce((sum, award) => sum + award.points, 0)),
     dice: dice.find(entry => entry.day === date)?.dice ?? null,
@@ -130,7 +134,6 @@ export async function submitActing(session: ActingSession, participantId: string
   const scope = country as ActingCountry;
   const gender = category as ActingCategory;
   const pool = people.filter(person => person.country === scope && person.category === gender).map(person => person.id);
-  const dicePool = pool.filter(id => !status.diceExcluded.includes(id));
   const dailyDiceKey = `dice:${date}`;
 
   if (kind === 'watch') {
@@ -143,10 +146,9 @@ export async function submitActing(session: ActingSession, participantId: string
     if (status.watched.includes(work.id)) throw new ActingError('ACTING_DUPLICATE', 'Ya registraste esta obra.', 409);
     if (entry.awards.length * points > status.watchRemaining) throw new ActingError('ACTING_WATCH_CAP', 'La selección supera tus puntos disponibles esta semana.', 409);
   } else if (kind === 'roll') {
-    if (!pool.length) throw new ActingError('ACTING_CATEGORY', 'Elige un país y una categoría.');
     if (status.dice) return status;
-    const quota = Math.min(dicePool.length, pool.length >= 50 ? 3 : pool.length >= 10 ? 2 : 1);
-    if (!quota) throw new ActingError('ACTING_DICE_CAP', 'Ya apoyaste a todas las personas de esta categoría con el dado esta semana.', 409);
+    const scopes: ActingDiceScope[] = (Object.keys(actingCountries) as ActingCountry[]).flatMap(country =>
+      categories.map(category => ({ country, category, quota: 2 })));
     const face = roll();
     if (face < 4) {
       const counts = new Map<string, number>();
@@ -154,18 +156,29 @@ export async function submitActing(session: ActingSession, participantId: string
         if (old.kind !== 'dice' || old.seasonId !== season.id) continue;
         for (const { id } of old.awards) counts.set(id, (counts.get(id) ?? 0) + 1);
       }
-      entry.awards = dicePool.map(id => ({ id, count: counts.get(id) ?? 0, random: randomInt(1_000_000) }))
-        .sort((a, b) => a.count - b.count || a.random - b.random).slice(0, quota).map(({ id }) => ({ id, points: 15 }));
+      const previouslyAwarded = new Set(status.diceExcluded);
+      entry.awards = scopes.flatMap(scope => actingDicePool(people, scope, status.diceExcluded, true)
+        .map(({ id }) => ({ id, repeat: Number(previouslyAwarded.has(id)), count: counts.get(id) ?? 0, random: randomInt(1_000_000) }))
+        .sort((a, b) => a.repeat - b.repeat || a.count - b.count || a.random - b.random).slice(0, scope.quota)
+        .map(({ id }) => ({ id, points: 15 })));
     }
     entry.key = dailyDiceKey;
-    entry.dice = { country: scope, category: gender, face, awards: entry.awards, pending: face >= 4, quota };
+    entry.dice = { scopes, face, awards: entry.awards, pending: face >= 4 };
   } else if (kind === 'claim') {
     const pending = status.dice;
     if (!pending?.pending) throw new ActingError('ACTING_DICE', 'No hay una tirada pendiente de elegir.', 409);
     const previous = entries.find(old => old.participantId === participantId && old.key === dailyDiceKey)!;
-    const eligible = people.filter(person => person.country === pending.country && person.category === pending.category &&
-      !status.diceExcluded.includes(person.id)).map(person => person.id);
-    const awards = validateIds(ids, eligible, pending.quota, pending.quota).map(id => ({ id, points: 15 }));
+    const scopes = actingDiceScopes(pending);
+    const quota = scopes.reduce((sum, scope) => sum + scope.quota, 0);
+    const chosen = validateIds(ids, [...byId.keys()], quota, quota);
+    const awards = scopes.flatMap(scope => {
+      const ids = chosen.filter(id => {
+        const person = byId.get(id)!;
+        return person.country === scope.country && person.category === scope.category;
+      });
+      const eligible = actingDicePool(people, scope, status.diceExcluded, 'scopes' in pending).map(person => person.id);
+      return validateIds(ids, eligible, scope.quota, scope.quota).map(id => ({ id, points: 15 }));
+    });
     const dice: ActingDice = { ...pending, pending: false, awards };
     const claimed = { ...previous, awards, dice };
     await session.claim(claimed);

@@ -36,18 +36,30 @@ export type ActingWork = {
 };
 export type ActingSeason = { id: string; name: string; startedAt: string; closedAt: string | null };
 export type ActingAward = { id: string; points: number };
-export type ActingDice = { country: ActingCountry; category: ActingCategory; face: number; awards: ActingAward[]; pending: boolean; quota: number };
+export type ActingDiceScope = { country: ActingCountry; category: ActingCategory; quota: number };
+export type ActingDice = { face: number; awards: ActingAward[]; pending: boolean } &
+  (ActingDiceScope | { scopes: ActingDiceScope[] });
+
+export function actingDiceScopes(dice: ActingDice): ActingDiceScope[] {
+  return 'scopes' in dice ? dice.scopes : [dice];
+}
+
+export function actingDicePool(people: ActingPerson[], scope: ActingDiceScope, excluded: string[], allowReuse: boolean) {
+  const pool = people.filter(person => person.country === scope.country && person.category === scope.category);
+  const fresh = pool.filter(person => !excluded.includes(person.id));
+  return allowReuse && fresh.length < scope.quota ? pool : fresh;
+}
 export type ActingOverview = {
   available: boolean; season: ActingSeason | null; seasons: ActingSeason[]; people: ActingPerson[];
   ranking: ActingAward[]; celebrations: { id: string; date: string }[]; works: ActingWork[];
 };
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
-  submitted: string[]; watched: string[]; watchRemaining: number; dice: ActingDice | null;
+  submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; watchRemaining: number; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
 };
 export type ActingAction = {
   kind: ActingBallot; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
-} | { kind: 'roll'; country: ActingCountry; category: ActingCategory }
+} | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }
   | { kind: 'watch'; workId: string; ids: string[] };

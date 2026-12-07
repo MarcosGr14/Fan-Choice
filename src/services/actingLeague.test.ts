@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
-import { actingCaps } from '../types/acting';
+import { actingCaps, actingDiceScopes, type ActingAward } from '../types/acting';
 import { actingOverview, actingPeriods, actingStatus, addActingWork, submitActing } from './actingLeague';
 
 export async function runActingTests() {
@@ -41,17 +41,36 @@ export async function runActingTests() {
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...monthly, kind: 'birthday' }), { code: 'ACTING_CLOSED' });
   await submitActing(session, 'one', '1999-12-07', date, { ...monthly, kind: 'birthday' });
 
-  const roll = await submitActing(session, 'one', undefined, date, { ...daily, kind: 'roll' }, () => 6);
-  assert.equal(roll.dice?.pending, true);
-  assert.equal(roll.dice?.quota, 3);
-  const replay = await submitActing(session, 'one', undefined, date, { ...daily, kind: 'roll' }, () => 1);
+  const roll = await submitActing(session, 'one', undefined, date, { kind: 'roll' }, () => 6);
+  assert(roll.dice?.pending);
+  const scopes = actingDiceScopes(roll.dice);
+  assert.equal(scopes.length, 8);
+  assert(scopes.every(scope => scope.quota === 2));
+  const dicePicks = scopes.flatMap(scope => overview.people
+    .filter(person => person.country === scope.country && person.category === scope.category).slice(0, 2).map(person => person.id));
+  const replay = await submitActing(session, 'one', undefined, date, { kind: 'roll' }, () => 1);
   assert.equal(replay.dice?.face, 6);
-  await submitActing(session, 'one', undefined, date, { kind: 'claim', ids: korea.slice(0, 3) });
-  await assert.rejects(submitActing(session, 'one', undefined, date, { kind: 'claim', ids: korea.slice(0, 3) }), { code: 'ACTING_DICE' });
+  await assert.rejects(submitActing(session, 'one', undefined, date, { kind: 'claim', ids: [...dicePicks.slice(0, -1), korea[3]] }), { code: 'ACTING_SELECTION' });
+  const claimed = await submitActing(session, 'one', undefined, date, { kind: 'claim', ids: dicePicks });
+  assert.deepEqual(claimed.dice?.awards.map(award => award.id), dicePicks);
+  await assert.rejects(submitActing(session, 'one', undefined, date, { kind: 'claim', ids: dicePicks }), { code: 'ACTING_DICE' });
   const nextDay = new Date('2026-12-08T05:30Z');
-  const loss = await submitActing(session, 'one', undefined, nextDay, { ...daily, kind: 'roll' }, () => 1);
-  assert.equal(loss.dice?.awards.length, 3);
-  assert(loss.dice!.awards.every(award => award.points === 15 && !korea.slice(0, 3).includes(award.id)));
+  const loss = await submitActing(session, 'one', undefined, nextDay, { kind: 'roll' }, () => 1);
+  assert.equal(loss.dice?.awards.length, 16);
+  for (const scope of scopes) {
+    const pool = overview.people.filter(person => person.country === scope.country && person.category === scope.category).map(person => person.id);
+    const won: ActingAward[] = loss.dice!.awards.filter(award => pool.includes(award.id));
+    assert.equal(won.length, 2);
+    assert(won.every(award => award.points === 15));
+    assert.equal(won.filter(award => dicePicks.includes(award.id)).length, Math.max(0, 4 - pool.length));
+  }
+  await session.save({ participantId: 'legacy', key: 'dice:2026-12-07', day: '2026-12-07', seasonId: 'demo', kind: 'dice',
+    dice: { country: 'KR', category: 'male', quota: 3, face: 4, pending: true, awards: [] }, awards: [] });
+  const legacyReplay = await submitActing(session, 'legacy', undefined, date, { kind: 'roll' }, () => 1);
+  assert.equal(legacyReplay.dice?.face, 4);
+  const legacyClaim = await submitActing(session, 'legacy', undefined, date, { kind: 'claim', ids: korea.slice(0, 3) });
+  assert.equal(legacyClaim.dice?.awards.length, 3);
+  assert.equal((await actingStatus(session, 'one', undefined, date)).ballots['demo:daily:2026-12-07:KR:male'].length, 35);
 
   const hidden = overview.works.find(work => work.id === 'hidden-love-s1')!;
   const watch = { kind: 'watch', workId: hidden.id, ids: hidden.cast.slice(0, 2) };

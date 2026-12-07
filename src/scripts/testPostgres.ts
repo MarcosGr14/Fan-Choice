@@ -1,4 +1,4 @@
-import type { ActingOverview } from '../types/acting';
+import type { ActingOverview, ActingStatus } from '../types/acting';
 // Destructive setup is restricted to a disposable loopback test database.
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = 'postgresql://postgres@127.0.0.1:55439/league_test';
@@ -87,6 +87,22 @@ try {
   const ledger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'daily'");
   check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 12, 'Acting vote persisted with correct points');
   check((await pool.query('SELECT count(*) FROM daily_votes')).rows[0].count === beforeActing.rows[0].count, 'Acting leaves music votes intact');
+  const diceRace = await Promise.all([request('/acting', 'POST', { kind: 'roll' }, actingAuth),
+    request('/acting', 'POST', { kind: 'roll' }, actingAuth)]);
+  const roll: ActingStatus['dice'] = diceRace[0].data.dice;
+  check(roll && 'scopes' in roll && roll.scopes.length === 8 && diceRace[1].data.dice.face === roll.face,
+    'Acting dice shares one result across eight categories and concurrent requests');
+  check((await pool.query("SELECT count(*)::int AS count FROM acting_entries WHERE kind='dice'")).rows[0].count === 1,
+    'Only one acting roll was stored');
+  if (roll && 'scopes' in roll && roll.pending) {
+    const people: ActingOverview['people'] = actingCatalog.people;
+    const ids = roll.scopes.flatMap(scope => people.filter(person => person.country === scope.country && person.category === scope.category)
+      .slice(0, scope.quota).map(person => person.id));
+    const result = await request('/acting', 'POST', { kind: 'claim', ids }, actingAuth);
+    check(result.status === 200 && result.data.dice.awards.length === 16, 'Acting dice stores all confirmed recipients');
+  } else {
+    check(roll?.awards.length === 16, 'Acting dice stores all randomized recipients');
+  }
   const movie = { title: 'Local Acting Test', year: 2020, country: 'KR', season: null, cast: ['kr-m-001'], source: 'https://example.test/credits' };
   check((await request('/acting/works', 'POST', movie, actingAuth)).status === 403, 'Only admins can add work');
   const added = await request('/acting/works', 'POST', movie, admin.data.token);

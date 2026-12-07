@@ -1,3 +1,4 @@
+import { LuckDie } from './LuckDie';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import { ApiRequestError, apiClient } from './services/apiClient';
@@ -6,10 +7,6 @@ import { dailyLuckGroups, dailyLuckPoints, type DailyLuckStatus, type LuckGroup,
 function emptySelections(): LuckSelections {
   return { maleArtists: [''], femaleArtists: [''], maleIdols: ['', ''], femaleIdols: ['', ''] };
 }
-
-const pips: Record<number, number[]> = {
-  1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9],
-};
 
 async function requestLuck(action?: 'roll' | 'choose', body?: object): Promise<DailyLuckStatus> {
   const response = await apiClient.request<DailyLuckStatus>(action ? `/daily-luck/${action}` : '/daily-luck', action ? {
@@ -90,13 +87,7 @@ export default function DailyLuck({ signedIn, onLogin }: { signedIn: boolean; on
         {!signedIn && <button className="league-button" onClick={onLogin}>Entrar para tirar</button>}
         {data?.canRoll && <button type="button" className="league-button" disabled={busy} onClick={() => void play('roll')}>{busy ? 'Guardando tirada…' : 'Tirar el dado'}</button>}
       </div>
-      <div className="daily-luck-face-wrap" role="status">
-        <div className={`daily-luck-face${animate ? ' daily-luck-reveal' : ''}`} aria-hidden="true">
-          {Array.from({length:9}, (_, index) => <span key={index} className={pips[roll?.face ?? 5].includes(index + 1) ? 'daily-luck-pip' : ''}/>)}
-        </div>
-        {roll && <strong>Salió {roll.face}</strong>}
-        <small>Una vez al día · hora de Panamá</small>
-      </div>
+      <LuckDie face={roll?.face} animate={animate}/>
     </header>
     {error && <ErrorNotice compact error={error} onRetry={() => { setError(null); void refresh(); }} onDismiss={() => setError(null)}/>}
     {signedIn && !data && !error && <p role="status">Cargando tu tirada…</p>}

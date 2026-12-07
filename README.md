@@ -74,7 +74,7 @@ La liga de Actuación tiene temporadas y rankings propios para 229 intérpretes 
 | Mega Voto semanal | 28 | 24 | 20 |
 | Fav Mensual | 65 | 55 | 45 |
 
-Los cupos se ajustan al tamaño de cada categoría. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. La liga también tiene su propio dado diario y suma 50 puntos automáticos en el cumpleaños de cada intérprete, según la hora local del país.
+Los cupos se ajustan al tamaño de cada categoría. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
 
 **Vistos** permite registrar películas y temporadas completas. Cada película concede 10 puntos por integrante del reparto elegido y cada temporada concede 15, con un máximo de 30 puntos repartidos por cuenta cada semana.
 
