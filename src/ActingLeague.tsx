@@ -1,6 +1,7 @@
+import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
-import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Heart, Trophy } from 'lucide-react';
+import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Trophy, Users } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
@@ -13,6 +14,7 @@ type Section = keyof typeof sections;
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
 const genders = { male: 'Actores', female: 'Actrices', all: 'Todos' };
+const rankViews = { split: 'Por categoría', male: 'Actores', female: 'Actrices', all: 'Mixto' } as const;
 const countries = Object.entries(actingCountries) as [ActingCountry, string][];
 
 async function request<T>(path: string, body?: object) {
@@ -57,7 +59,8 @@ function ActingPeriod({ monthly, week, month, cap, reserve }: { monthly: boolean
   </div>;
 }
 
-export default function ActingLeague({ user, onLogin, onExit }: {
+export default function ActingLeague({ user, onLogin, onExit, navigationHost }: {
+  navigationHost: HTMLDivElement | null;
   user: { id: string; role: string } | null; onLogin: () => void; onExit: () => void;
 }) {
   const [section, setSection] = useState<Section>('home');
@@ -73,7 +76,7 @@ export default function ActingLeague({ user, onLogin, onExit }: {
   const [diceScopeIndex, setDiceScopeIndex] = useState(0);
   const [animateDice, setAnimateDice] = useState(false);
   const [rankCountry, setRankCountry] = useState<ActingCountry | 'all'>('all');
-  const [rankCategory, setRankCategory] = useState<ActingCategory | 'all' | 'split'>('split');
+  const [rankCategory, setRankCategory] = useState<keyof typeof rankViews>('split');
   const [archive, setArchive] = useState('');
   const [ballot, setBallot] = useState<ActingBallot>('daily');
   const [query, setQuery] = useState('');
@@ -243,6 +246,9 @@ export default function ActingLeague({ user, onLogin, onExit }: {
     people.get(id)?.country === scope.country && people.get(id)?.category === scope.category;
   const diceSelected = diceScope ? selected.filter(id => belongsTo(id, diceScope)) : [];
   const dicePool = diceScope && dice && mine ? actingDicePool(overview?.people ?? [], diceScope, mine.diceExcluded, 'scopes' in dice) : [];
+  const activeSeason = overview?.seasons.find(season => !season.closedAt);
+  const archivedSeasons = overview?.seasons.filter(season => season.closedAt) ?? [];
+  const seasonNumber = activeSeason ? String(archivedSeasons.length + 1).padStart(2, '0') : '';
   const diceQuota = diceScopes.reduce((sum, scope) => sum + scope.quota, 0);
   const leaders = {
     overall: ranked('all', 'all').find(entry => entry.points > 0),
@@ -265,20 +271,29 @@ export default function ActingLeague({ user, onLogin, onExit }: {
     { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
     { title: sections.watch, text: 'Registra películas y temporadas terminadas.', icon: Film, open: () => navigate('watch') },
   ];
-  const picks = (list: ActingPerson[], selection: string[], limit: number, setSelection: (ids: string[]) => void, points?: (rank: number) => number) => <>
-    {selection.length > 0 && <ol className="acting-selection" aria-label="Orden de la selección">{selection.map((id, index) =>
+  function picks(list: ActingPerson[], selection: string[], limit: number, setSelection: (ids: string[]) => void,
+    points?: (rank: number) => number, ballotControls?: ReactNode) {
+    const selectedPeople = selection.length > 0 && <ol className="acting-selection" aria-label="Orden de la selección">{selection.map((id, index) =>
       <li key={id}><span>{people.get(id)?.name} {points ? <small>· {points(index)} pts</small> : null}</span>
         <button type="button" disabled={busy || !index} onClick={() => { const next = [...selection]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; setSelection(next); }}
           aria-label={`Subir a ${people.get(id)?.name}`}>↑</button>
-        <button type="button" disabled={busy} onClick={() => setSelection(selection.filter(value => value !== id))} aria-label={`Quitar a ${people.get(id)?.name}`}>×</button></li>)}</ol>}
-    <div className="acting-choices">{list.map(person => {
+        <button type="button" disabled={busy} onClick={() => setSelection(selection.filter(value => value !== id))} aria-label={`Quitar a ${people.get(id)?.name}`}>×</button></li>)}</ol>;
+    const candidates = list.length ? <div className="acting-choices">{list.map(person => {
       const rank = selection.indexOf(person.id);
       return <button key={person.id} type="button" className="acting-choice" aria-pressed={rank >= 0} disabled={busy || (rank < 0 && selection.length >= limit)}
         onClick={() => setSelection(rank >= 0 ? selection.filter(id => id !== person.id) : [...selection, person.id])}>
         {portrait(person)}<span>{person.name}</span>{rank >= 0 && <strong>#{rank + 1}</strong>}</button>;
-    })}</div>
-    {list.length === 0 && <p>No hay coincidencias.</p>}
-  </>;
+    })}</div> : <p>No hay coincidencias.</p>;
+    if (!ballotControls) return <>{selectedPeople}{candidates}</>;
+    return <div className="acting-ballot-layout">
+      <div className="acting-catalog">{searchPeople}{candidates}</div>
+      <section className="acting-ballot-selection" aria-label="Tu selección">
+        <h3>Tu selección <span>{selection.length}{ballot === 'opening' ? '' : `/${limit}`}</span></h3>
+        {selectedPeople || <p>Elige participantes del catálogo.</p>}
+        {ballotControls}
+      </section>
+    </div>;
+  }
   const scopes = <div className="acting-scope">
     <div className="category-tabs acting-gender-tabs" role="group" aria-label="Categoría">
       {(['male', 'female'] as const).map(gender => <button type="button" key={gender}
@@ -309,12 +324,13 @@ export default function ActingLeague({ user, onLogin, onExit }: {
   }
 
   return <div className="acting">
-    <nav className="acting-nav" aria-label="Navegación de Actuación">
-      <button type="button" className="acting-back" onClick={onExit}><ArrowLeft size={16} aria-hidden="true"/> Música</button>
-      <ul className="acting-nav-links">{Object.entries(sections).map(([id, title]) =>
-        <li key={id}><button type="button" aria-current={section === id ? 'page' : undefined}
-          disabled={busy} onClick={() => navigate(id as Section)}>{title}</button></li>)}</ul>
-    </nav>
+    {navigationHost && createPortal(
+      <nav className="site-nav" aria-label="Navegación de Actuación">
+        <button type="button" className="nav-tab acting-back" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>
+        {Object.entries(sections).map(([id, title]) =>
+          <button type="button" key={id} className={section === id ? 'nav-tab is-active' : 'nav-tab'}
+            aria-current={section === id ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+      </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}
     {loading && !overview && <LoadingSkeleton />}
@@ -335,14 +351,22 @@ export default function ActingLeague({ user, onLogin, onExit }: {
           <div className="acting-hero-copy">
             <p className="acting-kicker"><Clapperboard size={16} aria-hidden="true"/> Fan Choice Awards</p>
             <h1 id="acting-title">Actuación</h1>
-            <p className="acting-season-name">{overview.season?.name ?? 'Entre temporadas'}</p>
-            <p className="acting-hero-meta">{overview.people.length} participantes <span aria-hidden="true">·</span> {countries.length} países</p>
+            <p className="acting-season-name">{activeSeason?.name ?? 'Entre temporadas'}</p>
+
             <div className="acting-actions">
               <button type="button" className={actionButton} onClick={() => navigate('daily')}>Votar ahora <ArrowRight size={16} aria-hidden="true"/></button>
               <button type="button" className={otherButton} onClick={() => navigate('ranking')}>Ver ranking</button>
             </div>
           </div>
           <div className="acting-hero-portraits">{featured.map(person => <div key={person.id}>{portrait(person, true)}</div>)}</div>
+          <div className="acting-hero-details">
+            <p className="acting-hero-status"><span aria-hidden="true"/> {activeSeason ? 'Temporada activa' : 'Entre temporadas'}</p>
+            <div className="acting-hero-stats">
+              <span><Users size={17} aria-hidden="true"/> <strong>{overview.people.length}</strong> participantes</span>
+              <span title={countries.map(([, name]) => name).join(', ')}><Globe2 size={16} aria-hidden="true"/> <strong>{countries.length}</strong> países</span>
+            </div>
+            {seasonNumber && <div className="season-seal acting-season-seal"><span>Temporada</span><strong>{seasonNumber}</strong></div>}
+          </div>
         </section>
         <section className="acting-season" aria-labelledby="acting-leaders">
           <div className="acting-leader-heading"><h2 id="acting-leaders">Los líderes</h2>
@@ -385,14 +409,37 @@ export default function ActingLeague({ user, onLogin, onExit }: {
           </details>}
         </div>
       </>}
-      {section === 'ranking' && <><section className="league-panel acting-section"><h1>Ranking de Actuación</h1><div className="acting-filters">
-        <Field label="País"><select className="league-field" value={rankCountry} onChange={event => setRankCountry(event.target.value as typeof rankCountry)}>
-          <option value="all">Todos los países</option>{countries.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
-        <Field label="Clasificación"><select className="league-field" value={rankCategory} onChange={event => setRankCategory(event.target.value as typeof rankCategory)}>
-          <option value="split">Actores y actrices por separado</option><option value="all">Clasificación mixta</option><option value="male">Actores</option><option value="female">Actrices</option></select></Field>
-        <Field label="Temporada"><select className="league-field" value={archive} onChange={event => setArchive(event.target.value)}>
-          <option value="">Temporada activa</option>{overview.seasons.filter(season => season.closedAt).map(season => <option key={season.id} value={season.id}>{season.name}</option>)}</select></Field>
-      </div></section><div className={`acting-boards${rankCategory === 'split' ? ' acting-boards--split' : ''}`} aria-busy={loading}>{rankCategory === 'split' ? <>{top('male')}{top('female')}</> : top(rankCategory)}</div></>}
+      {section === 'ranking' && <>
+        <header className="rankings-page-heading acting-ranking-heading">
+          <div><p className="ranking-eyebrow"><Trophy size={15} aria-hidden="true"/> Fan Choice · Actuación</p><h1>Ranking de Actuación</h1></div>
+          <span className="ranking-season-label">{overview.season?.name ?? 'Entre temporadas'}</span>
+        </header>
+        <section className="league-panel acting-ranking-filters" aria-label="Filtros del ranking">
+          <div><h2 id="acting-rank-country">País</h2>
+            <div className="acting-country-tabs" role="group" aria-labelledby="acting-rank-country">
+              {([['all', 'Todos los países'], ...countries] as const).map(([id, name]) => <button type="button"
+                key={id} className={otherButton} aria-pressed={rankCountry === id} onClick={() => setRankCountry(id)}>
+                {id === 'all' && <Globe2 size={16} aria-hidden="true"/>}{name}
+              </button>)}
+            </div>
+          </div>
+          <div><h2 id="acting-rank-view">Clasificación</h2>
+            <div className="acting-ranking-switch" role="group" aria-labelledby="acting-rank-view">
+              {Object.entries(rankViews).map(([id, label]) => <button type="button" key={id} aria-pressed={rankCategory === id}
+                onClick={() => setRankCategory(id as keyof typeof rankViews)}>{label}</button>)}
+            </div>
+          </div>
+        </section>
+        {archivedSeasons.length > 0 && <details className="acting-ranking-archive">
+          <summary>Archivo de temporadas <ChevronDown size={16} aria-hidden="true"/></summary>
+          <div className="acting-actions">{[{ id: '', name: activeSeason?.name ?? 'Temporada activa' }, ...archivedSeasons].map(season =>
+            <button type="button" key={season.id} className={otherButton} aria-pressed={archive === season.id}
+              onClick={() => setArchive(season.id)}>{season.name}</button>)}</div>
+        </details>}
+        <div className={`acting-boards${rankCategory === 'split' ? ' acting-boards--split' : ''}`} aria-busy={loading}>
+          {rankCategory === 'split' ? <>{top('male')}{top('female')}</> : top(rankCategory)}
+        </div>
+      </>}
       {section === 'periodic' && <section className="acting-periodic" aria-labelledby="acting-periodic-title">
         <header className="section-heading"><div><p className="eyebrow">Actuación · Votaciones especiales</p>
           <h1 id="acting-periodic-title">Mega Voto y Favorito Mensual</h1></div>{overview.season && <span>{overview.season.name}</span>}</header>
@@ -405,7 +452,7 @@ export default function ActingLeague({ user, onLogin, onExit }: {
         </div>
         {mine && <ActingPeriod monthly={ballot === 'monthly'} week={mine.week} month={mine.month} cap={cap} reserve={reserve}/>}
       </section>}
-      {(section === 'daily' || section === 'periodic') && <section className={`league-panel acting-section ${section === 'daily' ? 'acting-daily' : ''}`}>
+      {(section === 'daily' || section === 'periodic') && <section className="league-panel acting-section acting-vote-panel">
         {section === 'daily' && <h1>{labels[ballot]}</h1>}
         {section === 'daily' && (mine?.opening || mine?.birthday) && <div className="acting-actions">
           {(['daily', ...(mine.opening ? ['opening'] : []), ...(mine.birthday ? ['birthday'] : [])] as ActingBallot[])
@@ -422,12 +469,15 @@ export default function ActingLeague({ user, onLogin, onExit }: {
             {reserve > 0 && <div className="acting-actions"><button type="button" className={otherButton} aria-pressed={!discover} onClick={() => setDiscover(false)}>Voto principal ({selected.length}/{cap - reserve})</button>
               <button type="button" className={otherButton} aria-pressed={discover} onClick={() => setDiscover(true)}>Descubrimiento ({extra.length}/{reserve})</button></div>}
             {discover && <p>Apoya a quienes recibieron menos votos en las últimas cuatro semanas. Cada selección suma 20 puntos.</p>}
-            {searchPeople}
-            {discover ? picks(pool.filter(person => mine.discovery.includes(person.id) && !selected.includes(person.id) && matches(person.name)), extra, reserve, setExtra, () => 20) :
-              picks(pool.filter(person => !extra.includes(person.id) && matches(person.name)), selected, cap - reserve, setSelected, votePoints)}
-            <button type="button" className={actionButton} disabled={busy || loading || !selected.length && !extra.length}
-              onClick={() => void save({ kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
-              {busy ? 'Guardando…' : 'Guardar selección'}</button>
+            {picks(
+              discover ? pool.filter(person => mine.discovery.includes(person.id) && !selected.includes(person.id) && matches(person.name)) :
+                pool.filter(person => !extra.includes(person.id) && matches(person.name)),
+              discover ? extra : selected, discover ? reserve : cap - reserve, discover ? setExtra : setSelected,
+              discover ? () => 20 : votePoints,
+              <button type="button" className={actionButton} disabled={busy || loading || !selected.length && !extra.length}
+                onClick={() => void save({ kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
+                {busy ? 'Guardando…' : 'Guardar selección'}
+              </button>)}
           </>}
         </>}
       </section>}

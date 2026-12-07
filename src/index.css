@@ -833,7 +833,7 @@
 }
 
 /* Suerte diaria */
-.daily-luck { display:grid; gap:16px; max-width:880px; margin-inline:auto; }
+.daily-luck { display:grid; gap:16px; }
 .daily-luck-intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,auto); align-items:center; gap:24px; }
 .daily-luck-intro h1 { margin:0 0 12px; font-size:clamp(28px,5vw,43px); }
 .daily-luck-intro p,.daily-luck-choices p { margin:0 0 12px; color:var(--muted); }
@@ -894,3 +894,29 @@
 .event-dialog .hero-secondary-action { min-height:44px; padding:8px 12px; color:var(--text); }
 .event-dialog::backdrop { background:rgb(0 0 0 / .55); }
 @media (max-width:480px) { .event-candidates,.event-recipients { grid-template-columns:minmax(0,1fr); } }
+
+
+.artist-ballot-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.artist-ballot-field { display:grid; grid-template-columns:2ch minmax(0,1fr) 5ch; align-items:center; gap:12px; }
+.artist-ballot-field .league-field { min-width:0; }
+.artist-ballot-field>span:last-child { width:auto; text-align:end; white-space:nowrap; }
+
+@media (min-width:1024px) {
+  .league-app { --desktop-content:1740px; --desktop-gutter:clamp(28px,3vw,48px); }
+  .page-content,.header-inner { max-width:var(--desktop-content); padding-inline:var(--desktop-gutter); }
+  .site-nav { justify-content:safe center; }
+  .music-vote-panel h1 { font-size:clamp(2rem,2.75vw,2.7rem); }
+  .music-vote-panel,.daily-luck .daily-luck-intro,.daily-luck .daily-luck-choices { padding:clamp(24px,2.5vw,38px); }
+  .artist-ballot-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 24px; }
+  .artist-ballot-field { padding:8px 12px; border:1px solid var(--line); border-radius:12px; }
+  .artist-ballot-field .league-field { font-size:1rem; min-height:46px; }
+  .music-vote-panel .saved-vote { grid-template-columns:minmax(0,1fr) minmax(295px,36%); align-items:start; gap:20px 32px; }
+  .music-vote-panel .saved-vote-heading { grid-column:1/-1; }
+  .music-vote-panel .next-vote { grid-column:2; grid-row:2; }
+  .music-vote-panel .saved-ballot { grid-column:1; grid-row:2; min-width:0; }
+  .music-vote-panel .saved-ballot li strong { font-size:clamp(15px,1.45vw,23px); }
+  .music-vote-panel .both-votes-done { justify-content:flex-start; }
+  .daily-luck .daily-luck-face { width:112px; height:112px; padding:17px; }
+  .daily-luck .daily-luck-intro { grid-template-columns:minmax(0,1fr) minmax(180px,27%); }
+  .daily-luck .daily-luck-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
