@@ -2,13 +2,14 @@ import actingCatalog from '../data/actingCatalog.json' with { type: 'json' };
 import { IDOLS } from '../data/idols';
 import { actingIdolLinks, artistIdolLinks, misamoMembers } from '../data/profileLinks';
 import type { LeagueStore } from '../repositories/leagueStore';
-import { actingCountries, type ActingAward, type ActingCountry, type ActingSeason } from '../types/acting';
+import { actingCountries, actingOriginLabel, type ActingAward, type ActingPerson, type ActingSeason } from '../types/acting';
 import type { PointSource, CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
 import type { Artist, Category, Season } from '../types';
 import { actingPeriods, actingProfileData } from './actingLeague';
 import { rankIdols } from './idolService';
 
-const idByActing = new Map(actingCatalog.map(person => [person.id, person]));
+const actingPeople = actingCatalog as ActingPerson[];
+const idByActing = new Map(actingPeople.map(person => [person.id, person]));
 const idByIdol = new Map(IDOLS.map(person => [person.id, person]));
 const identityName = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, '');
 const categoryLabel = (category: Category) => category === 'male' ? 'Hombres' : 'Mujeres';
@@ -27,7 +28,7 @@ function resolveProfile(artists: Artist[], target: ProfileTarget) {
     : artist ? artistIdol(artist) : actingEntry ? idByIdol.get(actingIdolLinks[actingEntry.id]) : undefined;
   if (!artist && !idol && !actingEntry) return null;
   if (!artist && idol) artist = artists.find(item => artistIdol(item)?.id === idol.id);
-  const actor = actingEntry ?? (idol && actingCatalog.find(item => actingIdolLinks[item.id] === idol.id));
+  const actor = actingEntry ?? (idol && actingPeople.find(item => actingIdolLinks[item.id] === idol.id));
   return { artist, idol, actor };
 }
 
@@ -138,7 +139,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
 const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', watch: 'Vistos', celebration: 'Cumpleaños' };
 
-async function actingParticipation(store: LeagueStore, actor: typeof actingCatalog[number], now: Date): Promise<ProfileParticipation> {
+async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {
   try {
     const data = await store.withActing(false, session => actingProfileData(session, actor.id, now));
     const makeSeason = (season: ActingSeason, ranking: ActingAward[]) => {
@@ -180,7 +181,7 @@ export async function getCompetitorProfile(store: LeagueStore, target: ProfileTa
   const groupKey = normalizedGroup === 'tomorrowxtogether' ? 'txt' : normalizedGroup;
   const members = !groupKey ? [] : IDOLS.filter(member => groupKey === 'misamo' ? misamoMembers.includes(member.id)
     : [groupKey, ...(groupKey === 'txt' ? ['tomorrowxtogethertxt'] : [])].includes(identityName(member.group)));
-  const country = actor ? actingCountries[actor.country as ActingCountry] : null;
+  const country = actor ? actingOriginLabel(actor) : null;
   const description = [
     isGroup ? (groupKey === 'misamo' ? 'Subunidad de TWICE.' : 'Grupo de música de ' + (artist.originCountry === 'JP' ? 'Japón' : artist.originCountry === 'KR' ? 'Corea del Sur' : artist.originCountry) + '.')
       : group ? 'Integrante de ' + group + '.' : '',

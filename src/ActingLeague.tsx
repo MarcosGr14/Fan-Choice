@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Gl
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
-import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
+import { actingVotePoints, actingCap, actingCountries, actingOriginLabel, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
   type ActingCountry, type ActingOverview, type ActingPerson, type ActingStatus } from './types/acting';
 import './acting.css';
 
@@ -16,7 +16,7 @@ const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ def
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', watch: 'Vistos' } as const;
-type Section = keyof typeof sections;
+type Section = keyof typeof sections | 'new-opening';
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
 const genders = { male: 'Actores', female: 'Actrices', all: 'Todos' };
@@ -182,6 +182,10 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         mainDraft.set([]);
         discoveryDraft.set([]);
       }
+      if (body.kind === 'new-opening') {
+        intakeDraft.set([]);
+        if (!status.openingRounds.length) setSection('daily');
+      }
       if (body.kind === 'claim') diceDraft.set([]);
       setMine(status);
       if (body.kind === 'roll' && status.dice) setAnimateDice(true);
@@ -240,12 +244,14 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         onClick={() => setExpandedRank(value => ({ ...value, [filter]: !value[filter] }))}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
       {!entries.length ? <p>Todavía no hay participantes en esta categoría.</p> : <ol>
         {entries.map(({ person, points }, index) => <li key={person.id} className="profile-linked-row"><ProfileButton league="acting" id={person.id} name={person.name}/><span className="acting-position">{String(index + 1).padStart(2, '0')}</span>
-          {portrait(person)}<div><strong>{person.name}</strong><small>{actingCountries[person.country]}</small></div>
+          {portrait(person)}<div><strong>{person.name}</strong><small>{actingOriginLabel(person)}</small></div>
           <b className="acting-points">{points.toLocaleString('es-PA')} <small>pts</small></b></li>)}</ol>}
     </section>;
   }
 
-  const pool = overview?.people.filter(person => person.country === country && person.category === category) ?? [];
+  const activeSeason = overview?.seasons.find(season => !season.closedAt);
+  const pool = overview?.people.filter(person => person.country === country && person.category === category &&
+    (ballot !== 'opening' || !person.joinedAt || (activeSeason && Date.parse(person.joinedAt) <= Date.parse(activeSeason.startedAt)))) ?? [];
   const entered = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
   const matches = (value: string) => entered(value).includes(entered(query.trim()));
   const cap = Math.min(pool.length, actingCap(country, category, ballot));
@@ -259,6 +265,14 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const discoveryDraft = useBallotDraft(draftKey('discovery'));
   const diceDraft = useBallotDraft(section === 'dice' && mine?.dice?.pending
     ? ballotDraftKey(user?.id, mine.seasonId, 'acting-luck', mine.date) : null);
+  const openingRound = user && !archive ? mine?.openingRounds?.[0] : undefined;
+  const intakeDraft = useBallotDraft(openingRound
+    ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', 'new-opening', openingRound.id) : null);
+  const newPeople = openingRound?.ids.flatMap(id => {
+    const person = people.get(id);
+    return person ? [person] : [];
+  }) ?? [];
+  const intakePicks = intakeDraft.picks.filter(id => openingRound?.ids.includes(id));
   const selected = inBallot ? mainDraft.picks : section === 'dice' ? diceDraft.picks : localSelection;
   const extra = discoveryDraft.picks;
   const setSelected = inBallot ? mainDraft.set : section === 'dice' ? diceDraft.set : setLocalSelection;
@@ -272,7 +286,6 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     people.get(id)?.country === scope.country && people.get(id)?.category === scope.category;
   const diceSelected = diceScope ? selected.filter(id => belongsTo(id, diceScope)) : [];
   const dicePool = diceScope && dice && mine ? actingDicePool(overview?.people ?? [], diceScope, mine.diceExcluded, 'scopes' in dice) : [];
-  const activeSeason = overview?.seasons.find(season => !season.closedAt);
   const archivedSeasons = overview?.seasons.filter(season => season.closedAt) ?? [];
   const seasonNumber = activeSeason ? String(archivedSeasons.length + 1).padStart(2, '0') : '';
   const diceQuota = diceScopes.reduce((sum, scope) => sum + scope.quota, 0);
@@ -310,7 +323,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       const rank = selection.indexOf(person.id);
       return <button key={person.id} type="button" className="acting-choice" aria-pressed={rank >= 0} disabled={busy || (rank < 0 && selection.length >= limit)}
         onClick={() => setSelection(rank >= 0 ? selection.filter(id => id !== person.id) : [...selection, person.id])}>
-        {portrait(person)}<span>{person.name}</span>{rank >= 0 && <strong>#{rank + 1}</strong>}</button>;
+        {portrait(person)}<span>{person.name}{person.originCountry && <small> · Taiwán</small>}</span>{rank >= 0 && <strong>#{rank + 1}</strong>}</button>;
     })}</div> : <p>No hay coincidencias.</p>;
     if (!ballotControls) return <>{selectedPeople}{candidates}</>;
     return <div className="acting-ballot-layout">
@@ -341,7 +354,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     return <ul className="celebration-list">{events.map(({ id, date }) => {
       const person = people.get(id);
       return person && <li key={`${id}:${date}`}>{portrait(person)}
-        <div><strong>{person.name}</strong><small>{actingCountries[person.country]} · Cumpleaños</small></div><strong>+50 pts</strong>
+        <div><strong>{person.name}</strong><small>{actingOriginLabel(person)} · Cumpleaños</small></div><strong>+50 pts</strong>
       </li>;
     })}</ul>;
   }
@@ -355,8 +368,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       <nav className="site-nav" aria-label="Navegación de Actuación">
         <button type="button" className="nav-tab acting-back" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>
         {Object.entries(sections).map(([id, title]) =>
-          <button type="button" key={id} className={section === id ? 'nav-tab is-active' : 'nav-tab'}
-            aria-current={section === id ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+          <button type="button" key={id} className={(section === id || (section === 'new-opening' && id === 'daily')) ? 'nav-tab is-active' : 'nav-tab'}
+            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
       </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}
@@ -372,6 +385,41 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         {celebrationList(prompts)}
         <form method="dialog"><button className={actionButton}>Entendido</button></form>
       </dialog>
+      {openingRound && section !== 'new-opening' && <section className="league-panel acting-section acting-intake-notice" aria-labelledby="acting-intake-notice">
+        <div><h2 id="acting-intake-notice">Nuevos participantes</h2>
+          <p>Elige tus favoritos entre las {openingRound.ids.length} incorporaciones de esta ronda.</p></div>
+        <button type="button" className={actionButton} disabled={busy} onClick={() => navigate('new-opening')}>
+          <Heart size={16} aria-hidden="true"/> Elegir favoritos
+        </button>
+      </section>}
+      {section === 'new-opening' && <section className="league-panel acting-section acting-vote-panel" aria-labelledby="acting-intake-title">
+        <h1 id="acting-intake-title">Favoritos de las incorporaciones</h1>
+        {openingRound ? <>
+          <p>Marca a todas las personas nuevas que quieras. Cada selección suma 5 puntos.</p>
+          <DraftNote present={Boolean(intakePicks.length)} stored={intakeDraft.stored}/>
+          {scopes}
+          {searchPeople}
+          <div className="acting-choices">{newPeople.filter(person =>
+            person.country === country && person.category === category && matches(person.name)).map(person => {
+              const chosen = intakePicks.includes(person.id);
+              return <button type="button" key={person.id} className="acting-choice" aria-pressed={chosen} disabled={busy}
+                onClick={() => intakeDraft.set(chosen ? intakePicks.filter(id => id !== person.id) : [...intakePicks, person.id])}>
+                {portrait(person)}<span>{person.name}{person.originCountry && <small> · Taiwán</small>}</span>
+                {chosen && <Heart size={16} fill="currentColor" aria-hidden="true"/>}
+              </button>;
+          })}</div>
+          {!newPeople.some(person => person.country === country && person.category === category && matches(person.name)) &&
+            <p>No hay incorporaciones que coincidan.</p>}
+          <div className="acting-actions">
+            <button type="button" className={actionButton} disabled={busy || loading || !intakePicks.length}
+              onClick={() => void save({ kind: 'new-opening', batch: openingRound.id, ids: intakePicks }, 'Tus favoritos nuevos quedaron guardados.')}>
+              Guardar favoritos ({intakePicks.length})
+            </button>
+            <button type="button" className={otherButton} disabled={busy || loading || Boolean(intakePicks.length)}
+              onClick={() => void save({ kind: 'new-opening', batch: openingRound.id, ids: [] }, 'Omitiste esta ronda de favoritos.')}>Omitir esta ronda</button>
+          </div>
+        </> : <p>Ya respondiste las rondas disponibles.</p>}
+      </section>}
       {section === 'home' && <>
         <section className="acting-hero" aria-labelledby="acting-title">
           {featured[1]?.portrait && <img className="acting-hero-backdrop" src={featured[1].portrait} alt="" aria-hidden="true"/>}
@@ -405,7 +453,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             return <article className="league-panel acting-leader" data-category={key} key={key}>
               <p><Trophy size={15} aria-hidden="true"/> {title}</p>
               {row ? <div className="acting-leader-person">{portrait(row.person)}
-                <div><h3>{row.person.name}</h3><small>{actingCountries[row.person.country]}</small>
+                <div><h3>{row.person.name}</h3><small>{actingOriginLabel(row.person)}</small>
                   <strong>{row.points.toLocaleString('es-PA')} <small>pts</small></strong></div>
               </div> : <p className="acting-leader-empty">Por definir</p>}
             </article>;

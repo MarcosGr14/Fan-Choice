@@ -5,10 +5,10 @@ export type ActingBallot = 'daily' | 'weekly' | 'monthly' | 'opening' | 'birthda
 export type ActingKind = ActingBallot | 'watch' | 'dice';
 
 export const actingCaps = {
-  KR: { daily: [35, 20], weekly: [48, 28], monthly: [12, 8] },
-  CN: { daily: [7, 2], weekly: [10, 2], monthly: [4, 1] },
-  TH: { daily: [10, 5], weekly: [14, 7], monthly: [5, 2] },
-  JP: { daily: [7, 4], weekly: [10, 6], monthly: [4, 2] },
+  KR: { daily: [43, 24], weekly: [59, 33], monthly: [15, 10] },
+  CN: { daily: [13, 11], weekly: [19, 15], monthly: [8, 6] },
+  TH: { daily: [17, 6], weekly: [23, 8], monthly: [8, 2] },
+  JP: { daily: [10, 7], weekly: [14, 10], monthly: [6, 3] },
 } as const;
 
 const actingPointRanges = {
@@ -41,7 +41,14 @@ export function discoveryCap(cap: number) {
 export type ActingPerson = {
   id: string; name: string; country: ActingCountry; category: ActingCategory;
   portrait: string | null; portraitSource: string | null;
+  originCountry?: 'TW';
+  // The same admission timestamp groups a catalog addition into one opening round.
+  joinedAt?: string;
 };
+export function actingOriginLabel(person: Pick<ActingPerson, 'country' | 'originCountry'>) {
+  return person.originCountry === 'TW' ? 'Taiwán · categoría China' : actingCountries[person.country];
+}
+
 export const actingWatchWindow = { start: '2026-10-01', end: '2027-10-31' } as const;
 export const actingWatchPoints = { cast: 3, favorite: 4 } as const;
 const actingUtcOffsets = { KR: 9, CN: 8, TH: 7, JP: 9 };
@@ -81,11 +88,13 @@ export type ActingOverview = {
 };
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
+  openingRounds: { id: string; ids: string[] }[];
   submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
 };
 export type ActingAction = {
   kind: ActingBallot; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
-} | { kind: 'roll' }
+} | { kind: 'new-opening'; batch: string; ids: string[] }
+  | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }
   | { kind: 'watch'; workId: string; completed: true; favoriteId?: string };

@@ -17,7 +17,7 @@ export async function runActingTests() {
     { name: 'Lee Joo-myung', category: 'female' });
   const totals = (type: 'daily' | 'weekly' | 'monthly') => Object.values(actingCaps)
     .flatMap(table => table[type]).reduce<number>((a, b) => a + b, 0);
-  assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [90, 125, 38]);
+  assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [131, 181, 58]);
   for (const kind of ['daily', 'weekly', 'monthly'] as const) {
     for (const table of Object.values(actingCaps)) {
       for (const cap of table[kind]) {
@@ -36,24 +36,24 @@ export async function runActingTests() {
   assert.equal(actingPeriods(new Date('2026-12-07T04:59:59Z')).week, '2026-11-30');
   assert.equal(actingPeriods(date).week, '2026-12-07');
   const korea = overview.people.filter(person => person.country === 'KR' && person.category === 'male').map(person => person.id);
-  const daily = { kind: 'daily', country: 'KR', category: 'male', ids: korea.slice(0, 35) };
-  await assert.rejects(submitActing(session, 'one', undefined, date, { ...daily, ids: korea.slice(0, 36) }), { code: 'ACTING_SELECTION' });
+  const daily = { kind: 'daily', country: 'KR', category: 'male', ids: korea.slice(0, 43) };
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...daily, ids: korea.slice(0, 44) }), { code: 'ACTING_SELECTION' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...daily, expected: 'demo:2026-12-06' }), { code: 'ACTING_PERIOD_CHANGED' });
   await submitActing(session, 'one', undefined, date, daily);
   await assert.rejects(submitActing(session, 'one', undefined, date, daily), { code: 'ACTING_DUPLICATE' });
   const dailyEntry = (await session.load()).entries.find(entry => entry.kind === 'daily')!;
-  assert.deepEqual(dailyEntry.awards.map(award => award.points), Array.from({ length: 35 }, (_, rank) => 37 - rank));
+  assert.deepEqual(dailyEntry.awards.map(award => award.points), Array.from({ length: 43 }, (_, rank) => 45 - rank));
   await submitActing(session, 'partial', undefined, date, { ...daily, ids: korea.slice(0, 3) });
   const partial = await actingStatus(session, 'partial', undefined, date);
-  assert.deepEqual(partial.ballots['demo:daily:2026-12-07:KR:male'].map(award => award.points), [37, 36, 35]);
-  const weekly = { ...daily, kind: 'weekly', ids: korea.slice(0, 46), discovery: korea.slice(46, 48) };
+  assert.deepEqual(partial.ballots['demo:daily:2026-12-07:KR:male'].map(award => award.points), [45, 44, 43]);
+  const weekly = { ...daily, kind: 'weekly', ids: korea.slice(0, 57), discovery: korea.slice(57, 59) };
   await submitActing(session, 'one', undefined, date, weekly);
   assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'weekly')!.awards.map(award => award.points),
-    [...Array.from({ length: 46 }, (_, rank) => 54 - rank), 20, 20]);
-  const monthly = { ...daily, kind: 'monthly', ids: korea.slice(0, 12) };
+    [...Array.from({ length: 57 }, (_, rank) => 65 - rank), 20, 20]);
+  const monthly = { ...daily, kind: 'monthly', ids: korea.slice(0, 15) };
   await submitActing(session, 'one', undefined, date, monthly);
   assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'monthly')!.awards.slice(0, 7).map(award => award.points),
-    [70, 66, 63, 59, 55, 52, 48]);
+    [70, 67, 64, 61, 59, 56, 53]);
   await submitActing(session, 'one', undefined, date, { ...daily, kind: 'opening', ids: korea });
   await assert.rejects(submitActing(session, 'two', undefined, new Date('2026-12-08T05:00Z'), { ...daily, kind: 'opening' }), { code: 'ACTING_CLOSED' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...monthly, kind: 'birthday' }), { code: 'ACTING_CLOSED' });
@@ -75,8 +75,9 @@ export async function runActingTests() {
   const nextDay = new Date('2026-12-08T05:30Z');
   const loss = await submitActing(session, 'one', undefined, nextDay, { kind: 'roll' }, () => 1);
   assert.equal(loss.dice?.awards.length, 16);
+  const afterIntake = await actingOverview(session, nextDay);
   for (const scope of scopes) {
-    const pool = overview.people.filter(person => person.country === scope.country && person.category === scope.category).map(person => person.id);
+    const pool = afterIntake.people.filter(person => person.country === scope.country && person.category === scope.category).map(person => person.id);
     const won: ActingAward[] = loss.dice!.awards.filter(award => pool.includes(award.id));
     assert.equal(won.length, 2);
     assert(won.every(award => award.points === 15));
@@ -88,7 +89,76 @@ export async function runActingTests() {
   assert.equal(legacyReplay.dice?.face, 4);
   const legacyClaim = await submitActing(session, 'legacy', undefined, date, { kind: 'claim', ids: korea.slice(0, 3) });
   assert.equal(legacyClaim.dice?.awards.length, 3);
-  assert.equal((await actingStatus(session, 'one', undefined, date)).ballots['demo:daily:2026-12-07:KR:male'].length, 35);
+  assert.equal((await actingStatus(session, 'one', undefined, date)).ballots['demo:daily:2026-12-07:KR:male'].length, 43);
+
+  const chinaActresses = afterIntake.people.filter(person => person.country === 'CN' && person.category === 'female')
+    .map(person => person.id);
+  assert.equal(chinaActresses.length, 24);
+  const chinaVote = { country: 'CN', category: 'female' };
+  const chinaDaily = { ...chinaVote, kind: 'daily', ids: chinaActresses.slice(0, 11) };
+  await assert.rejects(submitActing(session, 'china', undefined, nextDay, { ...chinaDaily, ids: chinaActresses.slice(0, 12) }),
+    { code: 'ACTING_SELECTION' });
+  const chinaDailyStatus = await submitActing(session, 'china', undefined, nextDay, chinaDaily);
+  const chinaPoints = chinaDailyStatus.ballots['demo:daily:2026-12-08:CN:female'].map(award => award.points);
+  assert.deepEqual(chinaPoints, [14, 13, 12, 11, 10, 8, 7, 6, 5, 4, 3]);
+
+  const chinaWeekly = { ...chinaVote, kind: 'weekly', ids: chinaActresses.slice(0, 13), discovery: chinaActresses.slice(13, 15) };
+  const chinaWeeklyStatus = await submitActing(session, 'china', undefined, nextDay, chinaWeekly);
+  const weeklyPoints = chinaWeeklyStatus.ballots['demo:weekly:2026-12-07:CN:female'].map(award => award.points);
+  assert.equal(weeklyPoints.length, 15);
+  assert.equal(weeklyPoints[0], 32);
+  assert.deepEqual(weeklyPoints.slice(-3), [9, 20, 20]);
+
+  const chinaMonthly = { ...chinaVote, kind: 'monthly', ids: chinaActresses.slice(0, 6) };
+  const chinaMonthlyStatus = await submitActing(session, 'china', undefined, nextDay, chinaMonthly);
+  assert.deepEqual(chinaMonthlyStatus.ballots['demo:monthly:2026-12:CN:female'].map(award => award.points), [70, 62, 54, 46, 38, 30]);
+
+  const oldPoints = [{ id: chinaActresses[0], points: 14 }, { id: chinaActresses[1], points: 3 }];
+  const oldKey = 'demo:daily:2026-12-08:CN:female';
+  await session.save({ participantId: 'old-cap', key: oldKey, day: '2026-12-08', seasonId: 'demo',
+    kind: 'daily', awards: oldPoints, dice: null });
+  assert.deepEqual((await actingStatus(session, 'old-cap', undefined, nextDay)).ballots[oldKey], oldPoints);
+  await assert.rejects(submitActing(session, 'old-cap', undefined, nextDay, chinaDaily), { code: 'ACTING_DUPLICATE' });
+
+  const newPeople = afterIntake.people.filter(person => person.joinedAt);
+  assert.equal(afterIntake.people.length, 327);
+  assert.equal(newPeople.length, 97);
+  assert.equal(new Set(afterIntake.people.map(person => person.id)).size, 327);
+  assert.equal(newPeople.filter(person => person.originCountry === 'TW' && person.country === 'CN').length, 5);
+  assert.equal(new Set(afterIntake.people.map(person => person.portrait)).size, 327);
+  assert(afterIntake.people.every(person => person.portrait && existsSync('public' + person.portrait)));
+  assert.deepEqual(newPeople.filter(person => !person.portraitSource).map(person => person.id), ['kr-m-115']);
+  assert.equal((await actingStatus(session, 'one', undefined, date)).openingRounds.length, 0);
+  const round = (await actingStatus(session, 'one', undefined, nextDay)).openingRounds[0];
+  assert.deepEqual(round.ids, newPeople.map(person => person.id));
+  const yuta = newPeople.find(person => person.name === 'Nakamoto Yuta')!;
+  const beforeFavorites = (await actingOverview(session, nextDay)).ranking.find(row => row.id === yuta.id)!.points;
+  const earlierSeason = createActingDemo(new Date('2026-10-01T05:00:00Z'));
+  assert.equal((await actingOverview(earlierSeason, nextDay)).ranking.find(row => row.id === yuta.id)?.points, 0);
+  const newFavorites = { kind: 'new-opening', batch: round.id, ids: [yuta.id, newPeople[0].id] };
+  await assert.rejects(submitActing(session, 'one', undefined, date, newFavorites), { code: 'ACTING_CLOSED' });
+  await assert.rejects(submitActing(session, 'one', undefined, nextDay, { ...newFavorites, ids: [korea[0]] }),
+    { code: 'ACTING_SELECTION' });
+  await assert.rejects(submitActing(session, 'one', undefined, nextDay, { ...newFavorites, ids: [yuta.id, yuta.id] }),
+    { code: 'ACTING_SELECTION' });
+  const response = await submitActing(session, 'one', undefined, nextDay, newFavorites);
+  assert.deepEqual(response.openingRounds, []);
+  assert.equal(response.ballots['demo:opening:season:KR:male'].length, korea.length);
+  const intakeAwards = (await session.load()).entries.find(entry => entry.key.includes(':opening-new:'))!.awards;
+  assert.deepEqual(intakeAwards, newFavorites.ids.map(id => ({ id, points: 5 })));
+  assert.equal((await actingOverview(session, nextDay)).ranking.find(row => row.id === yuta.id)?.points, beforeFavorites + 5);
+  assert.equal((await actingStatus(session, 'two', undefined, nextDay)).openingRounds.length, 1);
+  assert.deepEqual((await submitActing(session, 'two', undefined, nextDay, { ...newFavorites, ids: [] })).openingRounds, []);
+  await assert.rejects(submitActing(session, 'one', undefined, nextDay, newFavorites), { code: 'ACTING_DUPLICATE' });
+
+  const earlySeason = createActingDemo(new Date('2026-12-07T05:00:00Z'));
+  await assert.rejects(submitActing(earlySeason, 'one', undefined, nextDay,
+    { kind: 'opening', country: 'JP', category: 'male', ids: [yuta.id] }), { code: 'ACTING_SELECTION' });
+  const laterSeason = createActingDemo(new Date('2026-12-09T05:00:00Z'));
+  const nextSeasonDay = new Date('2026-12-09T06:00:00Z');
+  assert.deepEqual((await actingStatus(laterSeason, 'one', undefined, nextSeasonDay)).openingRounds, []);
+  await submitActing(laterSeason, 'one', undefined, nextSeasonDay,
+    { kind: 'opening', country: 'JP', category: 'male', ids: [yuta.id] });
 
   const movie = { title: 'Obra de prueba', countedOn: '2026-10-01', country: 'KR', season: null,
     cast: korea.slice(0, 4), source: 'https://example.test/cast' };

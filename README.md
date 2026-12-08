@@ -66,7 +66,18 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 
 ## Actuación
 
-La liga de Actuación tiene temporadas y rankings propios para 230 intérpretes de Corea del Sur, China, Tailandia y Japón. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país.
+La liga de Actuación tiene temporadas y rankings propios para 327 intérpretes. Las categorías de votación son Corea del Sur, China, Tailandia y Japón. Los participantes de Taiwán compiten en la categoría China con su origen identificado. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país. Cuando se incorporan intérpretes durante una temporada, cada cuenta puede elegir favoritos entre esas incorporaciones y darles 5 puntos.
+
+Los cupos se expresan como actores / actrices.
+
+| País | Diario | Mega Voto semanal | Favorito mensual |
+| --- | ---: | ---: | ---: |
+| Corea del Sur | 43 / 24 | 59 / 33 | 15 / 10 |
+| China | 13 / 11 | 19 / 15 | 8 / 6 |
+| Tailandia | 17 / 6 | 23 / 8 | 8 / 2 |
+| Japón | 10 / 7 | 14 / 10 | 6 / 3 |
+
+El voto de cumpleaños de cada cuenta usa el cupo mensual y otorga 30 puntos por persona elegida.
 
 Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cupo del país y la categoría. Se usa la misma escala aunque la papeleta se envíe con plazas libres.
 

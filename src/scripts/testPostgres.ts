@@ -82,15 +82,27 @@ try {
   check(member.status===200,'Participant login');
   const actingAuth = member.data.token;
   const beforeActing = await pool.query('SELECT count(*) FROM daily_votes');
+  await pool.query("UPDATE public.acting_seasons SET started_at = '2026-12-06T00:00:00Z'");
   const actingCatalog = (await request('/acting')).data;
-  check(actingCatalog.available && actingCatalog.people.length === 230, 'Acting catalog in Postgres');
+  check(actingCatalog.available && actingCatalog.people.length === 327, 'Acting catalog in Postgres');
   check((await request('/acting/me')).status === 401, 'Acting status requires session');
   const dailyActing = { kind: 'daily', country: 'KR', category: 'male', ids: ['kr-m-001', 'kr-m-002'] };
   const race = await Promise.all([request('/acting', 'POST', dailyActing, actingAuth), request('/acting', 'POST', dailyActing, actingAuth)]);
   check(race.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous acting vote');
   const ledger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'daily'");
-  check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 37, 'Acting vote persisted with correct points');
+  check(ledger.rowCount === 1 && ledger.rows[0].awards[0].points === 45, 'Acting vote persisted with correct points');
   check((await pool.query('SELECT count(*) FROM daily_votes')).rows[0].count === beforeActing.rows[0].count, 'Acting leaves music votes intact');
+  const rounds = ((await request('/acting/me', 'GET', undefined, actingAuth)).data as ActingStatus).openingRounds;
+  check(rounds.length === 1 && rounds[0].ids.length === 97, 'Pending opening round includes only the new acting participants');
+  const newOpening = { kind: 'new-opening', batch: rounds[0].id, ids: [rounds[0].ids[0]] };
+  const openingRace = await Promise.all([request('/acting', 'POST', newOpening, actingAuth),
+    request('/acting', 'POST', newOpening, actingAuth)]);
+  check(openingRace.map(result => result.status).sort().join() === '200,409', 'Exactly one concurrent acting opening round vote');
+  const skipped = await request('/acting', 'POST', { ...newOpening, ids: [] }, admin.data.token);
+  check(skipped.status === 200 && skipped.data.openingRounds.length === 0, 'Other account can dismiss its own round');
+  const openingLedger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'opening'");
+  check(openingLedger.rowCount === 2 && openingLedger.rows.some(row => row.awards.length === 0) &&
+    openingLedger.rows.some(row => row.awards.length === 1 && row.awards[0].points === 5), 'Opening round records votes and dismissals');
   const diceRace = await Promise.all([request('/acting', 'POST', { kind: 'roll' }, actingAuth),
     request('/acting', 'POST', { kind: 'roll' }, actingAuth)]);
   const roll: ActingStatus['dice'] = diceRace[0].data.dice;

@@ -13,6 +13,7 @@ export const actingIdolLinks: Record<string, string> = {
   'cn-m-003': 'wayv-winwin',
   'cn-m-008': 'seventeen-jun',
   'jp-f-005': 'twice-sana',
+  'jp-m-018': 'nct-127-yuta',
 };
 
 export const artistIdolLinks: Record<string, string> = {

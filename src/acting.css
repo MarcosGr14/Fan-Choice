@@ -352,3 +352,7 @@
   .acting-season-seal { margin-inline-start:auto; width:57px; height:57px; }
   .acting-season-seal strong { font-size:1.25rem; }
 }
+
+.acting-intake-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; }
+.acting-intake-notice h2, .acting-intake-notice p { margin:0; }
+.acting-intake-notice p { margin-top:4px; }
