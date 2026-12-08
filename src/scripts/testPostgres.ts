@@ -121,6 +121,7 @@ try {
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;
   check(savedActing.season?.closedAt && (savedActing.ranking.find(entry => entry.id === 'kr-m-001')?.points ?? 0) >= 22, 'Acting archive preserves points');
+  check(Object.hasOwn(savedActing, 'closingClimb'), 'Acting saves the gala comparison at closure');
   check((await request('/acting', 'POST', watched, actingAuth)).status === 409, 'Watch duplicate blocked across seasons');
   const actorProfileResponse = await request('/profiles/acting/kr-m-001');
   check(actorProfileResponse.status === 200 && actorProfileResponse.data.participations[0].history[0].id === archiveId,
@@ -219,6 +220,7 @@ try {
   check(closed.status===200,'Close season transaction');
   check(closed.data.archivedRecord.totalVotesCast===5,'Archive vote count');
   check(closed.data.archivedRecord.totalStreamsLogged===10,'Archive stream count');
+  check(Object.hasOwn(closed.data.archivedRecord, 'closingClimb'), 'Music saves the gala comparison at closure');
   const third = new LeagueStore();await third.initFromDatabase();
   check(third.archivedSeasons.get(season.id)?.totalStreamsLogged===10,'Archive survives restart');
   check(!third.getActiveSeason(),'Closed season remains closed');await third.close();

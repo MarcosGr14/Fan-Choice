@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { leagueStore } from '../repositories/leagueStore';
 import type { AuthenticatedRequest } from '../middleware/auth';
-import { addActingWork, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
+import { addActingWork, actingClosure, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
 
 function respondError(res: Response, error: unknown, overview = false) {
   if (error instanceof ActingError) return res.status(error.status).json({ errorCode: error.code, error: error.message });
@@ -50,8 +50,7 @@ export async function advance(req: Request, res: Response) {
   try {
     await leagueStore.withActing(true, async session => {
       const now = new Date();
-      const { season, ranking } = await actingOverview(session, new Date(+now - 1));
-      if (season?.id !== req.body.expected) throw new ActingError('ACTING_SEASON_CHANGED', 'La temporada cambió. Recarga Actuación.', 409);
+      const ranking = await actingClosure(session, now, req.body.expected);
       await session.advance(name, now, ranking);
     });
     res.json({ success: true });

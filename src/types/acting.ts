@@ -60,6 +60,7 @@ export type ActingWork = {
 };
 export type ActingSeason = { id: string; name: string; startedAt: string; closedAt: string | null };
 export type ActingAward = { id: string; points: number };
+export type ActingFrozenAward = ActingAward & { gala?: { closingClimb: import('./seasonGala').GalaClimb | null } };
 export type ActingDiceScope = { country: ActingCountry; category: ActingCategory; quota: number };
 export type ActingDice = { face: number; awards: ActingAward[]; pending: boolean } &
   (ActingDiceScope | { scopes: ActingDiceScope[] });
@@ -75,6 +76,7 @@ export function actingDicePool(people: ActingPerson[], scope: ActingDiceScope, e
 }
 export type ActingOverview = {
   available: boolean; season: ActingSeason | null; seasons: ActingSeason[]; people: ActingPerson[];
+  closingClimb?: import('./seasonGala').GalaClimb | null;
   ranking: ActingAward[]; celebrations: { id: string; date: string }[]; works: ActingWork[];
 };
 export type ActingStatus = {

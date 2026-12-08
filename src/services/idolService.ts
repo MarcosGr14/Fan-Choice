@@ -26,7 +26,13 @@ export function rankIdols(submissions: IdolSubmission[], seasonId: string, onlyS
   }
   for (const kind of ['weekly_idols','monthly_idols'] as const) for (const category of ['male','female'] as const) {
     for (const {id,points} of periodicPoints(periodic,seasonId,kind,rows.filter(r=>r.category===category).map(r=>r.id),category)) {
-      const row=byId.get(id); if(row){row.periodicPoints=(row.periodicPoints||0)+points;row.points+=points;}
+      const row = byId.get(id);
+      if (row && points) {
+        const field = kind === 'weekly_idols' ? 'weeklyVotePoints' : 'monthlyVotePoints';
+        row[field] = (row[field] ?? 0) + points;
+        row.periodicPoints = (row.periodicPoints ?? 0) + points;
+        row.points += points;
+      }
     }
   }
   for (const [id, points] of luckPoints) {

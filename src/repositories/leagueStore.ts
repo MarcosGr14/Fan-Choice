@@ -550,7 +550,13 @@ export class LeagueStore {
       for (const category of ['male','female'] as const) {
         const ids=Array.from(statsMap.values()).filter(s=>matchesArtistCategory(s.artist, category)).map(s=>s.artist.id);
         for (const {id,points} of periodicPoints(this.periodicSubmissions,activeSeason.id,kind,ids,category,undefined,endDate)) {
-          const stats=statsMap.get(id); if(stats&&points){stats.cumulativePoints+=points;stats.cumulativeVotePoints+=points;}
+          const stats = statsMap.get(id);
+          if (stats && points) {
+            const field = kind === 'weekly_artists' ? 'weeklyVotePoints' : 'monthlyVotePoints';
+            stats[field] = (stats[field] ?? 0) + points;
+            stats.cumulativePoints += points;
+            stats.cumulativeVotePoints += points;
+          }
         }
       }
     }

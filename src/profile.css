@@ -41,8 +41,17 @@ body:has(.competitor-profile[open]) { overflow: hidden; }
 .profile-breakdown dt { font-size: .78rem; color: var(--muted); }
 .profile-breakdown dd { font-weight: 700; }
 .profile-weeks, .profile-history { margin-top: 11px; font-size: .84rem; }
-.profile-weeks li { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(18px, 1fr) auto; gap: 8px; align-items: center; padding-block: 6px; }
+.profile-week summary { display: grid; cursor: pointer; grid-template-columns: minmax(0, 1.45fr) minmax(18px, 1fr) auto; gap: 8px; align-items: center; padding-block: 6px; }
 .profile-week-track { height: 6px; background: var(--surface); border-radius: 8px; overflow: hidden; }
 .profile-week-track span { display: block; height: 100%; background: var(--accent); }
 .profile-history > li { padding-block: 8px; border-bottom: 1px solid var(--line); }
 .profile-history > li > div { display: flex; justify-content: space-between; gap: 10px; }
+
+.profile-week summary::marker { content: ''; }
+.profile-week summary::-webkit-details-marker { display: none; }
+.profile-week summary > span:first-child::before { content: '▸'; margin-inline-end: 5px; }
+.profile-week[open] summary > span:first-child::before { content: '▾'; }
+.profile-weeks li + li .profile-week { border-top: 1px solid var(--line); }
+.profile-week-sources { padding: 8px 8px 11px 14px; border-inline-start: 2px solid var(--line); }
+.profile-week-sources > div { display: flex; justify-content: space-between; gap: 10px; padding-block: 3px; }
+.profile-week-sources dd { white-space: nowrap; font-weight: 700; }

@@ -84,6 +84,8 @@ export interface ArtistCumulativeStats {
   artist: Artist;
   cumulativePoints: number;
   cumulativeVotePoints: number;
+  weeklyVotePoints?: number;
+  monthlyVotePoints?: number;
   luckPoints?: number;
   eventPoints?: number;
   cumulativeBonusPoints: number;
@@ -125,6 +127,7 @@ export interface SeasonFrozenResult {
 }
 
 export interface ArchivedSeasonRecord {
+  closingClimb?: import('./seasonGala').GalaClimb | null;
   idolRankings?: import('./idols').IdolRankings;
   season: Season;
   closedAt: string;

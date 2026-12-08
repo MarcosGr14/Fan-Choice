@@ -12,6 +12,7 @@ import { actingVotePoints, actingCap, actingCountries, actingCountryDate, acting
   type ActingCountry, type ActingOverview, type ActingPerson, type ActingStatus } from './types/acting';
 import './acting.css';
 
+const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.ActingSeasonGala })));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', watch: 'Vistos' } as const;
@@ -463,6 +464,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             <button type="button" key={season.id} className={otherButton} aria-pressed={archive === season.id}
               onClick={() => setArchive(season.id)}>{season.name}</button>)}</div>
         </details>}
+        {archive && overview.season?.id === archive && overview.season.closedAt &&
+          <Suspense fallback={<LoadingSkeleton/>}><ActingSeasonGala overview={overview}/></Suspense>}
         <div className={`acting-boards${rankCategory === 'split' ? ' acting-boards--split' : ''}`} aria-busy={loading}>
           {rankCategory === 'split' ? <>{top('male')}{top('female')}</> : top(rankCategory)}
         </div>

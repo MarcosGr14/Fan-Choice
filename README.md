@@ -88,6 +88,8 @@ Inicio muestra la mayor subida, el participante con más puntos nuevos y una ent
 
 Desde los rankings se puede abrir la ficha de cada participante. Una persona que compite en varias ligas tiene una sola ficha con su posición, puntos e historial por separado. Los grupos muestran a sus integrantes inscritos. La evolución semanal presenta hasta seis semanas en horario de Panamá y compara el mismo tramo de días con el de hace dos semanas cuando ya existe historial suficiente.
 
+Cada semana del perfil se puede abrir para consultar el desglose de puntos. Las temporadas cerradas tienen una gala en el archivo con ganadores, resultados ajustados, cifras de la temporada y remontadas del cierre cuando hay datos comparables.
+
 ## Identidad
 
 La interfaz conserva la marca Fan Choice con una dirección visual moderna y editorial, paleta **Tinta + Volt**, tipografías Onest y Unbounded, imágenes de artistas y microinteracciones discretas.

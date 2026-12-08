@@ -35,9 +35,16 @@ function Participation({ section }: { section: ProfileParticipation }) {
         `${number.format(Math.abs(delta))} puntos ${delta > 0 ? 'más' : 'menos'} que hace dos semanas.`}
         {' '}Comparación hasta el mismo día, hora de Panamá.</p>}
       <ol className="profile-weeks">{weeks.map((week, index) => <li key={week.from}>
-        <span>{shortDate.format(new Date(week.from))} – {shortDate.format(new Date(week.through))}{index === weeks.length - 1 ? ' · actual' : ''}</span>
-        <span className="profile-week-track" aria-hidden="true"><span style={{ width: Math.max(0, week.points) / max * 100 + '%' }}/></span>
-        <strong>{number.format(week.points)} pts</strong>
+        <details className="profile-week">
+          <summary>
+            <span>{shortDate.format(new Date(week.from))} – {shortDate.format(new Date(week.through))}{index === weeks.length - 1 ? ' · actual' : ''}</span>
+            <span className="profile-week-track" aria-hidden="true"><span style={{ width: Math.max(0, week.points) / max * 100 + '%' }}/></span>
+            <strong>{number.format(week.points)} pts</strong>
+          </summary>
+          {week.sources?.length ? <dl className="profile-week-sources">{week.sources.map(item => <div key={item.label}>
+            <dt>{item.label}</dt><dd>{item.points > 0 ? '+' : ''}{number.format(item.points)} pts</dd>
+          </div>)}</dl> : <p>Sin movimientos de puntos en esta semana.</p>}
+        </details>
       </li>)}</ol>
     </section>}
     <section aria-label="Temporadas cerradas"><h3>Temporadas cerradas</h3>
@@ -109,7 +116,7 @@ export default function ProfileDialog({ initial, onClose }: { initial: ProfileTa
           {profile.participations.map(item => <button type="button" key={item.league} aria-pressed={item.league === league}
             onClick={() => setLeague(item.league)}>{leagueLabels[item.league]}</button>)}
         </div>}
-        {section && <Participation section={section} />}
+        {section && <Participation key={section.league} section={section} />}
       </div>
     </div>
   </dialog>;

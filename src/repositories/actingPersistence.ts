@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { ActingAward, ActingDice, ActingKind, ActingSeason, ActingWork } from '../types/acting';
+import type { ActingAward, ActingDice, ActingFrozenAward, ActingKind, ActingSeason, ActingWork } from '../types/acting';
 
 export type ActingEntry = {
   participantId: string; key: string; seasonId: string; kind: ActingKind;
@@ -7,12 +7,12 @@ export type ActingEntry = {
 };
 
 export type ActingSession = {
-  load(participantId?: string, since?: string, seasonId?: string): Promise<{ seasons: ActingSeason[]; entries: ActingEntry[]; frozenRanking: ActingAward[] | null }>;
+  load(participantId?: string, since?: string, seasonId?: string): Promise<{ seasons: ActingSeason[]; entries: ActingEntry[]; frozenRanking: ActingFrozenAward[] | null }>;
   works(): Promise<ActingWork[]>;
   addWork(work: ActingWork): Promise<void>;
   save(entry: ActingEntry): Promise<void>;
   claim(entry: ActingEntry): Promise<void>;
-  advance(name: string, now: Date, ranking: ActingAward[]): Promise<void>;
+  advance(name: string, now: Date, ranking: ActingFrozenAward[]): Promise<void>;
 };
 
 type Connection = Pick<PoolClient, 'query'>;
@@ -28,7 +28,7 @@ function postgresSession(db: Connection): ActingSession {
         WHERE season_id = $1 OR day >= $2 OR (participant_id = $3 AND kind = 'watch')`,
         [selected, since ?? null, participantId ?? null]);
       const frozenRanking = seasonId && seasons.some(season => season.id === seasonId && season.closedAt) ?
-        (await db.query<{ ranking: ActingAward[] | null }>('SELECT frozen_ranking AS ranking FROM public.acting_seasons WHERE id=$1', [seasonId])).rows[0]?.ranking ?? null :
+        (await db.query<{ ranking: ActingFrozenAward[] | null }>('SELECT frozen_ranking AS ranking FROM public.acting_seasons WHERE id=$1', [seasonId])).rows[0]?.ranking ?? null :
         null;
       return { seasons, entries, frozenRanking };
     },
@@ -81,7 +81,7 @@ export function createActingDemo(now = new Date()): ActingSession {
   const seasons: ActingSeason[] = [{ id: 'demo', name: 'Temporada inaugural', startedAt: now.toISOString(), closedAt: null }];
   const entries = new Map<string, ActingEntry>();
   const works: ActingWork[] = [];
-  const history = new Map<string, ActingAward[]>();
+  const history = new Map<string, ActingFrozenAward[]>();
   const key = (entry: ActingEntry) => `${entry.participantId}/${entry.key}`;
   return {
     async load(participantId, since, seasonId) {

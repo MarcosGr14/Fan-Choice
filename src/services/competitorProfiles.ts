@@ -3,7 +3,7 @@ import { IDOLS } from '../data/idols';
 import { actingIdolLinks, artistIdolLinks, misamoMembers } from '../data/profileLinks';
 import type { LeagueStore } from '../repositories/leagueStore';
 import { actingCountries, type ActingAward, type ActingCountry, type ActingSeason } from '../types/acting';
-import type { CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
+import type { PointSource, CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
 import type { Artist, Category, Season } from '../types';
 import { actingPeriods, actingProfileData } from './actingLeague';
 import { rankIdols } from './idolService';
@@ -35,21 +35,30 @@ function shift(day: string, amount: number) {
   return new Date(Date.parse(day) + amount * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function weeklyProfile(now: Date, start: string, pointsThrough: (date: string) => number) {
+type PointSnapshot = { points: number; sources: PointSource[] };
+const zeroPoints: PointSnapshot = { points: 0, sources: [] };
+
+export function weeklyProfile(now: Date, start: string, snapshotThrough: (date: string) => PointSnapshot) {
   const { date, week } = actingPeriods(now);
-  const totals = new Map<string, number>();
+  const totals = new Map<string, PointSnapshot>();
   function totalAt(day: string) {
+    if (day < start) return zeroPoints;
     const cached = totals.get(day);
-    if (cached !== undefined) return cached;
-    const points = pointsThrough(day);
-    totals.set(day, points);
-    return points;
+    if (cached) return cached;
+    const snapshot = snapshotThrough(day);
+    totals.set(day, snapshot);
+    return snapshot;
   }
-  const pointsIn = (from: string, through: string) => totalAt(through) - totalAt(shift(from, -1));
+  const pointsIn = (from: string, through: string) => totalAt(through).points - totalAt(shift(from, -1)).points;
   const weeks = Array.from({ length: 6 }, (_, index) => {
     const from = shift(week, (index - 5) * 7);
     const through = index === 5 ? date : shift(from, 6);
-    return { from, through, points: through < start ? 0 : pointsIn(from, through) };
+    const begin = totalAt(shift(from, -1));
+    const end = totalAt(through);
+    const byLabel = new Map(end.sources.map(item => [item.label, item.points]));
+    for (const item of begin.sources) byLabel.set(item.label, (byLabel.get(item.label) ?? 0) - item.points);
+    return { from, through, points: end.points - begin.points,
+      sources: [...byLabel].filter(([, points]) => points !== 0).map(([label, points]) => ({ label, points })) };
   }).filter(row => row.through >= start);
   const earlier = shift(week, -14);
   const comparison = start <= earlier ? { points: pointsIn(week, date),
@@ -79,13 +88,21 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
     history.set(row.seasonId, entry);
   }
   const start = season && (artist.eligibilityEffectiveDate > season.startDate ? artist.eligibilityEffectiveDate : season.startDate);
-  const series = start && current ? weeklyProfile(now, start, date =>
-    date < start ? 0 : read(date)[0]?.row.cumulativePoints ?? 0) : emptyWeekly;
-  return { league: 'artist', current, history: [...history.values()], ...series,
-    breakdown: first ? [{ label: 'Votos', points: first.cumulativeVotePoints },
-      { label: 'Bonus de escucha', points: first.cumulativeBonusPoints },
-      { label: 'Suerte diaria', points: first.luckPoints ?? 0 },
-      { label: 'Eventos', points: first.eventPoints ?? 0 }] : [] };
+  const snapshot = (row: typeof first): PointSnapshot => {
+    if (!row) return zeroPoints;
+    const weekly = row.weeklyVotePoints ?? 0;
+    const monthly = row.monthlyVotePoints ?? 0;
+    return { points: row.cumulativePoints, sources: [
+      { label: 'Voto diario', points: row.cumulativeVotePoints - weekly - monthly },
+      { label: 'Mega Voto', points: weekly },
+      { label: 'Favorito mensual', points: monthly },
+      { label: 'Bonus de escucha', points: row.cumulativeBonusPoints },
+      { label: 'Suerte diaria', points: row.luckPoints ?? 0 },
+      { label: 'Eventos', points: row.eventPoints ?? 0 },
+    ] };
+  };
+  const series = start && current ? weeklyProfile(now, start, date => snapshot(read(date)[0]?.row)) : emptyWeekly;
+  return { league: 'artist', current, history: [...history.values()], ...series, breakdown: snapshot(first).sources };
 }
 
 export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string) {
@@ -106,10 +123,16 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
       const result = archive.idolRankings?.[idol.category].find(item => item.id === idol.id);
       return result ? [{ id: archive.season.id, name: archive.season.name, points: result.points, places: places(result.rank) }] : [];
     });
-  return { league: 'idol', current, history, ...(season ? weeklyProfile(now, season.startDate, date => read(date)?.points ?? 0) : emptyWeekly),
-    breakdown: row ? [{ label: 'Voto diario', points: row.votePoints }, { label: 'Favoritos', points: row.favoritePoints },
-      { label: 'Mega Voto y mensual', points: row.periodicPoints ?? 0 }, { label: 'Suerte diaria', points: row.luckPoints ?? 0 },
-      { label: 'Eventos', points: row.eventPoints ?? 0 }] : [] };
+  const snapshot = (entry: typeof row): PointSnapshot => entry ? { points: entry.points, sources: [
+    { label: 'Voto diario', points: entry.votePoints },
+    { label: 'Favoritos de apertura', points: entry.favoritePoints },
+    { label: 'Mega Voto', points: entry.weeklyVotePoints ?? 0 },
+    { label: 'Bias del mes', points: entry.monthlyVotePoints ?? 0 },
+    { label: 'Suerte diaria', points: entry.luckPoints ?? 0 },
+    { label: 'Eventos', points: entry.eventPoints ?? 0 },
+  ] } : zeroPoints;
+  return { league: 'idol', current, history, ...(season ? weeklyProfile(now, season.startDate, date => snapshot(read(date))) : emptyWeekly),
+    breakdown: snapshot(row).sources };
 }
 
 const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
@@ -131,10 +154,14 @@ async function actingParticipation(store: LeagueStore, actor: typeof actingCatal
         { label: label + ' · ' + actingCountries[data.person.country], rank: position(country) },
       ] };
     };
+    const snapshot = (date: string): PointSnapshot => {
+      const sources = [...data.breakdownThrough(date)].map(([kind, points]) => ({ label: actingLabels[kind], points }));
+      return { points: sources.reduce((total, item) => total + item.points, 0), sources };
+    };
     return { league: 'acting', current: data.active ? makeSeason(data.active, data.ranking) : null,
       history: data.archived.flatMap(({ season, ranking }) => makeSeason(season, ranking) ?? []),
-      ...(data.active ? weeklyProfile(now, actingPeriods(new Date(data.active.startedAt)).date, data.pointsThrough) : emptyWeekly),
-      breakdown: [...data.breakdown].map(([kind, points]) => ({ label: actingLabels[kind], points })) };
+      ...(data.active ? weeklyProfile(now, actingPeriods(new Date(data.active.startedAt)).date, snapshot) : emptyWeekly),
+      breakdown: snapshot(actingPeriods(now).date).sources };
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
     if (code !== '42P01' && code !== 'ACTING_PENDING') throw error;

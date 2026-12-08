@@ -1,3 +1,6 @@
+import { greatestClosingClimb, musicGalaRanks } from '../services/seasonGala';
+import { currentIdolRankingsThrough } from '../services/competitorProfiles';
+import { actingPeriods } from '../services/actingLeague';
 import { rankIdols } from '../services/idolService';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: ADMIN CONTROLLER (ROLE = 'admin')
@@ -99,6 +102,13 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
 
     closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false,
       leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now));
+
+    const previousDay = actingPeriods(new Date(+now - 7 * 86_400_000)).date;
+    const earlier = previousDay >= season.startDate ? musicGalaRanks(
+      leagueStore.computeCumulativeStandings(previousDay, now),
+      currentIdolRankingsThrough(leagueStore, season, now, previousDay),
+    ) : [];
+    closure.archivedRecord.closingClimb = greatestClosingClimb(musicGalaRanks(standings, closure.archivedRecord.idolRankings), earlier);
 
     // Update in-memory store
     await leagueStore.archiveSeasonPersisted(closure.archivedRecord, closure.frozenResults);

@@ -1,0 +1,25 @@
+.season-gala {
+  border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+  background: var(--panel); color: var(--text);
+}
+.gala-header { background: var(--surface); padding: clamp(18px, 4vw, 36px); border-bottom: 1px solid var(--line); }
+.gala-header p, .gala-champion p, .gala-moment h4 { display: flex; align-items: center; gap: 7px; }
+.gala-header h2 { margin-block: 9px; font: 700 clamp(1.4rem, 4vw, 2.45rem)/1.18 var(--font-display); overflow-wrap: anywhere; }
+.gala-header span, .gala-winner p, .gala-champion p, .gala-moment p, .gala-stats dt { color: var(--muted); font-size: .88rem; }
+.gala-champion, .gala-section { margin: 0 clamp(14px, 3vw, 30px); padding: 18px 0; }
+.gala-champion, .gala-winner { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; }
+.gala-champion h3 { font-size: clamp(1rem, 3vw, 1.4rem); font-weight: 700; overflow-wrap: anywhere; }
+.gala-champion > strong { font-size: clamp(.85rem, 2.5vw, 1.2rem); white-space: nowrap; }
+.gala-portrait { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 8px; overflow: hidden; background: var(--surface); font-weight: 700; }
+.gala-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.gala-section { border-top: 1px solid var(--line); }
+.gala-section > h3 { font-size: 1.07rem; font-weight: 700; margin-bottom: 10px; }
+.gala-winners, .gala-moments, .gala-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.gala-winner, .gala-moment { padding: 10px; border-radius: 9px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.gala-winner b { white-space: nowrap; font-size: .82rem; }
+.gala-moment h4 { font-weight: 700; margin-bottom: 5px; }
+.gala-moment p + p { margin-top: 5px; }
+.gala-stats { margin-top: 13px; }
+.gala-stats div { background: var(--surface); padding: 9px; border-radius: 9px; }
+.gala-stats dd { font-size: 1.2rem; font-weight: 700; }
+@media (max-width: 600px) { .gala-winners, .gala-moments { grid-template-columns: 1fr; } .gala-portrait { width: 43px; height: 43px; } }
