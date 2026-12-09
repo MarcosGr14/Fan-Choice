@@ -572,6 +572,9 @@
 .ranking-category-male { --category-accent:var(--male); }
 .ranking-category-female { --category-accent:var(--female); }
 .ranking-board-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; touch-action:pan-y; }
+@media(min-width:1200px) {
+  .ranking-board-grid-artists > div { display:grid; align-self:stretch; }
+}
 .ranking-board { --board-accent:var(--male); min-width:0; padding:23px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
 .ranking-board-female { --board-accent:var(--female); }
 .ranking-board-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; }

@@ -148,7 +148,7 @@ export function RankingsPage({ season, standings, idols, idolError, onRetryIdols
       <span className="ranking-swipe-hint">Desliza para cambiar de categoría</span>
     </div>
 
-    <div id="ranking-panel" role="tabpanel" aria-labelledby={`ranking-tab-${board}`} className="ranking-board-grid" onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
+    <div id="ranking-panel" role="tabpanel" aria-labelledby={`ranking-tab-${board}`} className={`ranking-board-grid ranking-board-grid-${board}`} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       {board === 'artists' ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><ArtistBoard category={item} rows={item === 'male' ? standings.maleStats : standings.femaleStats} /></div>)}</> : idols ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><IdolBoard category={item} rows={idols.rankings[item]} /></div>)}</> : idolError ? <div className="ranking-idol-error" role="status"><p>No se pudo cargar el ranking de idols.</p><code>{idolError}</code><button type="button" onClick={onRetryIdols}>Reintentar</button></div> : <div className="ranking-idol-loading" role="status">Cargando el ranking de idols…</div>}
     </div>
   </div></MotionConfig>;
