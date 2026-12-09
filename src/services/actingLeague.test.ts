@@ -15,6 +15,7 @@ export async function runActingTests() {
   const leeJooMyung = overview.people.find(person => person.id === 'kr-m-026');
   assert.deepEqual(leeJooMyung && { name: leeJooMyung.name, category: leeJooMyung.category },
     { name: 'Lee Joo-myung', category: 'female' });
+  assert.equal(leeJooMyung?.portrait, '/acting/portraits/lee-joo-myung.webp');
   const totals = (type: 'daily' | 'weekly' | 'monthly') => Object.values(actingCaps)
     .flatMap(table => table[type]).reduce<number>((a, b) => a + b, 0);
   assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [131, 181, 58]);
@@ -119,6 +120,18 @@ export async function runActingTests() {
     kind: 'daily', awards: oldPoints, dice: null });
   assert.deepEqual((await actingStatus(session, 'old-cap', undefined, nextDay)).ballots[oldKey], oldPoints);
   await assert.rejects(submitActing(session, 'old-cap', undefined, nextDay, chinaDaily), { code: 'ACTING_DUPLICATE' });
+
+  // Dilraba takes over the existing ballot slot so saved awards still count.
+  const replacement = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+  await replacement.save({ participantId: 'one', seasonId: 'demo', key: 'existing-vote',
+    day: '2026-12-08', kind: 'weekly', awards: [{ id: 'cn-f-022', points: 45 }], dice: null });
+  const replaced = await actingOverview(replacement, nextDay);
+  assert.equal(replaced.people.find(person => person.id === 'cn-f-022')?.name, 'Dilraba Dilmurat');
+  assert(!replaced.people.some(person => person.name === 'Zheng Shuang'));
+  assert.equal(replaced.ranking.find(award => award.id === 'cn-f-022')?.points, 45);
+  const birthday = await actingOverview(replacement, new Date('2027-06-02T16:00:00Z'));
+  assert(birthday.celebrations.some(event => event.id === 'cn-f-022' && event.date === '2027-06-03'));
+  assert.equal(birthday.ranking.find(award => award.id === 'cn-f-022')?.points, 95);
 
   const newPeople = afterIntake.people.filter(person => person.joinedAt);
   assert.equal(afterIntake.people.length, 327);

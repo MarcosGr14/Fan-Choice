@@ -255,9 +255,9 @@
     "category": "female",
     "name": "Lee Joo-myung",
     "birthday": "1993-12-01",
-    "portrait": "/acting/portraits/kr-m-026.webp",
-    "portraitSource": "https://es.wikipedia.org/wiki/Lee_Joo-myung",
-    "portraitCandidate": null
+    "portrait": "/acting/portraits/lee-joo-myung.webp",
+    "portraitSource": "https://www.tvmaze.com/people/336979/lee-joo-myung",
+    "portraitCandidate": "https://static.tvmaze.com/uploads/images/original_untouched/393/983446.jpg"
   },
   {
     "id": "kr-m-027",
@@ -2503,12 +2503,12 @@
     "id": "cn-f-022",
     "country": "CN",
     "category": "female",
-    "name": "Zheng Shuang",
-    "birthday": "1991-08-22",
+    "name": "Dilraba Dilmurat",
+    "birthday": "1992-06-03",
     "joinedAt": "2026-12-08T02:00:00.000Z",
-    "portrait": "/acting/portraits/cn-f-022.webp",
-    "portraitSource": "https://www.tvmaze.com/people/90933/zheng-shuang",
-    "portraitCandidate": "https://static.tvmaze.com/uploads/images/original_untouched/43/108352.jpg"
+    "portrait": "/acting/portraits/dilraba-dilmurat.webp",
+    "portraitSource": "https://www.tvmaze.com/people/141869/dilmurat-dilraba",
+    "portraitCandidate": "https://static.tvmaze.com/uploads/images/original_untouched/400/1001444.jpg"
   },
   {
     "id": "cn-m-017",
