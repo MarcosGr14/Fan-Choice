@@ -80,7 +80,7 @@ router.post('/daily-luck/:action(roll|choose)', authenticate, (req, res) =>
 router.get('/acting', actingController.overview);
 router.get('/acting/me', authenticate, actingController.status);
 router.post('/acting', authenticate, actingController.submit);
-router.post('/acting/works', authenticate, requireAdmin, actingController.addWork);
+router.post('/acting/works', authenticate, actingController.addWork);
 router.post('/acting/season', authenticate, requireAdmin, actingController.advance);
 
 // --- 5. HISTORICAL ARCHIVE ---

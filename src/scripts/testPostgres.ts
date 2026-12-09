@@ -120,9 +120,11 @@ try {
     check(roll?.awards.length === 16, 'Acting dice stores all randomized recipients');
   }
   const movie = { title: 'Local Acting Test', countedOn: '2026-10-01', country: 'KR', season: null, cast: ['kr-m-001', 'kr-m-002'], source: 'https://example.test/credits' };
-  check((await request('/acting/works', 'POST', movie, actingAuth)).status === 403, 'Only admins can add work');
-  const added = await request('/acting/works', 'POST', movie, admin.data.token);
-  check(added.status === 201 && ((await request('/acting')).data as ActingOverview).works.some(work => work.id === added.data.id), 'Admin work persists');
+  check((await request('/acting/works', 'POST', movie)).status === 401, 'Adding a work requires a session');
+  const added = await request('/acting/works', 'POST', movie, actingAuth);
+  check(added.status === 201, 'A participant can add a work');
+  check(((await request('/acting')).data as ActingOverview).works.some(work => work.id === added.data.id), 'Participant work persists');
+  check((await request('/acting/works', 'POST', movie, admin.data.token)).status === 409, 'Both accounts share one works catalog');
   const watched = { kind: 'watch', workId: added.data.id, completed: true, favoriteId: 'kr-m-002' };
   const watchRace = await Promise.all([request('/acting', 'POST', watched, actingAuth), request('/acting', 'POST', watched, actingAuth)]);
   check(watchRace.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous Vistos record');

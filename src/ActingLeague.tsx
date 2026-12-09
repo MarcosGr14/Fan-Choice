@@ -622,7 +622,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
                   'Obra terminada registrada y puntos asignados.')}>La terminé</button>
             </>}</>}
         </>}
-        {user?.role === 'admin' && <details><summary>Agregar una obra al catálogo</summary>
+        {user && <details><summary>Agregar una obra al catálogo</summary>
           <form onSubmit={event => { event.preventDefault(); void addWork(); }}>
             <div className="acting-filters">
               <Field label="Título"><input className="league-field" required maxLength={120} value={workForm.title} onChange={e => setWorkForm({ ...workForm, title: e.target.value })} /></Field>
