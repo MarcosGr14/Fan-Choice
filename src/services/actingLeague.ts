@@ -73,11 +73,22 @@ function birthdayPoints(person: CatalogPerson, season: ActingSeason, now: Date) 
   return points;
 }
 
+function actingAwardPoints(kind: ActingEntry['kind'], points: number, season: ActingSeason) {
+  if (kind !== 'watch' || season.closedAt) return points;
+
+  // Earlier Vistos entries encode the favorite in the saved award (7 vs. 3).
+  if (points === 3) return actingWatchPoints.cast;
+  if (points === 7) return actingWatchPoints.cast + actingWatchPoints.favorite;
+  return points;
+}
+
 function actingRanking(entries: ActingEntry[], season: ActingSeason, now: Date): ActingAward[] {
   const totals = new Map<string, number>();
   for (const entry of entries) {
     if (entry.seasonId !== season.id) continue;
-    for (const award of entry.awards) totals.set(award.id, (totals.get(award.id) ?? 0) + award.points);
+    for (const award of entry.awards) {
+      totals.set(award.id, (totals.get(award.id) ?? 0) + actingAwardPoints(entry.kind, award.points, season));
+    }
   }
   const through = season.closedAt ? new Date(Math.min(+now, Date.parse(season.closedAt) - 1)) : now;
   return people.filter(person => admittedBy(person, through)).map(person => ({
@@ -140,7 +151,7 @@ export async function actingProfileData(session: ActingSession, id: string, now:
     for (const entry of entries) {
       if (entry.seasonId !== active.id || entry.day > through) continue;
       const points = entry.awards.find(award => award.id === id)?.points ?? 0;
-      if (points) totals.set(entry.kind, (totals.get(entry.kind) ?? 0) + points);
+      if (points) totals.set(entry.kind, (totals.get(entry.kind) ?? 0) + actingAwardPoints(entry.kind, points, active));
     }
     const celebration = birthdayPoints(person, active, end);
     if (celebration) totals.set('celebration', celebration);

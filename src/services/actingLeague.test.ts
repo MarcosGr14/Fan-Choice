@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
 import { actingCaps, actingDiceScopes, actingVotePoints, discoveryCap, type ActingAward } from '../types/acting';
-import { actingOverview, actingPeriods, actingStatus, addActingWork, submitActing } from './actingLeague';
+import { actingClosure, actingOverview, actingPeriods, actingProfileData, actingStatus, addActingWork, submitActing } from './actingLeague';
 
 export async function runActingTests() {
   const date = new Date('2026-12-07T05:30:00Z');
@@ -189,10 +189,29 @@ export async function runActingTests() {
   const savedWatch = await submitActing(session, 'one', undefined, date, watch);
   assert(savedWatch.watched.includes(id));
   assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'watch')?.awards,
-    movie.cast.map(personId => ({ id: personId, points: personId === korea[1] ? 7 : 3 })));
+    movie.cast.map(personId => ({ id: personId, points: personId === korea[1] ? 75 : 50 })));
   await submitActing(session, 'two', undefined, date, { ...watch, favoriteId: undefined });
   await assert.rejects(submitActing(session, 'one', undefined, date, watch), { code: 'ACTING_DUPLICATE' });
   assert((await actingOverview(session, date)).works.some(work => work.id === id && work.countedOn === movie.countedOn));
+
+  const legacyWatch = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+  const legacyWork = await addActingWork(legacyWatch, movie);
+  await legacyWatch.save({ participantId: 'one', key: 'watch:' + legacyWork.id, seasonId: 'demo',
+    day: '2026-12-06', kind: 'watch', dice: null, awards: [
+      { id: korea[0], points: 3 }, { id: korea[1], points: 7 },
+    ] });
+  await legacyWatch.save({ participantId: 'one', key: 'daily:legacy', seasonId: 'demo',
+    day: '2026-12-06', kind: 'daily', dice: null, awards: [{ id: korea[0], points: 3 }] });
+  const recalculated = await actingOverview(legacyWatch, date);
+  assert.equal(recalculated.ranking.find(award => award.id === korea[0])?.points, 53);
+  assert.equal(recalculated.ranking.find(award => award.id === korea[1])?.points, 75);
+  const favoriteProfile = await actingProfileData(legacyWatch, korea[1], date);
+  assert.equal(favoriteProfile.breakdownThrough('2026-12-06').get('watch'), 75);
+  await assert.rejects(submitActing(legacyWatch, 'one', undefined, date, { ...watch, workId: legacyWork.id }),
+    { code: 'ACTING_DUPLICATE' });
+  const legacyClosure = await actingClosure(legacyWatch, date, 'demo');
+  await legacyWatch.advance('Segunda temporada', date, legacyClosure);
+  assert.equal((await actingOverview(legacyWatch, date, 'demo')).ranking.find(award => award.id === korea[1])?.points, 75);
 
   const renNagase = overview.people.find(person => person.id === 'jp-m-015');
   assert.equal(renNagase?.name, 'Ren Nagase');

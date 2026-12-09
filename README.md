@@ -89,7 +89,7 @@ Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cup
 
 En un cupo de una sola plaza se dan los puntos del primer puesto. En cupos largos, el máximo sube para que cada posición tenga un puntaje entero diferente. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
 
-**Vistos** permite a ambas cuentas agregar obras al catálogo compartido y registrar cada película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 3 puntos. Si compite más de uno, puedes dar 4 puntos extra a tu favorito.
+**Vistos** permite a ambas cuentas agregar obras al catálogo compartido y registrar cada película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 50 puntos. Si compite más de uno, puedes dar 25 puntos extra a tu favorito, para un total de 75. Esta escala también se aplica a las obras ya registradas en la temporada activa.
 
 ## Resumen y borradores
 

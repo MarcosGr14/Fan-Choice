@@ -129,8 +129,18 @@ try {
   const watchRace = await Promise.all([request('/acting', 'POST', watched, actingAuth), request('/acting', 'POST', watched, actingAuth)]);
   check(watchRace.map(result => result.status).sort().join() === '200,409', 'Exactly one simultaneous Vistos record');
   const watchLedger = await pool.query("SELECT awards FROM acting_entries WHERE kind = 'watch'");
-  check(watchLedger.rowCount === 1 && watchLedger.rows[0].awards.map((award: {points: number}) => award.points).join() === '3,7',
+  check(watchLedger.rowCount === 1 && watchLedger.rows[0].awards.map((award: {points: number}) => award.points).join() === '50,75',
     'Vistos persists points for the full cast and favorite');
+  const beforeLegacy: ActingOverview = (await request('/acting')).data;
+  await pool.query(`INSERT INTO public.acting_entries (participant_id, entry_key, season_id, kind, day, awards)
+    SELECT id, $1, $2, 'watch', $3, $4::jsonb FROM public.participants WHERE username = 'marcos'`,
+    ['watch:' + added.data.id, actingCatalog.season.id, today(),
+      JSON.stringify([{ id: 'kr-m-001', points: 3 }, { id: 'kr-m-002', points: 7 }])]);
+  const afterLegacy: ActingOverview = (await request('/acting')).data;
+  const legacyDelta = (id: string) => afterLegacy.ranking.find(award => award.id === id)!.points -
+    beforeLegacy.ranking.find(award => award.id === id)!.points;
+  check(legacyDelta('kr-m-001') === 50 && legacyDelta('kr-m-002') === 75, 'Existing Vistos entries use the new scale once');
+  check((await request('/acting', 'POST', watched, admin.data.token)).status === 409, 'An existing Vistos record still blocks a duplicate');
   const archiveId = actingCatalog.season.id;
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;

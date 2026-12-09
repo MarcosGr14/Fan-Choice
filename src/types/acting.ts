@@ -50,7 +50,7 @@ export function actingOriginLabel(person: Pick<ActingPerson, 'country' | 'origin
 }
 
 export const actingWatchWindow = { start: '2026-10-01', end: '2027-10-31' } as const;
-export const actingWatchPoints = { cast: 3, favorite: 4 } as const;
+export const actingWatchPoints = { cast: 50, favorite: 25 } as const;
 const actingUtcOffsets = { KR: 9, CN: 8, TH: 7, JP: 9 };
 
 export function actingCountryDate(now: Date, country: ActingCountry) {

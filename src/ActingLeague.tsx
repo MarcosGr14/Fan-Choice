@@ -609,7 +609,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             {mine.watched.includes(work.id) ? <p>Ya registraste esta obra.</p> :
               !watchReady ? <p>Podrás registrar la obra cuando se estrene la película o el último episodio ({work.countedOn}).</p> : <>
               <p>{work.cast.length} {work.cast.length === 1 ? 'intérprete recibe' : 'intérpretes reciben'} {actingWatchPoints.cast} puntos por persona.
-                {work.cast.length > 1 && ` Puedes dar ${actingWatchPoints.favorite} puntos extra a tu favorito.`}</p>
+                {work.cast.length > 1 && ` Puedes dar ${actingWatchPoints.favorite} puntos extra a tu favorito (${actingWatchPoints.cast + actingWatchPoints.favorite} en total).`}</p>
               {work.cast.length > 1 && <Field label="Tu favorito del reparto (opcional)">
                 <select className="league-field" disabled={busy} value={selected[0] ?? ''}
                   onChange={event => setSelected(event.target.value ? [event.target.value] : [])}>
