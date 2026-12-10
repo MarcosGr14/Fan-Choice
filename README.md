@@ -66,7 +66,7 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 
 ## Actuación
 
-La liga de Actuación tiene temporadas y rankings propios para 327 intérpretes. Las categorías de votación son Corea del Sur, China, Tailandia y Japón. Los participantes de Taiwán compiten en la categoría China con su origen identificado. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país. Cuando se incorporan intérpretes durante una temporada, cada cuenta puede elegir favoritos entre esas incorporaciones y darles 5 puntos.
+La liga de Actuación tiene temporadas y rankings propios para 329 intérpretes. Las categorías de votación son Corea del Sur, China, Tailandia y Japón. Los participantes de Taiwán compiten en la categoría China con su origen identificado. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país. Cuando se incorporan intérpretes durante una temporada, cada cuenta puede elegir favoritos entre esas incorporaciones y darles 5 puntos.
 
 Los cupos se expresan como actores / actrices.
 

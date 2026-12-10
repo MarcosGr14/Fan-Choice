@@ -173,6 +173,25 @@ export async function runActingTests() {
   await submitActing(laterSeason, 'one', undefined, nextSeasonDay,
     { kind: 'opening', country: 'JP', category: 'male', ids: [yuta.id] });
 
+  const afterJapanIntake = new Date('2026-12-10T03:31:00Z');
+  const japanOverview = await actingOverview(session, afterJapanIntake);
+  assert.equal(japanOverview.people.length, 329);
+  const japanAdditions = japanOverview.people.filter(person => person.joinedAt === '2026-12-10T03:30:00.000Z');
+  assert.deepEqual(japanAdditions.map(({ name, country, category }) => ({ name, country, category })), [
+    { name: 'Sano Hayato', country: 'JP', category: 'male' },
+    { name: 'Murakami Maito Raul', country: 'JP', category: 'male' },
+  ]);
+  assert(japanAdditions.every(person => person.portrait && existsSync('public' + person.portrait)));
+  assert.equal(japanOverview.people.filter(person => person.name === 'Yoshikawa Ai').length, 1);
+  const japanRounds = (await actingStatus(session, 'one', undefined, afterJapanIntake)).openingRounds;
+  assert.equal(japanRounds.length, 1);
+  assert.deepEqual(japanRounds[0].ids, japanAdditions.map(person => person.id));
+  const japanFavorites = { kind: 'new-opening', batch: japanRounds[0].id, ids: ['jp-f-012'] };
+  await assert.rejects(submitActing(session, 'one', undefined, afterJapanIntake, japanFavorites), { code: 'ACTING_SELECTION' });
+  await submitActing(session, 'one', undefined, afterJapanIntake, { ...japanFavorites, ids: [japanAdditions[0].id] });
+  assert.deepEqual((await actingStatus(session, 'one', undefined, afterJapanIntake)).openingRounds, []);
+  assert.equal((await actingStatus(session, 'two', undefined, afterJapanIntake)).openingRounds.length, 1);
+
   const movie = { title: 'Obra de prueba', countedOn: '2026-10-01', country: 'KR', season: null,
     cast: korea.slice(0, 4), source: 'https://example.test/cast' };
   for (const countedOn of ['2026-09-30', '2027-11-01', '2027-02-30', '2026-2-01']) {

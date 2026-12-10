@@ -2815,6 +2815,28 @@
     "portraitCandidate": "https://static.tvmaze.com/uploads/images/original_untouched/403/1008865.jpg"
   },
   {
+    "id": "jp-m-022",
+    "country": "JP",
+    "category": "male",
+    "name": "Sano Hayato",
+    "birthday": "1998-03-23",
+    "joinedAt": "2026-12-10T03:30:00.000Z",
+    "portrait": "/acting/portraits/jp-m-022.webp",
+    "portraitSource": "https://www.stardust.co.jp/talent/section2/sanohayato/",
+    "portraitCandidate": "https://www.stardust.co.jp/wp-content/uploads/2022/05/sanohayato_sen02.jpg"
+  },
+  {
+    "id": "jp-m-023",
+    "country": "JP",
+    "category": "male",
+    "name": "Murakami Maito Raul",
+    "birthday": "2003-06-27",
+    "joinedAt": "2026-12-10T03:30:00.000Z",
+    "portrait": "/acting/portraits/jp-m-023.webp",
+    "portraitSource": "https://mentrecording.jp/snowman/profile/detail.php?id=1002085",
+    "portraitCandidate": "https://img.imageimg.net/artist/snowman/img/member_1002085.jpg"
+  },
+  {
     "id": "th-f-011",
     "country": "TH",
     "category": "female",
