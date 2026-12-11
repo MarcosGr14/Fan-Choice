@@ -78,7 +78,7 @@ function ArtistBoard({ category, rows }: { category: Category; rows: ArtistCumul
   const topTen = expanded ? rows : rows.slice(0, 10);
   const maxVotes = Math.max(0, ...topTen.map((row) => row.cumulativeVotePoints));
   const maxStreams = Math.max(0, ...topTen.map((row) => row.cumulativeStreams));
-  return <section className={`ranking-board ranking-board-${category}`} aria-label={`Top 10 de artistas: ${categoryName(category)}`}>
+  return <section className={`ranking-board ranking-board-${category}`} data-mirror={topTen.length === 10 && !expanded ? true : undefined} aria-label={`Top 10 de artistas: ${categoryName(category)}`}>
     <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Artistas · {expanded ? 'Clasificación completa' : 'Top 10'}</p><h2>{categoryName(category)}</h2></div>
       {rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
     {topTen.length === 0 ? <p className="ranking-empty">Todavía no hay artistas en esta categoría.</p> : <>

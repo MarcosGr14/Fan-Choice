@@ -20,10 +20,13 @@ export async function runActingTests() {
     .flatMap(table => table[type]).reduce<number>((a, b) => a + b, 0);
   assert.deepEqual([totals('daily'), totals('weekly'), totals('monthly')], [131, 181, 58]);
   for (const kind of ['daily', 'weekly', 'monthly'] as const) {
+    const [first, last] = { daily: [45, 3], weekly: [65, 9], monthly: [70, 30] }[kind];
     for (const table of Object.values(actingCaps)) {
       for (const cap of table[kind]) {
         const orderedCap = cap - (kind === 'weekly' ? discoveryCap(cap) : 0);
         const points = Array.from({ length: orderedCap }, (_, rank) => actingVotePoints(kind, rank, orderedCap));
+        assert.equal(points[0], first);
+        assert.equal(points.at(-1), last);
         assert(points.every((point, rank) => Number.isInteger(point) && point > 0 &&
           (rank === 0 || point < points[rank - 1])));
       }
@@ -101,13 +104,13 @@ export async function runActingTests() {
     { code: 'ACTING_SELECTION' });
   const chinaDailyStatus = await submitActing(session, 'china', undefined, nextDay, chinaDaily);
   const chinaPoints = chinaDailyStatus.ballots['demo:daily:2026-12-08:CN:female'].map(award => award.points);
-  assert.deepEqual(chinaPoints, [14, 13, 12, 11, 10, 8, 7, 6, 5, 4, 3]);
+  assert.deepEqual(chinaPoints, [45, 41, 37, 32, 28, 24, 20, 16, 11, 7, 3]);
 
   const chinaWeekly = { ...chinaVote, kind: 'weekly', ids: chinaActresses.slice(0, 13), discovery: chinaActresses.slice(13, 15) };
   const chinaWeeklyStatus = await submitActing(session, 'china', undefined, nextDay, chinaWeekly);
   const weeklyPoints = chinaWeeklyStatus.ballots['demo:weekly:2026-12-07:CN:female'].map(award => award.points);
   assert.equal(weeklyPoints.length, 15);
-  assert.equal(weeklyPoints[0], 32);
+  assert.equal(weeklyPoints[0], 65);
   assert.deepEqual(weeklyPoints.slice(-3), [9, 20, 20]);
 
   const chinaMonthly = { ...chinaVote, kind: 'monthly', ids: chinaActresses.slice(0, 6) };

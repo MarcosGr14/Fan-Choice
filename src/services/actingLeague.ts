@@ -2,14 +2,16 @@ import { greatestClosingClimb } from './seasonGala';
 import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
-import type { ActingEntry, ActingSession } from '../repositories/actingPersistence';
+import type { ActingCatalogPerson, ActingEntry, ActingSession } from '../repositories/actingPersistence';
 import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingAward, type ActingFrozenAward, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
-type CatalogPerson = ActingPerson & { birthday: string };
-const people = catalog as CatalogPerson[];
-const publicPeople = people.map(({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry }) =>
-  ({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry }));
+const builtInPeople = catalog as ActingCatalogPerson[];
+
+export async function actingRoster(session: ActingSession) {
+  return [...builtInPeople, ...await session.participants()];
+}
+
 function admittedBy(person: ActingPerson, instant: Date) {
   return !person.joinedAt || Date.parse(person.joinedAt) <= +instant;
 }
@@ -18,7 +20,7 @@ function openingRoundKey(seasonId: string, batch: string) {
   return `${seasonId}:opening-new:${batch}`;
 }
 
-function openingRounds(season: ActingSeason, now: Date) {
+function openingRounds(people: ActingCatalogPerson[], season: ActingSeason, now: Date) {
   const batches = new Map<string, string[]>();
   for (const person of people) {
     const batch = person.joinedAt;
@@ -30,7 +32,6 @@ function openingRounds(season: ActingSeason, now: Date) {
   return [...batches].sort(([a], [b]) => a.localeCompare(b)).map(([id, ids]) => ({ id, ids }));
 }
 
-const byId = new Map(people.map(person => [person.id, person]));
 const workList: ActingWork[] = works.map(work => ({ ...work, countedOn: null })) as ActingWork[];
 const byWork = new Map(workList.map(work => [work.id, work]));
 const dayMs = 86_400_000;
@@ -51,18 +52,18 @@ export function actingPeriods(now: Date) {
     cutoff: new Date(weekStart - 28 * dayMs).toISOString().slice(0, 10) };
 }
 
-function birthdayInstant(person: CatalogPerson, year: number) {
+function birthdayInstant(person: ActingCatalogPerson, year: number) {
   const date = `${year}-${person.birthday.slice(5)}`;
   const utc = new Date(date);
   if (!Number.isFinite(+utc) || utc.toISOString().slice(0, 10) !== date) return NaN;
   return +utc - offsets[person.country] * 3_600_000;
 }
 
-function birthdayEligibility(person: CatalogPerson, season: ActingSeason) {
+function birthdayEligibility(person: ActingCatalogPerson, season: ActingSeason) {
   return Math.max(Date.parse(season.startedAt), person.joinedAt ? Date.parse(person.joinedAt) : -Infinity);
 }
 
-function birthdayPoints(person: CatalogPerson, season: ActingSeason, now: Date) {
+function birthdayPoints(person: ActingCatalogPerson, season: ActingSeason, now: Date) {
   const from = birthdayEligibility(person, season);
   const until = Math.min(+now, season.closedAt ? Date.parse(season.closedAt) : Infinity);
   let points = 0;
@@ -82,7 +83,7 @@ function actingAwardPoints(kind: ActingEntry['kind'], points: number, season: Ac
   return points;
 }
 
-function actingRanking(entries: ActingEntry[], season: ActingSeason, now: Date): ActingAward[] {
+function actingRanking(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, now: Date): ActingAward[] {
   const totals = new Map<string, number>();
   for (const entry of entries) {
     if (entry.seasonId !== season.id) continue;
@@ -90,13 +91,15 @@ function actingRanking(entries: ActingEntry[], season: ActingSeason, now: Date):
       totals.set(award.id, (totals.get(award.id) ?? 0) + actingAwardPoints(entry.kind, award.points, season));
     }
   }
+  const byId = new Map(people.map(person => [person.id, person]));
   const through = season.closedAt ? new Date(Math.min(+now, Date.parse(season.closedAt) - 1)) : now;
   return people.filter(person => admittedBy(person, through)).map(person => ({
     id: person.id, points: (totals.get(person.id) ?? 0) + birthdayPoints(person, season, now),
   })).sort((a, b) => b.points - a.points || byId.get(a.id)!.name.localeCompare(byId.get(b.id)!.name, 'es') || a.id.localeCompare(b.id));
 }
 
-function actingGalaRanks(ranking: ActingAward[]) {
+function actingGalaRanks(people: ActingCatalogPerson[], ranking: ActingAward[]) {
+  const byId = new Map(people.map(person => [person.id, person]));
   return categories.flatMap(category => ranking.filter(row => byId.get(row.id)?.category === category)
     .map((row, index) => {
       const person = byId.get(row.id)!;
@@ -105,40 +108,43 @@ function actingGalaRanks(ranking: ActingAward[]) {
     }));
 }
 
-function actingRankingThrough(entries: ActingEntry[], season: ActingSeason, instant: Date) {
+function actingRankingThrough(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, instant: Date) {
   if (instant < new Date(season.startedAt)) return [];
   const through = calendarDate(instant, panamaOffset);
-  return actingRanking(entries.filter(entry => entry.day <= through), season, instant);
+  return actingRanking(people, entries.filter(entry => entry.day <= through), season, instant);
 }
 
 export async function actingProfilePeriods(session: ActingSession, now: Date, previousDay: string) {
+  const people = await actingRoster(session);
   const { seasons, entries } = await session.load();
   const season = seasons.find(item => !item.closedAt);
   if (!season) return { current: [], baseline: [] };
-  return { current: actingGalaRanks(actingRankingThrough(entries, season, now)),
-    baseline: actingGalaRanks(actingRankingThrough(entries, season, new Date(previousDay + 'T23:59:59.999-05:00'))) };
+  return { current: actingGalaRanks(people, actingRankingThrough(people, entries, season, now)),
+    baseline: actingGalaRanks(people, actingRankingThrough(people, entries, season, new Date(previousDay + 'T23:59:59.999-05:00'))) };
 }
 
 export async function actingClosure(session: ActingSession, now: Date, expectedSeason: string) {
+  const people = await actingRoster(session);
   const { seasons, entries } = await session.load();
   const season = seasons.find(item => !item.closedAt);
   if (!season || season.id !== expectedSeason) {
     throw new ActingError('ACTING_SEASON_CHANGED', 'La temporada cambió. Recarga Actuación.', 409);
   }
-  const ranking: ActingFrozenAward[] = actingRankingThrough(entries, season, new Date(+now - 1));
+  const ranking: ActingFrozenAward[] = actingRankingThrough(people, entries, season, new Date(+now - 1));
   const previousDay = calendarDate(new Date(+now - 7 * dayMs), panamaOffset);
-  const earlier = actingRankingThrough(entries, season, new Date(previousDay + 'T23:59:59.999-05:00'));
+  const earlier = actingRankingThrough(people, entries, season, new Date(previousDay + 'T23:59:59.999-05:00'));
   if (ranking.length) ranking[0] = { ...ranking[0], gala: {
-    closingClimb: greatestClosingClimb(actingGalaRanks(ranking), actingGalaRanks(earlier)),
+    closingClimb: greatestClosingClimb(actingGalaRanks(people, ranking), actingGalaRanks(people, earlier)),
   } };
   return ranking;
 }
 
 export async function actingProfileData(session: ActingSession, id: string, now: Date) {
-  const person = byId.get(id)!;
+  const people = await actingRoster(session);
+  const person = people.find(person => person.id === id)!;
   const { seasons, entries } = await session.load();
   const active = seasons.find(season => !season.closedAt);
-  const ranking = active ? actingRanking(entries, active, now) : [];
+  const ranking = active ? actingRanking(people, entries, active, now) : [];
   const archived = [];
   for (const season of seasons.filter(season => season.closedAt)) {
     const { frozenRanking } = await session.load(undefined, undefined, season.id);
@@ -157,24 +163,27 @@ export async function actingProfileData(session: ActingSession, id: string, now:
     if (celebration) totals.set('celebration', celebration);
     return totals;
   }
-  return { person, active, ranking, archived, breakdownThrough };
+  return { person, people, active, ranking, archived, breakdownThrough };
 }
 
 export async function actingOverview(session: ActingSession, now: Date, seasonId?: string): Promise<ActingOverview> {
+  const people = await actingRoster(session);
   const { seasons, entries, frozenRanking } = await session.load(undefined, undefined, seasonId);
   const season = (seasonId ? seasons.find(candidate => candidate.id === seasonId) : seasons.find(candidate => !candidate.closedAt)) ?? null;
-  const ranking = frozenRanking ?? (season ? actingRanking(entries, season, now) : []);
+  const ranking = frozenRanking ?? (season ? actingRanking(people, entries, season, now) : []);
   const celebrations = season && !season.closedAt ? people.flatMap(person => {
     const date = calendarDate(now, offsets[person.country]);
     return date.slice(5) === person.birthday.slice(5) &&
       birthdayInstant(person, Number(date.slice(0, 4))) >= birthdayEligibility(person, season)
       ? [{ id: person.id, date }] : [];
   }) : [];
-  return { available: true, season, seasons, people: publicPeople.filter(person => admittedBy(person, now)), ranking, closingClimb: frozenRanking?.[0]?.gala?.closingClimb, celebrations, works: [...workList, ...await session.works()].sort((a, b) => a.title.localeCompare(b.title, 'es')) };
+  return { available: true, season, seasons, people: people.filter(person => admittedBy(person, now))
+    .map(({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry }) =>
+      ({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry })), ranking, closingClimb: frozenRanking?.[0]?.gala?.closingClimb, celebrations, works: [...workList, ...await session.works()].sort((a, b) => a.title.localeCompare(b.title, 'es')) };
 }
 
 type Periods = ReturnType<typeof actingPeriods>;
-function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[], participant: string, accountBirthday: string | undefined, periods: Periods, now: Date): ActingStatus {
+function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | undefined, entries: ActingEntry[], participant: string, accountBirthday: string | undefined, periods: Periods, now: Date): ActingStatus {
   const { date, week, month, cutoff } = periods;
   const own = entries.filter(entry => entry.participantId === participant);
   const watch = own.filter(entry => entry.kind === 'watch');
@@ -196,7 +205,7 @@ function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[],
   return { date, week, month, seasonId: season?.id ?? null,
     opening: Boolean(season && date >= start && Date.parse(date) < Date.parse(start) + 7 * dayMs),
     birthday: Boolean(season && accountBirthday?.slice(5) === date.slice(5)),
-    openingRounds: season ? openingRounds(season, now).filter(round =>
+    openingRounds: season ? openingRounds(people, season, now).filter(round =>
       !own.some(entry => entry.seasonId === season.id && entry.key === openingRoundKey(season.id, round.id))) : [],
     submitted: own.filter(entry => entry.seasonId === season?.id).map(entry => entry.key),
     ballots: Object.fromEntries(ballots.map(entry => [entry.key, entry.awards])),
@@ -207,8 +216,9 @@ function currentStatus(season: ActingSeason | undefined, entries: ActingEntry[],
 
 export async function actingStatus(session: ActingSession, participant: string, birthday: string | undefined, now: Date) {
   const periods = actingPeriods(now);
+  const people = await actingRoster(session);
   const { seasons, entries } = await session.load(participant, periods.cutoff);
-  return currentStatus(seasons.find(season => !season.closedAt), entries, participant, birthday, periods, now);
+  return currentStatus(people, seasons.find(season => !season.closedAt), entries, participant, birthday, periods, now);
 }
 
 export class ActingError extends Error {
@@ -227,10 +237,11 @@ export async function submitActing(session: ActingSession, participantId: string
   if (!body || typeof body !== 'object') throw new ActingError('ACTING_ACTION', 'Solicitud de Actuación inválida.');
   const { kind, country, category, ids, discovery, workId, completed, favoriteId, expected, batch } = body as Record<string, unknown>;
   const periods = actingPeriods(now);
+  const people = await actingRoster(session);
   const { seasons, entries } = await session.load(participantId, periods.cutoff);
   const season = seasons.find(candidate => !candidate.closedAt);
   if (!season) throw new ActingError('ACTING_SEASON', 'Actuación está entre temporadas.', 409);
-  const status = currentStatus(season, entries, participantId, birthday, periods, now);
+  const status = currentStatus(people, season, entries, participantId, birthday, periods, now);
   const { date, week, month } = status;
   if (expected !== undefined && expected !== `${season.id}:${date}`) {
     throw new ActingError('ACTING_PERIOD_CHANGED', 'Cambió el día o la temporada. Actualiza la página y revisa tu selección.', 409);
@@ -244,7 +255,7 @@ export async function submitActing(session: ActingSession, participantId: string
   const dailyDiceKey = `dice:${date}`;
 
   if (kind === 'new-opening') {
-    const round = openingRounds(season, now).find(item => item.id === batch);
+    const round = openingRounds(people, season, now).find(item => item.id === batch);
     if (!round) throw new ActingError('ACTING_CLOSED', 'Esta ronda de favoritos nuevos no está disponible.', 409);
     entry.key = openingRoundKey(season.id, round.id);
     if (status.submitted.includes(entry.key)) throw new ActingError('ACTING_DUPLICATE', 'Ya respondiste a esta ronda.', 409);
@@ -293,6 +304,7 @@ export async function submitActing(session: ActingSession, participantId: string
     const previous = entries.find(old => old.participantId === participantId && old.key === dailyDiceKey)!;
     const scopes = actingDiceScopes(pending);
     const quota = scopes.reduce((sum, scope) => sum + scope.quota, 0);
+    const byId = new Map(activePeople.map(person => [person.id, person]));
     const chosen = validateIds(ids, [...byId.keys()], quota, quota);
     const awards = scopes.flatMap(scope => {
       const ids = chosen.filter(id => {
@@ -305,7 +317,7 @@ export async function submitActing(session: ActingSession, participantId: string
     const dice: ActingDice = { ...pending, pending: false, awards };
     const claimed = { ...previous, awards, dice };
     await session.claim(claimed);
-    return currentStatus(season, entries.map(old => old === previous ? claimed : old), participantId, birthday, periods, now);
+    return currentStatus(people, season, entries.map(old => old === previous ? claimed : old), participantId, birthday, periods, now);
   } else {
     if (kind !== 'daily' && kind !== 'weekly' && kind !== 'monthly' && kind !== 'opening' && kind !== 'birthday') {
       throw new ActingError('ACTING_ACTION', 'Tipo de voto desconocido.');
@@ -327,7 +339,7 @@ export async function submitActing(session: ActingSession, participantId: string
     entry.awards.push(...extra.map(id => ({ id, points: 20 })));
   }
   await session.save(entry);
-  return currentStatus(season, [...entries, entry], participantId, birthday, periods, now);
+  return currentStatus(people, season, [...entries, entry], participantId, birthday, periods, now);
 }
 
 
@@ -358,8 +370,43 @@ export async function addActingWork(session: ActingSession, body: unknown) {
   if (existing.some(work => key(work.title, work.year, work.season) === workKey)) {
     throw new ActingError('ACTING_WORK_DUPLICATE', 'Esta película o temporada ya está en el catálogo.', 409);
   }
+  const people = (await actingRoster(session)).filter(person => admittedBy(person, new Date()));
   const castIds = validateIds(cast, people.map(person => person.id), people.length);
   const id = 'work-' + createHash('sha256').update(workKey).digest('hex').slice(0, 32);
   await session.addWork({ id, title: cleanTitle, year, country, season: season!, cast: castIds, source, countedOn });
+  return { id };
+}
+
+export async function addActingParticipant(session: ActingSession, body: unknown, now: Date) {
+  const { name, country, category, birthday, portrait, portraitSource } = (body ?? {}) as Record<string, unknown>;
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const normalize = (value: string) => value.normalize('NFKD').toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, '');
+  if (!normalize(cleanName) || cleanName.length > 150 || typeof country !== 'string' ||
+      !Object.hasOwn(actingCountries, country) || (category !== 'male' && category !== 'female')) {
+    throw new ActingError('ACTING_PARTICIPANT', 'Introduce el nombre, el país y la categoría del participante.');
+  }
+  if (typeof birthday !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthday) || !Number.isFinite(Date.parse(birthday)) ||
+      new Date(birthday).toISOString().slice(0, 10) !== birthday || birthday > now.toISOString().slice(0, 10) || birthday < '1900-01-01') {
+    throw new ActingError('ACTING_PARTICIPANT_BIRTHDAY', 'Introduce una fecha de nacimiento válida.');
+  }
+  function optionalHttps(value: unknown) {
+    if (value === undefined || value === '') return null;
+    const url = typeof value === 'string' && value.length <= 1000 && URL.canParse(value) ? new URL(value) : null;
+    if (!url || url.protocol !== 'https:' || url.username || url.password) {
+      throw new ActingError('ACTING_PARTICIPANT_URL', 'Los enlaces del retrato y de su fuente deben ser HTTPS.');
+    }
+    return url.href;
+  }
+  const image = optionalHttps(portrait);
+  const source = optionalHttps(portraitSource);
+  const people = await actingRoster(session);
+  const normalizedName = normalize(cleanName);
+  if (people.some(person => person.country === country && person.category === category &&
+      person.birthday === birthday && normalize(person.name) === normalizedName)) {
+    throw new ActingError('ACTING_PARTICIPANT_DUPLICATE', 'Este participante ya está en el catálogo.', 409);
+  }
+  const id = 'actor-' + createHash('sha256').update(JSON.stringify([country, category, birthday, normalizedName])).digest('hex').slice(0, 24);
+  await session.addParticipant({ id, name: cleanName, country: country as ActingCountry, category, birthday,
+    portrait: image, portraitSource: source, joinedAt: now.toISOString() });
   return { id };
 }

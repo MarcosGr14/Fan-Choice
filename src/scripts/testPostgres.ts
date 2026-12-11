@@ -143,6 +143,23 @@ try {
     beforeLegacy.ranking.find(award => award.id === id)!.points;
   check(legacyDelta('kr-m-001') === 50 && legacyDelta('kr-m-002') === 75, 'Existing Vistos entries use the new scale once');
   check((await request('/acting', 'POST', watched, admin.data.token)).status === 409, 'An existing Vistos record still blocks a duplicate');
+  const candidate = { name: 'Intérprete de prueba', birthday: '1990-05-01', country: 'JP', category: 'female' };
+  check((await request('/admin/acting/participants', 'POST', candidate, admin.data.token)).status === 503,
+    'The acting catalog works before the optional admin migration');
+  const participantMigration = await readFile('db/migrations/016_acting_participants.sql', 'utf8');
+  await pool.query(participantMigration);
+  await pool.query(participantMigration);
+  check((await request('/admin/acting/participants', 'POST', candidate, actingAuth)).status === 403,
+    'Only admins can add an acting participant');
+  const candidateCreated = await request('/admin/acting/participants', 'POST', candidate, admin.data.token);
+  check(candidateCreated.status === 201, 'Admin can add an acting participant');
+  check((await request('/admin/acting/participants', 'POST', candidate, admin.data.token)).status === 409,
+    'Admin catalog rejects duplicate acting participants');
+  check((await request('/profiles/acting/' + candidateCreated.data.id)).data.name === candidate.name,
+    'A new acting participant has a public profile');
+  const candidateRounds = ((await request('/acting/me', 'GET', undefined, actingAuth)).data as ActingStatus).openingRounds;
+  check(candidateRounds.some(round => round.ids.length === 1 && round.ids[0] === candidateCreated.data.id),
+    'A new acting participant appears in an opening round');
   const archiveId = actingCatalog.season.id;
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;

@@ -12,8 +12,8 @@ export const actingCaps = {
 } as const;
 
 const actingPointRanges = {
-  daily: { first: 14, last: 3 },
-  weekly: { first: 32, last: 9 },
+  daily: { first: 45, last: 3 },
+  weekly: { first: 65, last: 9 },
   monthly: { first: 70, last: 30 },
 } as const;
 

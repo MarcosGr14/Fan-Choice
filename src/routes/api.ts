@@ -1,3 +1,4 @@
+import { version } from '../../package.json' with { type: 'json' };
 import { getWeeklyHighlights } from '../services/weeklyHighlights';
 import { getCompetitorProfile } from '../services/competitorProfiles';
 import * as actingController from '../controllers/actingController';
@@ -28,6 +29,7 @@ const router = Router();
 router.get('/health', (_req, res) => {
   res.status(200).json({
     status: 'ok',
+    version,
     service: CONFIG.APP_DISPLAY_NAME,
     timezone: CONFIG.LEAGUE_TIMEZONE,
     timestamp: new Date().toISOString(),
@@ -81,6 +83,7 @@ router.get('/acting', actingController.overview);
 router.get('/acting/me', authenticate, actingController.status);
 router.post('/acting', authenticate, actingController.submit);
 router.post('/acting/works', authenticate, actingController.addWork);
+router.post('/admin/acting/participants', authenticate, requireAdmin, actingController.addParticipant);
 router.post('/acting/season', authenticate, requireAdmin, actingController.advance);
 
 // --- 5. HISTORICAL ARCHIVE ---

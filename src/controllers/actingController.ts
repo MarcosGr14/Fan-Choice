@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { leagueStore } from '../repositories/leagueStore';
 import type { AuthenticatedRequest } from '../middleware/auth';
-import { addActingWork, actingClosure, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
+import { addActingParticipant, addActingWork, actingClosure, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
 
 function respondError(res: Response, error: unknown, overview = false) {
   if (error instanceof ActingError) return res.status(error.status).json({ errorCode: error.code, error: error.message });
@@ -64,6 +64,17 @@ export async function addWork(req: Request, res: Response) {
   } catch (error) {
     if ((error as { code?: string } | null)?.code === '42703') {
       return res.status(503).json({ errorCode: 'ACTING_PENDING', error: 'El registro de obras está pendiente de activación.' });
+    }
+    return respondError(res, error);
+  }
+}
+
+export async function addParticipant(req: Request, res: Response) {
+  try {
+    res.status(201).json(await leagueStore.withActing(true, session => addActingParticipant(session, req.body, new Date())));
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === '42P01') {
+      return res.status(503).json({ errorCode: 'ACTING_CATALOG_PENDING', error: 'El alta de participantes está pendiente de activación.' });
     }
     return respondError(res, error);
   }

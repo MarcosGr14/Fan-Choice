@@ -127,6 +127,19 @@
 .acting-board ol,.acting-selection { display:grid; gap:7px; list-style:none; padding:0; margin:14px 0 0; }
 .acting-boards { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
 .acting-boards--split { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (min-width:731px) {
+  .acting-boards--split:not(:has(> .acting-board:not([data-mirror]))) { row-gap:7px; }
+  .acting-boards--split:not(:has(> .acting-board:not([data-mirror]))) > .acting-board {
+    display:grid;
+    grid-template-rows:subgrid;
+    grid-row:span 11;
+  }
+  .acting-boards--split:not(:has(> .acting-board:not([data-mirror]))) > .acting-board > ol {
+    grid-template-rows:subgrid;
+    grid-row:span 10;
+    margin-top:7px;
+  }
+}
 .acting-board li {
   display:grid;
   grid-template-columns:2ch 48px minmax(0,1fr) auto;
@@ -356,3 +369,29 @@
 .acting-intake-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; }
 .acting-intake-notice h2, .acting-intake-notice p { margin:0; }
 .acting-intake-notice p { margin-top:4px; }
+
+.acting-reel { position:relative; justify-self:center; width:min(100%,490px); min-width:0; }
+.acting-reel .acting-hero-portraits { width:100%; }
+.acting-reel-controls { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin-top:12px; }
+.acting-reel-controls span { margin-inline-end:auto; color:var(--hero-muted); font-size:.85rem; }
+.acting-reel-controls button {
+  display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  border:1px solid #6f6b77; color:var(--hero-white);
+}
+@media (max-width:620px) { .acting-reel { width:min(100%,380px); } }
+@media (prefers-reduced-motion:no-preference) {
+  .acting-reel .acting-hero-portraits { animation:acting-reel-in .38s ease-out both; }
+  .acting-reel .acting-hero-portraits::after {
+    content:""; position:absolute; inset:18% auto auto 50%; width:3px; height:3px;
+    border-radius:50%; background:var(--volt); pointer-events:none;
+    box-shadow:9px 12px 0 var(--hero-white), -5px 20px 0 var(--volt);
+    animation:acting-reel-sparks .55s ease-out both;
+  }
+  .acting .acting-primary, .acting-reel-controls button { transition:transform .18s ease, border-color .18s ease; }
+  .acting .acting-primary:active { transform:scale(.98); }
+}
+@media (hover:hover) {
+  .acting-reel-controls button:hover { border-color:var(--volt); }
+}
+@keyframes acting-reel-in { from { opacity:.4; transform:translateX(10px); } to { opacity:1; transform:translateX(0); } }
+@keyframes acting-reel-sparks { from { opacity:.8; transform:translateY(6px); } to { opacity:0; transform:translateY(-7px); } }

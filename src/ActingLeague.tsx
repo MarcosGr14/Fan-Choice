@@ -4,7 +4,7 @@ import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
 import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Trophy, Users } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
@@ -33,6 +33,51 @@ function portrait(person: ActingPerson, featured = false) {
     ? <img src={person.portrait} alt={featured ? person.name : ''} loading={featured ? 'eager' : 'lazy'} decoding="async" width={featured ? 240 : 60} height={featured ? 300 : 60} />
     : <span className="acting-initial" aria-label={featured ? person.name : undefined}>{person.name[0]}</span>;
 }
+function ActingReel({ slides }: { slides: { label: string; people: ActingPerson[] }[] }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [reduce, setReduce] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduce(preference.matches);
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
+  const slide = slides[index] ?? slides[0];
+  const rotates = slides.length > 1 && !paused && !reduce;
+  useEffect(() => {
+    if (!rotates || hovered || focused) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setIndex(current => (current + 1) % slides.length);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [rotates, hovered, focused, slides.length]);
+  if (!slide) return null;
+
+  function move(delta: number) {
+    setIndex(current => (current + delta + slides.length) % slides.length);
+  }
+
+  return <div className="acting-reel" role="region" aria-label="Retratos de Actuación"
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+    }}>
+    <div className="acting-hero-portraits" key={slide.label}>
+      {slide.people.map(person => <div key={person.id}>{portrait(person, true)}</div>)}
+    </div>
+    {slides.length > 1 && <div className="acting-reel-controls">
+      <span aria-live={rotates ? 'off' : 'polite'}>{slide.label}</span>
+      {!reduce && <button type="button" aria-label={paused ? 'Reproducir retratos' : 'Pausar retratos'}
+        onClick={() => setPaused(value => !value)}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button>}
+      <button type="button" aria-label="Retratos anteriores" onClick={() => move(-1)}><ArrowLeft size={16}/></button>
+      <button type="button" aria-label="Siguientes retratos" onClick={() => move(1)}><ArrowRight size={16}/></button>
+    </div>}
+  </div>;
+}
+
 function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
   const id = useId();
   return <div className="acting-field"><label htmlFor={id}>{label}</label>{cloneElement(children, { id })}</div>;
@@ -239,7 +284,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     const rows = ranked(filter, rankCountry);
     const expanded = Boolean(expandedRank[filter]);
     const entries = expanded ? rows : rows.slice(0, 10);
-    return <section className="league-panel acting-board" data-category={filter}>
+    return <section className="league-panel acting-board" data-category={filter} data-mirror={entries.length === 10 && !expanded ? true : undefined}>
       <header><h2>{filter === 'all' ? 'Clasificación mixta' : genders[filter]}</h2>{rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded}
         onClick={() => setExpandedRank(value => ({ ...value, [filter]: !value[filter] }))}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
       {!entries.length ? <p>Todavía no hay participantes en esta categoría.</p> : <ol>
@@ -298,6 +343,14 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     const person = leaders[gender]?.person ?? overview?.people.find(person => person.category === gender);
     return person ? [person] : [];
   });
+  const reelSlides = [{ label: 'Los líderes', people: featured }, ...countries.flatMap(([code, label]) => {
+    const portraits = (['male', 'female'] as const).flatMap(gender => {
+      const candidate = overview?.people.find(person => person.country === code && person.category === gender &&
+        person.portrait && !featured.some(lead => lead.id === person.id));
+      return candidate ? [candidate] : [];
+    });
+    return portraits.length === 2 ? [{ label, people: portraits }] : [];
+  })].filter(slide => slide.people.length);
   const work = overview?.works.find(entry => entry.id === workId);
   const watchReady = work && actingWatchInWindow(work.countedOn) &&
     work.countedOn <= actingCountryDate(new Date(), work.country);
@@ -433,7 +486,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
               <button type="button" className={otherButton} onClick={() => navigate('ranking')}>Ver ranking</button>
             </div>
           </div>
-          <div className="acting-hero-portraits">{featured.map(person => <div key={person.id}>{portrait(person, true)}</div>)}</div>
+          <ActingReel slides={reelSlides}/>
           <div className="acting-hero-details">
             <p className="acting-hero-status"><span aria-hidden="true"/> {activeSeason ? 'Temporada activa' : 'Entre temporadas'}</p>
             <div className="acting-hero-stats">
@@ -566,6 +619,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           <div><h1>Suerte diaria</h1>
             <p>Con 4, 5 o 6 eliges a quién apoyar. Con 1, 2 o 3 los puntos se reparten por sorteo.</p>
             <p>Dos actores y dos actrices por país reciben <strong>15 puntos cada uno</strong>.</p>
+            <p>Los puntos del dado priorizan participantes que tu cuenta aún no premió desde el lunes.</p>
             {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para tirar</button> :
               mine?.seasonId && !dice && <button type="button" className={actionButton} disabled={busy || loading}
                 onClick={() => void save({ kind: 'roll' }, 'Tu tirada quedó registrada.')}>Tirar el dado</button>}

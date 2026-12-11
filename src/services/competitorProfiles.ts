@@ -5,7 +5,7 @@ import type { LeagueStore } from '../repositories/leagueStore';
 import { actingCountries, actingOriginLabel, type ActingAward, type ActingPerson, type ActingSeason } from '../types/acting';
 import type { PointSource, CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
 import type { Artist, Category, Season } from '../types';
-import { actingPeriods, actingProfileData } from './actingLeague';
+import { actingPeriods, actingProfileData, actingRoster } from './actingLeague';
 import { rankIdols } from './idolService';
 
 const actingPeople = actingCatalog as ActingPerson[];
@@ -21,9 +21,9 @@ function artistIdol(artist: Artist) {
   return idol?.category === artist.category ? idol : undefined;
 }
 
-function resolveProfile(artists: Artist[], target: ProfileTarget) {
+function resolveProfile(artists: Artist[], target: ProfileTarget, addedActor?: ActingPerson) {
   let artist = target.league === 'artist' ? artists.find(item => item.id === target.id) : undefined;
-  const actingEntry = target.league === 'acting' ? idByActing.get(target.id) : undefined;
+  const actingEntry = target.league === 'acting' ? idByActing.get(target.id) ?? addedActor : undefined;
   const idol = target.league === 'idol' ? idByIdol.get(target.id)
     : artist ? artistIdol(artist) : actingEntry ? idByIdol.get(actingIdolLinks[actingEntry.id]) : undefined;
   if (!artist && !idol && !actingEntry) return null;
@@ -142,11 +142,12 @@ const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Me
 async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {
   try {
     const data = await store.withActing(false, session => actingProfileData(session, actor.id, now));
+    const byActorId = new Map(data.people.map(person => [person.id, person]));
     const makeSeason = (season: ActingSeason, ranking: ActingAward[]) => {
       const result = ranking.find(entry => entry.id === actor.id);
       if (!result) return null;
-      const category = ranking.filter(entry => idByActing.get(entry.id)?.category === actor.category);
-      const country = category.filter(entry => idByActing.get(entry.id)?.country === actor.country);
+      const category = ranking.filter(entry => byActorId.get(entry.id)?.category === actor.category);
+      const country = category.filter(entry => byActorId.get(entry.id)?.country === actor.country);
       const position = (rows: ActingAward[]) => rows.findIndex(row => row.id === actor.id) + 1;
       const label = categoryLabel(data.person.category);
       return { id: season.id, name: season.name, points: result.points, places: [
@@ -171,7 +172,9 @@ async function actingParticipation(store: LeagueStore, actor: ActingPerson, now:
 }
 
 export async function getCompetitorProfile(store: LeagueStore, target: ProfileTarget, now: Date): Promise<CompetitorProfile | null> {
-  const linked = resolveProfile(store.getAllArtists().filter(item => item.status === 'approved' && item.isEligible), target);
+  const addedActor = target.league === 'acting' && target.id.startsWith('actor-')
+    ? await store.withActing(false, async session => (await actingRoster(session)).find(person => person.id === target.id)) : undefined;
+  const linked = resolveProfile(store.getAllArtists().filter(item => item.status === 'approved' && item.isEligible), target, addedActor);
   if (!linked) return null;
   const { artist, idol, actor } = linked;
   const name = artist?.displayName ?? idol?.name ?? actor!.name;

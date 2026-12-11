@@ -64,6 +64,12 @@ Los votos semanales comienzan los lunes y los mensuales el primer día de cada m
 
 Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cumpleaños y aniversarios del catálogo se activan a medianoche en Corea y aparecen en **Celebraciones de hoy**.
 
+## Versión 1.1.0 · Equilibrio en pantalla
+
+Actuación usa la misma escala por modalidad para sus cuatro países, con cupos propios por país y categoría. El inicio incorpora un carrete de retratos con controles de pausa y navegación. En el ranking de Música, las filas equivalentes de los dos tops se alinean en escritorio.
+
+La administración se abre desde el pie de página con una cuenta administradora. Las altas de grupos y solistas usan el catálogo de Música. En Actuación, las nuevas altas entran al catálogo y a una ronda de favoritos. El formulario de Actuación se habilita mediante la migración del catálogo.
+
 ## Actuación
 
 La liga de Actuación tiene temporadas y rankings propios para 329 intérpretes. Las categorías de votación son Corea del Sur, China, Tailandia y Japón. Los participantes de Taiwán compiten en la categoría China con su origen identificado. Permite consultar el Top 10 de actores y actrices por separado, o una clasificación mixta, y filtrar por país. Cuando se incorporan intérpretes durante una temporada, cada cuenta puede elegir favoritos entre esas incorporaciones y darles 5 puntos.
@@ -83,11 +89,11 @@ Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cup
 
 | Voto | Primer puesto | Última plaza del cupo |
 | --- | ---: | ---: |
-| Diario | 14 como mínimo | 3 |
-| Mega Voto semanal | 32 como mínimo | 9 |
+| Diario | 45 | 3 |
+| Mega Voto semanal | 65 | 9 |
 | Favorito mensual | 70 | 30 |
 
-En un cupo de una sola plaza se dan los puntos del primer puesto. En cupos largos, el máximo sube para que cada posición tenga un puntaje entero diferente. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
+En un cupo de una sola plaza se dan los puntos del primer puesto. Las posiciones intermedias se reparten con valores enteros según el cupo. La escala se aplica a los votos nuevos. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
 
 **Vistos** permite a ambas cuentas agregar obras al catálogo compartido y registrar cada película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 50 puntos. Si compite más de uno, puedes dar 25 puntos extra a tu favorito, para un total de 75. Esta escala también se aplica a las obras ya registradas en la temporada activa.
 

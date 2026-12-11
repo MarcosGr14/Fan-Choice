@@ -573,7 +573,22 @@
 .ranking-category-female { --category-accent:var(--female); }
 .ranking-board-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; touch-action:pan-y; }
 @media(min-width:1200px) {
-  .ranking-board-grid-artists > div { display:grid; align-self:stretch; }
+  .ranking-board-grid-artists:not(:has(.ranking-board:not([data-mirror]))) {
+    row-gap:6px;
+  }
+  .ranking-board-grid-artists:not(:has(.ranking-board:not([data-mirror]))) > div,
+  .ranking-board-grid-artists:not(:has(.ranking-board:not([data-mirror]))) .ranking-board {
+    display:grid;
+    grid-row:span 9;
+    grid-template-rows:subgrid;
+    align-self:stretch;
+  }
+  .ranking-board-grid-artists:not(:has(.ranking-board:not([data-mirror]))) .ranking-board > .ranking-board-heading { margin-bottom:8px; }
+  .ranking-board-grid-artists:not(:has(.ranking-board:not([data-mirror]))) .ranking-board > .ranking-rest {
+    grid-row:span 7;
+    grid-template-rows:subgrid;
+    margin-top:4px;
+  }
 }
 .ranking-board { --board-accent:var(--male); min-width:0; padding:23px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
 .ranking-board-female { --board-accent:var(--female); }
@@ -959,3 +974,6 @@
 .weekly-highlight-person span { display: block; }
 .weekly-highlight-person b { white-space: nowrap; }
 @media (max-width: 700px) { .weekly-highlights-grid { grid-template-columns: 1fr; } }
+
+.footer-admin-link { color:inherit; text-underline-offset:3px; }
+.footer-admin-link:hover, .footer-admin-link:focus-visible { text-decoration:underline; }
