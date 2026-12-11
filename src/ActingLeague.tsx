@@ -3,7 +3,7 @@ import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
-import { cloneElement, Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Trophy, Users } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -431,11 +431,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     {navigationHost && createPortal(
       <nav className="site-nav" aria-label="Navegación de Actuación">
         {Object.entries(sections).map(([id, title]) =>
-          <Fragment key={id}>
           <button type="button" key={id} className={(section === id || (section === 'new-opening' && id === 'daily')) ? 'nav-tab is-active' : 'nav-tab'}
-            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>
-          {id === 'home' && <button type="button" className="nav-tab section-switch" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>}
-          </Fragment>)}
+            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+        <button type="button" className="nav-tab section-switch" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>
       </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}

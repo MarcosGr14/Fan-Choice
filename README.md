@@ -31,6 +31,12 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 - **Archivo de temporadas:** resultados preservados al cierre, incluidos los rankings de idols.
 - **Experiencia adaptable:** temas claro y oscuro, navegación responsive e instalación como aplicación web progresiva (PWA).
 
+## Navegación
+
+El menú de Música reúne Inicio, Ranking, Idols, Votar, Mega Voto, Duelos y Suerte diaria. **Actuación** aparece como último acceso destacado. En la liga de Actuación, el último botón es **Música** y vuelve al inicio de la liga musical.
+
+El pie de página da acceso a **Archivo** y **Stats · Spotify** e incluye los créditos y las licencias de las tipografías.
+
 ## Cómo se forman los rankings
 
 ### Artistas

@@ -38,8 +38,8 @@ import homeBannerSevenSmall from './assets/images/fan-choice-banner-07-640.webp'
 import homeBannerSevenMedium from './assets/images/fan-choice-banner-07-960.webp';
 
 const musicNavigation = [
-  ['rankings', 'Inicio'], ['acting', 'Actuación'], ['ranking', 'Ranking'], ['idols', 'Idols'],
-  ['voting', 'Votar'], ['periodic', 'Mega Voto'], ['duels', 'Duelos'], ['luck', 'Suerte diaria'],
+  ['rankings', 'Inicio'], ['ranking', 'Ranking'], ['idols', 'Idols'], ['voting', 'Votar'],
+  ['periodic', 'Mega Voto'], ['duels', 'Duelos'], ['luck', 'Suerte diaria'], ['acting', 'Actuación'],
 ] as const;
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
