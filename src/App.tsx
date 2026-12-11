@@ -4,7 +4,7 @@ import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound } from 'lucide-react';
+import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3 } from 'lucide-react';
 import { apiClient, ApiRequestError, type ApiResponse } from './services/apiClient';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season } from './types';
@@ -36,6 +36,11 @@ import homeBannerSixMedium from './assets/images/fan-choice-banner-06-960.webp';
 import homeBannerSeven from './assets/images/fan-choice-banner-07.webp';
 import homeBannerSevenSmall from './assets/images/fan-choice-banner-07-640.webp';
 import homeBannerSevenMedium from './assets/images/fan-choice-banner-07-960.webp';
+
+const musicNavigation = [
+  ['rankings', 'Inicio'], ['acting', 'Actuación'], ['ranking', 'Ranking'], ['idols', 'Idols'],
+  ['voting', 'Votar'], ['periodic', 'Mega Voto'], ['duels', 'Duelos'], ['luck', 'Suerte diaria'],
+] as const;
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
 const MusicSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.MusicSeasonGala })));
@@ -169,6 +174,11 @@ export function App() {
     }
     tabRef.current=nextTab;setTab(nextTab);setError(null);retryAction.current=null;setNotice('');
   }
+  function navigateFromFooter(next: 'archive' | 'history' | 'admin') {
+    navigate(next);
+    document.getElementById('league-content')?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
   function reportError(cause:unknown,retry?:()=>Promise<void>) { setError(toUserError(cause));retryAction.current=retry||null; }
   async function refresh(includeArtists = false) {
     await Promise.all([
@@ -286,9 +296,15 @@ export function App() {
         <button className="theme-toggle" type="button" aria-label={theme==='dark'?'Cambiar al tema Día':'Cambiar al tema Noche'} title={theme==='dark'?'Tema Día':'Tema Noche'} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button>
         {user ? <details className="account-menu"><summary aria-label={`Menú de usuario: ${user.displayName}`}><UserRound size={17}/><span>{user.displayName}</span><ChevronDown className="account-chevron" size={15}/></summary><div className="account-menu-panel"><p className="account-menu-name">{user.displayName}</p><span className="account-menu-role">{user.role==='admin'?'Administración':'Participante'}</span><button type="button" className="account-logout" onClick={e=>{apiClient.setToken(null);setUser(null);setVotes(null);navigate('rankings');setNotice('Sesión cerrada.');e.currentTarget.closest('details')?.removeAttribute('open');}}><LogOut size={15}/> Cerrar sesión</button></div></details> : <button className="login-header-button" onClick={()=>setShowLogin(true)}><UserRound size={16}/> Entrar</button>}
       </div>
-      {tab!=='acting' && <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['acting','Actuación'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['duels','Duelos'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>}
+      {tab !== 'acting' && <nav className="site-nav" aria-label="Navegación principal">
+        {musicNavigation.map(([id, label]) => <button key={id} type="button" onClick={() => navigate(id)}
+          aria-current={tab === id ? 'page' : undefined}
+          className={`nav-tab${tab === id ? ' is-active' : ''}${id === 'acting' ? ' section-switch' : ''}`}>
+          {id === 'acting' && <Clapperboard size={15} aria-hidden="true"/>}{label}
+        </button>)}
+      </nav>}
     </div></header>
-    <main data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
+    <main id="league-content" tabIndex={-1} data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
       {notice && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 p-4 flex items-center gap-2"><CheckCircle2 size={18}/>{notice}</p>}
       {tab!=='acting' && <CelebrationNotice events={overview?.celebrations} canPrompt={!showLogin && !voteConfirmation}/>}
@@ -337,8 +353,39 @@ export function App() {
       </div><section className={card}><h2 className="text-xl font-bold mb-4">Añadir artista al catálogo</h2><form className="grid md:grid-cols-3 gap-4" onSubmit={e=>{e.preventDefault();void action(async()=>{await unwrap(apiClient.request('/admin/artists',{method:'POST',body:JSON.stringify(artistForm)}));await refresh(true);setArtistForm({...artistForm,displayName:'',spotifyArtistId:'',imageUrl:''});setNotice('Artista guardado en el catálogo.');});}}>
         <input aria-label="Nombre del artista" required placeholder="Nombre del artista" maxLength={150} className={field} value={artistForm.displayName} onChange={e=>setArtistForm({...artistForm,displayName:e.target.value})}/><input aria-label="ID de Spotify" required pattern="[A-Za-z0-9]{22}" placeholder="ID de Spotify (22 caracteres)" className={field} value={artistForm.spotifyArtistId} onChange={e=>setArtistForm({...artistForm,spotifyArtistId:e.target.value.trim()})}/><select aria-label="Categoría" className={field} value={artistForm.category} onChange={e=>setArtistForm({...artistForm,category:e.target.value})}><option value="male">Hombres</option><option value="female">Mujeres</option></select><select aria-label="Tipo de artista" className={field} value={artistForm.artistType} onChange={e=>setArtistForm({...artistForm,artistType:e.target.value})}><option value="group">Grupo</option><option value="soloist">Solista</option></select><select aria-label="Escena musical" className={field} value={artistForm.musicScene} onChange={e=>setArtistForm({...artistForm,musicScene:e.target.value})}><option value="kpop">K-pop</option><option value="jpop">J-pop</option><option value="both">Ambas</option></select><input aria-label="País de origen" required pattern="[A-Z]{2}" placeholder="País: KR / JP" className={field} value={artistForm.originCountry} onChange={e=>setArtistForm({...artistForm,originCountry:e.target.value.toUpperCase()})}/><input aria-label="URL de imagen" type="url" placeholder="Imagen HTTPS (opcional)" className={field+' md:col-span-2'} value={artistForm.imageUrl} onChange={e=>setArtistForm({...artistForm,imageUrl:e.target.value})}/><button disabled={busy} className={button}><Plus className="inline w-4 mr-2"/>Añadir artista</button>
       </form></section><section className={card}><div className="flex flex-wrap justify-between gap-4 mb-5"><h2 className="text-xl font-bold">Catálogo · {artists.length} artistas</h2><input aria-label="Buscar artista" className={field+' max-w-xs'} placeholder="Buscar artista…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{artists.filter(a=>a.displayName.toLowerCase().includes(search.toLowerCase())).map(a=><div key={a.id} className="flex gap-3 items-center border border-neutral-800 rounded-xl p-3">{a.imageUrl && <img src={a.imageUrl} alt="" loading="lazy" decoding="async" width={40} height={40} className="w-10 h-10 object-cover rounded-full"/>}<div><p className="font-semibold text-sm">{a.displayName}</p><p className="text-xs text-neutral-500">{isMixedArtist(a)?'Mixto':a.category==='male'?'Hombres':'Mujeres'} · {a.musicScene}</p></div></div>)}</div></section></>}
-      <footer className="border-t border-neutral-800 pt-6 text-xs text-neutral-500 flex flex-wrap justify-between gap-3"><span>Fan Choice Most Populars</span><span>Votos + Bonus · Panamá</span>{user?.role==='admin' && <button type="button" className="footer-admin-link" onClick={()=>navigate('admin')}>Administración</button>}</footer>
     </main>
+    <footer className="site-footer">
+      <div className="footer-inner">
+        <div className="footer-top">
+          <div className="footer-identity">
+            <a href="/" className="brand" aria-label="Fan Choice Awards, inicio">
+              <span className="brand-mark"><img src="/icons/favicon-48.png?v=2" alt="" width="48" height="48" loading="lazy"/></span>
+              <span>Fan Choice <b>Awards</b></span>
+            </a>
+            <p>Liga de fans de música y actuación.</p>
+          </div>
+          <nav className="footer-section" aria-label="Archivo y estadísticas">
+            <h2>Temporadas y datos</h2>
+            <button type="button" aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => navigateFromFooter('archive')}>
+              <Archive size={16} aria-hidden="true"/> Archivo
+            </button>
+            <button type="button" aria-current={tab === 'history' ? 'page' : undefined} onClick={() => navigateFromFooter('history')}>
+              <BarChart3 size={16} aria-hidden="true"/> Stats · Spotify
+            </button>
+          </nav>
+          <div className="footer-section footer-credits">
+            <h2>Créditos y licencias</h2>
+            <p>Las marcas, imágenes y datos de terceros pertenecen a sus titulares.</p>
+            <p>Tipografías con licencia SIL OFL 1.1 · <a href="https://github.com/google/fonts/blob/main/ofl/onest/OFL.txt">Onest</a> y <a href="https://github.com/google/fonts/blob/main/ofl/unbounded/OFL.txt">Unbounded</a></p>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© {date.slice(0, 4)} Fan Choice Awards. Derechos del sitio reservados.</span>
+          {user?.role === 'admin' && <button type="button" className="footer-admin-link" onClick={() => navigateFromFooter('admin')}>Administración</button>}
+          <span>Panamá</span>
+        </div>
+      </div>
+    </footer>
     {voteConfirmation && <VoteConfirmation category={voteConfirmation.category} topSize={voteConfirmation.count} onClose={()=>setVoteConfirmation(null)}/>}
     {showLogin && <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5"><section role="dialog" aria-modal="true" aria-labelledby="login-title" className={card+' w-full max-w-md bg-neutral-950'}><h2 id="login-title" className="text-2xl font-bold mb-2">Entrar</h2><p className="text-neutral-400 text-sm mb-6">Usa tu usuario y contraseña para votar.</p><form className="space-y-4" onSubmit={e=>{e.preventDefault();void action(async()=>{const d=await unwrap(apiClient.login(username.trim(),password));apiClient.setToken(d.token);setUser(d.user);setPassword('');setShowLogin(false);setNotice(`Bienvenido, ${d.user.displayName}.`);});}}><input autoFocus required autoComplete="username" aria-label="Usuario" className={field} placeholder="Usuario" value={username} onChange={e=>setUsername(e.target.value)}/><input required type="password" autoComplete="current-password" aria-label="Contraseña" className={field} placeholder="Contraseña" value={password} onChange={e=>setPassword(e.target.value)}/>{error && <ErrorNotice compact error={error} onDismiss={()=>setError(null)}/>}<div className="flex justify-between items-center"><button type="button" className="text-neutral-400" disabled={busy} onClick={()=>{setShowLogin(false);setPassword('');setError(null);}}>Cancelar</button><button disabled={busy} className={button}>{busy?'Entrando…':'Entrar'}</button></div></form></section></div>}
   </div></CompetitorProfiles>;

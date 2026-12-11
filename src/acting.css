@@ -6,7 +6,6 @@
   min-width:0;
 }
 
-.site-nav .acting-back { display:inline-flex; align-items:center; gap:6px; }
 
 .acting-section { display:grid; gap:16px; justify-items:start; }
 .acting h1,.acting h2 {

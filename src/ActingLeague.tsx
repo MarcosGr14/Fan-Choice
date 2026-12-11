@@ -3,7 +3,7 @@ import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
-import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Trophy, Users } from 'lucide-react';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -16,7 +16,7 @@ const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ def
 const WeeklyGame = lazy(() => import('./WeeklyGame'));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
-const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', activities: 'Actividades', match: 'Match o Pass', watch: 'Vistos' } as const;
+const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', dice: 'Suerte diaria' } as const;
 type Section = keyof typeof sections | 'new-opening';
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
@@ -430,10 +430,12 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   return <div className="acting">
     {navigationHost && createPortal(
       <nav className="site-nav" aria-label="Navegación de Actuación">
-        <button type="button" className="nav-tab acting-back" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>
         {Object.entries(sections).map(([id, title]) =>
+          <Fragment key={id}>
           <button type="button" key={id} className={(section === id || (section === 'new-opening' && id === 'daily')) ? 'nav-tab is-active' : 'nav-tab'}
-            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>
+          {id === 'home' && <button type="button" className="nav-tab section-switch" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>}
+          </Fragment>)}
       </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}
