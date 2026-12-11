@@ -14,16 +14,30 @@ import { CelebrationNotice, SpecialEventVoting } from './SpecialEvents';
 import type { CatalogCelebration } from './types/specialEvents';
 import type { LifetimeHistoryCache } from './LifetimeHistory';
 import { LoadingSkeleton } from './LoadingSkeleton';
-import { RankingsPage } from './RankingsPage';
 import { NextVoteClock, VoteConfirmation } from './VoteFeedback';
 import homeBannerOne from './assets/images/fan-choice-banner-01.webp';
+import homeBannerOneSmall from './assets/images/fan-choice-banner-01-640.webp';
+import homeBannerOneMedium from './assets/images/fan-choice-banner-01-960.webp';
 import homeBannerTwo from './assets/images/fan-choice-banner-02.webp';
+import homeBannerTwoSmall from './assets/images/fan-choice-banner-02-640.webp';
+import homeBannerTwoMedium from './assets/images/fan-choice-banner-02-960.webp';
 import homeBannerThree from './assets/images/fan-choice-banner-03.webp';
+import homeBannerThreeSmall from './assets/images/fan-choice-banner-03-640.webp';
+import homeBannerThreeMedium from './assets/images/fan-choice-banner-03-960.webp';
 import homeBannerFour from './assets/images/fan-choice-banner-04.webp';
+import homeBannerFourSmall from './assets/images/fan-choice-banner-04-640.webp';
+import homeBannerFourMedium from './assets/images/fan-choice-banner-04-960.webp';
 import homeBannerFive from './assets/images/fan-choice-banner-05.webp';
+import homeBannerFiveSmall from './assets/images/fan-choice-banner-05-640.webp';
+import homeBannerFiveMedium from './assets/images/fan-choice-banner-05-960.webp';
 import homeBannerSix from './assets/images/fan-choice-banner-06.webp';
+import homeBannerSixSmall from './assets/images/fan-choice-banner-06-640.webp';
+import homeBannerSixMedium from './assets/images/fan-choice-banner-06-960.webp';
 import homeBannerSeven from './assets/images/fan-choice-banner-07.webp';
+import homeBannerSevenSmall from './assets/images/fan-choice-banner-07-640.webp';
+import homeBannerSevenMedium from './assets/images/fan-choice-banner-07-960.webp';
 
+const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
 const MusicSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.MusicSeasonGala })));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 const ActingLeague = lazy(() => import('./ActingLeague'));
@@ -118,6 +132,7 @@ export function App() {
   // Memory-only history cache; discard it whenever the signed-in participant changes.
   const historyCache = useMemo<LifetimeHistoryCache>(() => ({ data: null, loaded: false }), [user?.id]);
   const [overview,setOverview] = useState<Overview | null>(null);
+  const [idolLeaders, setIdolLeaders] = useState<IdolRankings | null>(null);
   const [idolOverview,setIdolOverview] = useState<IdolOverview | null>(null);
   const [idolOverviewError,setIdolOverviewError] = useState<UserError | null>(null);
   const [artists,setArtists] = useState<Artist[]>([]);
@@ -167,6 +182,10 @@ export function App() {
       setIdolOverview(data);setIdolOverviewError(null);
     } catch(e) { setIdolOverviewError(toUserError(e)); }
   }
+  async function refreshIdolLeaders() {
+    const { data } = await apiClient.request<{ rankings: IdolRankings }>('/idols?view=leaders');
+    if (data) setIdolLeaders(data.rankings);
+  }
   async function refreshArchives() {
     const a = await unwrap(apiClient.getArchivedSeasons());
     setArchives(a.seasons);setArchivesLoaded(true);
@@ -186,7 +205,10 @@ export function App() {
       if (tabRef.current === 'acting') return;
       refreshCycle.current+=1;
       void refresh(refreshCycle.current%5===0).catch(e=>{if(tabRef.current==='rankings'||tabRef.current==='ranking')reportError(e,()=>refresh(true));});
-      if(refreshCycle.current%5===0 && ['rankings','ranking'].includes(tabRef.current)) void refreshIdolOverview();
+      if (refreshCycle.current % 5 === 0) {
+        if (tabRef.current === 'rankings') void refreshIdolLeaders();
+        if (tabRef.current === 'ranking') void refreshIdolOverview();
+      }
     },60000);
     return () => {active=false;clearInterval(interval);};
   },[]);
@@ -198,7 +220,8 @@ export function App() {
     if (tab!=='acting' && (showStandings || !overview || !artists.length)) {
       void refresh(!artists.length).catch(e=>{if(tabRef.current===tab)reportError(e,()=>refresh(true));});
     }
-    if (showStandings) void refreshIdolOverview();
+    if (tab === 'rankings') void refreshIdolLeaders();
+    if (tab === 'ranking') void refreshIdolOverview();
     if (tab==='archive') void refreshArchives().catch(e=>reportError(e,refreshArchives));
   }, [tab]);
   async function action(work: () => Promise<void>) {
@@ -228,14 +251,14 @@ export function App() {
   }
   const season = overview?.season;
   const champion = overview?.standings.absoluteChampion;
-  const homeSlides: { artistName: string; src: string }[] = [
-    { artistName: 'TWICE', src: homeBannerOne },
-    { artistName: 'SEVENTEEN', src: homeBannerTwo },
-    { artistName: 'LE SSERAFIM', src: homeBannerThree },
-    { artistName: 'Xdinary Heroes', src: homeBannerFour },
-    { artistName: 'NMIXX', src: homeBannerFive },
-    { artistName: 'B.I', src: homeBannerSix },
-    { artistName: 'RESCENE', src: homeBannerSeven },
+  const homeSlides: { artistName: string; src: string; srcSet: string }[] = [
+    { artistName: 'TWICE', src: homeBannerOne, srcSet: `${homeBannerOneSmall} 640w, ${homeBannerOneMedium} 960w, ${homeBannerOne} 1920w` },
+    { artistName: 'SEVENTEEN', src: homeBannerTwo, srcSet: `${homeBannerTwoSmall} 640w, ${homeBannerTwoMedium} 960w, ${homeBannerTwo} 1920w` },
+    { artistName: 'LE SSERAFIM', src: homeBannerThree, srcSet: `${homeBannerThreeSmall} 640w, ${homeBannerThreeMedium} 960w, ${homeBannerThree} 1920w` },
+    { artistName: 'Xdinary Heroes', src: homeBannerFour, srcSet: `${homeBannerFourSmall} 640w, ${homeBannerFourMedium} 960w, ${homeBannerFour} 1920w` },
+    { artistName: 'NMIXX', src: homeBannerFive, srcSet: `${homeBannerFiveSmall} 640w, ${homeBannerFiveMedium} 960w, ${homeBannerFive} 1920w` },
+    { artistName: 'B.I', src: homeBannerSix, srcSet: `${homeBannerSixSmall} 640w, ${homeBannerSixMedium} 960w, ${homeBannerSix} 1920w` },
+    { artistName: 'RESCENE', src: homeBannerSeven, srcSet: `${homeBannerSevenSmall} 640w, ${homeBannerSevenMedium} 960w, ${homeBannerSeven} 1920w` },
   ];
   useEffect(() => {
     if (homeSlides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -272,16 +295,16 @@ export function App() {
       {tab==='acting' && <Suspense fallback={<LoadingSkeleton/>}><ActingLeague key={user?.id || 'public'} navigationHost={headerElement} user={user} onLogin={()=>setShowLogin(true)} onExit={()=>navigate('rankings')}/></Suspense>}
       {!overview && tab==='rankings' && !error && <LoadingSkeleton hero/>}
       {tab==='rankings' && overview && <>
-      <section className="season-hero season-hero-premium" aria-roledescription="carrusel" aria-label="Destacados de la temporada"><img src={homeSlides[heroSlide].src} alt="" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="hero-image"/><div className="hero-content"><p className="eyebrow"><Sparkles size={14}/> Fan Choice · Music Awards</p><h1>Fan Choice <span>Awards</span></h1><p className="hero-season-name">{season?.name || 'Entre temporadas'}</p><p className="hero-caption">{homeSlides[heroSlide].artistName} · Foto destacada · K-pop & J-pop</p><div className="hero-actions"><button className={button} onClick={()=>navigate('voting')}>Votar ahora <ArrowRight size={16}/></button><button className="hero-secondary-action" onClick={()=>navigate('idols')}>Explorar idols</button></div></div><div className="hero-side-note"><div className="season-seal"><span>SEASON</span><strong>02</strong><span>{season?.status==='active'?'EN VIVO':'AWARDS'}</span></div><div className="hero-stat"><Users size={17}/><span><strong>{artists.length}</strong> artistas</span></div></div>{homeSlides.length > 1 && <div className="hero-carousel-controls" aria-label="Controles de destacados"><span>{String(heroSlide + 1).padStart(2,'0')} <i/> {String(homeSlides.length).padStart(2,'0')}</span><button type="button" aria-label="Imagen anterior" onClick={()=>setHeroSlide(current=>(current-1+homeSlides.length)%homeSlides.length)}><ArrowLeft size={16}/></button><button type="button" aria-label="Siguiente imagen" onClick={()=>setHeroSlide(current=>(current+1)%homeSlides.length)}><ArrowRight size={16}/></button></div>}<span className="hero-watermark" aria-hidden="true">FC</span><div className="hero-bottomline"><span><i/> {season?.status==='active'?'Temporada activa · en vivo':'Ranking de temporada'}</span><span>Panamá · K-pop · J-pop</span></div></section>
+      <section className="season-hero season-hero-premium" aria-roledescription="carrusel" aria-label="Destacados de la temporada"><img src={homeSlides[heroSlide].src} srcSet={homeSlides[heroSlide].srcSet} sizes="(max-width: 1390px) calc(100vw - 32px), 1360px" alt="" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="hero-image"/><div className="hero-content"><p className="eyebrow"><Sparkles size={14}/> Fan Choice · Music Awards</p><h1>Fan Choice <span>Awards</span></h1><p className="hero-season-name">{season?.name || 'Entre temporadas'}</p><p className="hero-caption">{homeSlides[heroSlide].artistName} · Foto destacada · K-pop & J-pop</p><div className="hero-actions"><button className={button} onClick={()=>navigate('voting')}>Votar ahora <ArrowRight size={16}/></button><button className="hero-secondary-action" onClick={()=>navigate('idols')}>Explorar idols</button></div></div><div className="hero-side-note"><div className="season-seal"><span>SEASON</span><strong>02</strong><span>{season?.status==='active'?'EN VIVO':'AWARDS'}</span></div><div className="hero-stat"><Users size={17}/><span><strong>{artists.length}</strong> artistas</span></div></div>{homeSlides.length > 1 && <div className="hero-carousel-controls" aria-label="Controles de destacados"><span>{String(heroSlide + 1).padStart(2,'0')} <i/> {String(homeSlides.length).padStart(2,'0')}</span><button type="button" aria-label="Imagen anterior" onClick={()=>setHeroSlide(current=>(current-1+homeSlides.length)%homeSlides.length)}><ArrowLeft size={16}/></button><button type="button" aria-label="Siguiente imagen" onClick={()=>setHeroSlide(current=>(current+1)%homeSlides.length)}><ArrowRight size={16}/></button></div>}<span className="hero-watermark" aria-hidden="true">FC</span><div className="hero-bottomline"><span><i/> {season?.status==='active'?'Temporada activa · en vivo':'Ranking de temporada'}</span><span>Panamá · K-pop · J-pop</span></div></section>
         <section className="winner-stage"><div className="home-section-heading winner-section-heading"><div><p className="home-section-kicker">La cima de la temporada</p><h2>Los líderes</h2></div><button className="home-link-button" onClick={()=>navigate('ranking')}>Ver ranking completo <ArrowRight size={15}/></button></div><div className="winner-grid">
           <article className="winner-card winner-overall"><div className="winner-card-art"><span>01</span><div className="winner-orbit"/></div><div className="winner-overall-copy"><p className="winner-card-label"><Trophy size={14}/> Campeón absoluto · Artistas</p><div className="winner-main-identity"><div className="champion-photo"><span className="photo-initials" aria-hidden="true">{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName.split(' ').map(word=>word[0]).slice(0,2).join('') : 'FC'}</span>{season && champion && champion.cumulativePoints>0 && champion.artist.imageUrl && <img src={champion.artist.imageUrl.replace('ab6761610000e5eb','ab6761610000f178')} alt={champion.artist.displayName} loading="eager" decoding="async" width={108} height={108} onError={e=>{if(e.currentTarget.getAttribute('src')!==champion.artist.imageUrl){e.currentTarget.src=champion.artist.imageUrl!;}else{e.currentTarget.style.display='none';}}}/>}</div><div className="champion-info"><h3>{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName : 'Aún sin ganador'}</h3><p className="winner-category">{season && champion?.cumulativePoints ? (champion.artist.artistType==='group'?'Grupo':'Solista')+' · '+(isMixedArtist(champion.artist)?'Mixto':champion.artist.category==='male'?'Categoría hombres':'Categoría mujeres') : 'Los votos definirán al campeón absoluto'}</p></div></div><div className="winner-scoreline"><strong>{season ? champion?.cumulativePoints || 0 : 0}</strong><span>puntos acumulados</span></div></div></article>
-          <IdolWinnerCard category="male" winner={idolOverview?.rankings.male[0]}/><IdolWinnerCard category="female" winner={idolOverview?.rankings.female[0]}/>
+          <IdolWinnerCard category="male" winner={(idolLeaders ?? idolOverview?.rankings)?.male[0]}/><IdolWinnerCard category="female" winner={(idolLeaders ?? idolOverview?.rankings)?.female[0]}/>
         </div></section>
         <Suspense fallback={null}><WeeklyHighlights/></Suspense>
       </>}
       {(tab==='rankings' || tab==='luck') && user && <SpecialEventVoting key={user.id} account={user.id}
         onSaved={()=>{ void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
-      {tab==='ranking' && overview && <RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/>}
+      {tab==='ranking' && overview && <Suspense fallback={<LoadingSkeleton/>}><RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/></Suspense>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='duels' && <Suspense fallback={<LoadingSkeleton/>}>

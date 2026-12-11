@@ -3,6 +3,7 @@
 // ==============================================================================
 
 import express from 'express';
+import compression from 'compression';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
@@ -23,6 +24,24 @@ const publicReads = new Set([
 // Security and CORS
 app.use(securityHeaders);
 app.use(corsMiddleware);
+
+// Only public data and static text are eligible for compression.
+app.use(compression({
+  threshold: 1024,
+  filter(req, res) {
+    if (res.statusCode !== 200 || !['GET', 'HEAD'].includes(req.method)) return false;
+    if (req.path.startsWith('/api/')) {
+      const route = req.path.slice('/api/v1'.length);
+      if (!req.path.startsWith('/api/v1/') || (!publicReads.has(route) && route !== '/acting')) return false;
+    }
+    return compression.filter(req, res);
+  },
+}));
+
+app.use('/api/v1', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 // Body parsers
 app.use('/api/v1', rateLimiter(240));
@@ -83,10 +102,13 @@ if (CONFIG.NODE_ENV === 'production' && existsSync(path.join(distDir, 'index.htm
   app.use(express.static(distDir, { setHeaders: (res, file) => {
     if (path.dirname(file) === path.join(distDir, 'assets') && /-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/.test(file)) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (/\.(?:html|webmanifest)$/.test(file) || path.basename(file) === 'sw.js') {
+      res.setHeader('Cache-Control', 'no-cache');
     }
   } }));
   app.get('*', (req, res, next) => {
     if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 } else {

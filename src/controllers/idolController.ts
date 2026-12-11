@@ -12,9 +12,14 @@ export function overview(req: Request, res: Response) {
   if (req.query.seasonId && (!season || season.status === 'draft')) return res.status(404).json({error:'Temporada no encontrada.'});
   const frozen = season ? leagueStore.archivedSeasons.get(season.id)?.idolRankings : undefined;
   res.setHeader('Cache-Control','no-store');
-  return res.json({season:season || null, catalog:IDOLS, competitionDate:today(),
-    seasons:leagueStore.getAllSeasons().filter(s=>s.status !== 'draft'),
-    rankings:frozen || rankIdols(leagueStore.idolSubmissions,season?.id || '',season?.status==='archived',leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol'), leagueStore.getWeeklyGamePoints(season?.id ?? '', 'idols'))});
+  const rankings = frozen || rankIdols(leagueStore.idolSubmissions, season?.id || '',
+    season?.status === 'archived', leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls,
+    leagueStore.getEventPoints(season, 'idol'), leagueStore.getWeeklyGamePoints(season?.id ?? '', 'idols'));
+  if (req.query.view === 'leaders') {
+    return res.json({ rankings: { male: rankings.male.slice(0, 1), female: rankings.female.slice(0, 1) } });
+  }
+  return res.json({ season: season || null, catalog: IDOLS, competitionDate: today(),
+    seasons: leagueStore.getAllSeasons().filter(s => s.status !== 'draft'), rankings });
 }
 export function status(req: AuthenticatedRequest, res: Response) {
   const season = leagueStore.getActiveSeason();
