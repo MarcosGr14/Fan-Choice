@@ -107,9 +107,9 @@ En **Predicción semanal**, cada cuenta elige un intérprete de cualquier país.
 
 ## Juegos semanales
 
-**Match o Pass** sortea 25 hombres y 25 mujeres en Actuación y otros 25 y 25 en Idols. Ambas cuentas reciben el mismo elenco de cada liga en un orden propio. Cada tarjeta se revela al avanzar. Pass da 0 puntos, Match da 25 y Super Match da 50. Cada cuenta puede usar hasta cinco Super Match por categoría y liga.
+**Match o Pass** sortea 25 hombres y 25 mujeres en Actuación y otros 25 y 25 en Idols. Cada cuenta recibe su propio elenco. El sorteo da prioridad a participantes que no salieron en la otra cuenta esa semana ni en la ronda anterior de la misma cuenta. Cada tarjeta se revela al avanzar. Pass da 0 puntos, Match da 25 y Super Match da 50. Cada cuenta puede usar hasta cinco Super Match por categoría y liga.
 
-**Duelos de grupos** sortea cinco enfrentamientos, con grupos masculinos, femeninos o mixtos en cualquier combinación. Cada cuenta elige un grupo por duelo y le da 25 puntos. Un grupo aparece como máximo en un duelo de la ronda.
+**Duelos de grupos** sortea cinco enfrentamientos, con grupos masculinos, femeninos o mixtos en cualquier combinación. Cada cuenta recibe sus propios duelos, elige un grupo por duelo y le da 25 puntos. Un grupo aparece como máximo en un duelo de la ronda.
 
 El avance se guarda con cada decisión y el sorteo se renueva cada lunes a las 00:00, hora de Panamá.
 

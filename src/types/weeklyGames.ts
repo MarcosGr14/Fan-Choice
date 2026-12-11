@@ -6,7 +6,13 @@ export type GameCategory = 'male' | 'female' | 'duels';
 export type MatchDecision = keyof typeof matchPoints;
 export type GameCard = { id: string; name: string; detail: string; portrait: string | null };
 export type GameSlot = GameCard[];
-export type GameRound = { league: GameLeague; seasonId: string; week: string; decks: Partial<Record<GameCategory, GameSlot[]>> };
+export type GameDecks = Partial<Record<GameCategory, GameSlot[]>>;
+export type GameRound = {
+  league: GameLeague;
+  seasonId: string;
+  week: string;
+  decks: GameDecks & { byParticipant?: Record<string, GameDecks> };
+};
 export type GameVote = {
   league: GameLeague; seasonId: string; week: string; participantId: string; day: string;
   category: GameCategory; position: number; cardId: string; decision: MatchDecision | 'duel'; points: number;

@@ -5,7 +5,7 @@ import { IDOLS } from '../data/idols';
 import { actingOriginLabel } from '../types/acting';
 import { isMixedArtist } from '../types/artistCategory';
 import { duelPoints, matchPoints, superMatchLimit, type GameCard, type GameCategory,
-  type GameLeague, type GameRound, type GameSlot, type GameState, type GameVote } from '../types/weeklyGames';
+  type GameDecks, type GameLeague, type GameRound, type GameSlot, type GameState, type GameVote } from '../types/weeklyGames';
 import { actingPeriods, actingRoster, ActingError } from './actingLeague';
 
 const matchCategories = ['male', 'female'] as const;
@@ -22,32 +22,48 @@ function shuffled<T>(source: readonly T[]) {
   return items;
 }
 
-function draw<T>(pool: readonly T[], size: number) {
+function draw<T extends { id: string }>(pool: readonly T[], size: number, used: Set<string>, recent: Set<string>) {
   if (pool.length < size) throw new ActingError('GAME_POOL', 'Todavía faltan participantes para completar el sorteo.', 409);
-  return shuffled(pool).slice(0, size);
+  const priority = (id: string) => (used.has(id) ? 2 : 0) + (recent.has(id) ? 1 : 0);
+  const selected = shuffled(pool).sort((a, b) => priority(a.id) - priority(b.id)).slice(0, size);
+  return shuffled(selected);
 }
 
-async function makeDecks(session: ActingSession, store: LeagueStore, league: GameLeague, day: string, now: Date): Promise<GameRound['decks']> {
+function deckIds(decks: GameDecks) {
+  return (['male', 'female', 'duels'] as const).flatMap(category => (decks[category] ?? []).flat().map(card => card.id));
+}
+
+async function makeDecks(session: ActingSession, store: LeagueStore, league: GameLeague, day: string, now: Date,
+  played: GameDecks, otherDecks: GameDecks[], previous: GameDecks): Promise<GameDecks> {
+  const used = new Set(otherDecks.flatMap(deckIds));
+  const recent = new Set(deckIds(previous));
+  const alreadyPlayed = new Set(deckIds(played));
   if (league === 'groups') {
     const groups = store.getAllArtists().filter(artist => artist.artistType === 'group' && artist.isEligible &&
-      artist.status === 'approved' && artist.eligibilityEffectiveDate <= day);
-    const cards = draw(groups, duelSize * 2).map((group): GameCard => ({
+      artist.status === 'approved' && artist.eligibilityEffectiveDate <= day && !alreadyPlayed.has(artist.id));
+    const kept = played.duels ?? [];
+    const remaining = duelSize - kept.length;
+    const cards = draw(groups, remaining * 2, used, recent).map((group): GameCard => ({
       id: group.id, name: group.displayName, portrait: group.imageUrl,
       detail: isMixedArtist(group) ? 'Grupo mixto' : group.category === 'male' ? 'Grupo masculino' : 'Grupo femenino',
     }));
-    return { duels: Array.from({ length: duelSize }, (_, index) => cards.slice(index * 2, index * 2 + 2)) };
+    return { duels: [...kept, ...Array.from({ length: remaining }, (_, index) => cards.slice(index * 2, index * 2 + 2))] };
   }
 
   const people = league === 'acting'
     ? (await actingRoster(session)).filter(person => !person.joinedAt || Date.parse(person.joinedAt) <= +now)
       .map(person => ({ ...person, detail: actingOriginLabel(person) }))
     : IDOLS.map(idol => ({ ...idol, detail: idol.group, portrait: `/images/idols/${encodeURIComponent(idol.id)}.webp` }));
-  const cards = (category: typeof matchCategories[number]) => draw(people.filter(person => person.category === category), matchSize)
-    .map(({ id, name, detail, portrait }): GameSlot => [{ id, name, detail, portrait }]);
+  const cards = (category: typeof matchCategories[number]) => {
+    const kept = played[category] ?? [];
+    const pool = people.filter(person => person.category === category && !alreadyPlayed.has(person.id));
+    return [...kept, ...draw(pool, matchSize - kept.length, used, recent)
+      .map(({ id, name, detail, portrait }): GameSlot => [{ id, name, detail, portrait }])];
+  };
   return { male: cards('male'), female: cards('female') };
 }
 
-function playerDeck(round: GameRound, category: GameCategory, participantId: string) {
+function legacyDeck(round: GameRound, category: GameCategory, participantId: string) {
   const slots = round.decks[category] ?? [];
   if (category === 'duels') return slots;
   return slots.map(slot => ({ slot, key: createHash('sha256').update(
@@ -55,17 +71,23 @@ function playerDeck(round: GameRound, category: GameCategory, participantId: str
     .sort((a, b) => a.key.localeCompare(b.key)).map(({ slot }) => slot);
 }
 
-function gameState(round: GameRound, category: GameCategory, participantId: string, votes: GameVote[]): GameState {
+function playedLegacyDecks(round: GameRound, participantId: string, votes: GameVote[]): GameDecks {
+  const categories = round.league === 'groups' ? ['duels'] as const : matchCategories;
+  return Object.fromEntries(categories.map(category => [category, legacyDeck(round, category, participantId)
+    .slice(0, votes.filter(vote => vote.participantId === participantId && vote.category === category).length)]));
+}
+
+function gameState(round: GameRound, decks: GameDecks, category: GameCategory, votes: GameVote[]): GameState {
   const progress: GameState['progress'] = {};
   for (const option of round.league === 'groups' ? ['duels'] as const : matchCategories) {
     const recorded = votes.filter(vote => vote.category === option);
-    progress[option] = { played: recorded.length, total: round.decks[option]?.length ?? 0,
+    progress[option] = { played: recorded.length, total: decks[option]?.length ?? 0,
       supersLeft: superMatchLimit - recorded.filter(vote => vote.decision === 'super').length };
   }
   const position = progress[category]!.played;
   return { seasonId: round.seasonId, week: round.week, category, position, progress,
     closesAt: new Date(Date.parse(`${round.week}T00:00:00-05:00`) + weekMs).toISOString(),
-    cards: playerDeck(round, category, participantId)[position] ?? [],
+    cards: decks[category]?.[position] ?? [],
   };
 }
 
@@ -86,15 +108,30 @@ export async function weeklyGame(session: ActingSession, store: LeagueStore, lea
     throw new ActingError('GAME_PERIOD', 'Cambió la semana o la temporada. Vuelve a abrir el juego.', 409);
   }
 
-  let round = await session.gameRound(league, seasonId, week);
-  if (!round) {
+  const round = await session.gameRound(league, seasonId, week) ?? { league, seasonId, week, decks: {} };
+  const savedDecks = round.decks.byParticipant ?? {};
+  let decks = savedDecks[participantId];
+  let votes: GameVote[];
+  if (decks) {
+    votes = await session.gameVotes(league, seasonId, week, participantId);
+  } else {
     if (decision !== undefined) throw new ActingError('GAME_ROUND', 'Vuelve a abrir el juego para iniciar la ronda.', 409);
-    round = { league, seasonId, week, decks: await makeDecks(session, store, league, day, now) };
-    await session.saveGameRound(round);
-    return { state: gameState(round, scope, participantId, []) };
+    const hasLegacy = Boolean(round.decks.male || round.decks.female || round.decks.duels);
+    const legacyVotes = hasLegacy ? await session.gameVotes(league, seasonId, week) : [];
+    votes = legacyVotes.filter(vote => vote.participantId === participantId);
+    const otherLegacyPlayers = new Set(legacyVotes.map(vote => vote.participantId)
+      .filter(id => id !== participantId && !savedDecks[id]));
+    const otherDecks = [...Object.values(savedDecks),
+      ...[...otherLegacyPlayers].map(id => playedLegacyDecks(round, id, legacyVotes))];
+    const lastWeek = new Date(Date.parse(week) - weekMs).toISOString().slice(0, 10);
+    const previous = (await session.gameRound(league, seasonId, lastWeek))?.decks;
+    const previousDecks = previous?.byParticipant?.[participantId] ??
+      { male: previous?.male, female: previous?.female, duels: previous?.duels };
+    // Preserve completed positions on rounds created with the old shared draw.
+    decks = await makeDecks(session, store, league, day, now, playedLegacyDecks(round, participantId, votes), otherDecks, previousDecks);
+    await session.saveGameRound({ ...round, decks: { ...round.decks, byParticipant: { ...savedDecks, [participantId]: decks } } });
   }
-  const votes = await session.gameVotes(league, seasonId, week, participantId);
-  const state = gameState(round, scope, participantId, votes);
+  const state = gameState(round, decks, scope, votes);
   if (decision === undefined) return { state };
 
   if (scope === 'duels' ? decision !== 'duel' : decision !== 'pass' && decision !== 'match' && decision !== 'super') {
@@ -115,5 +152,5 @@ export async function weeklyGame(session: ActingSession, store: LeagueStore, lea
     await session.save({ participantId, key: `${seasonId}:match-pass:${week}:${scope}:${position}`, seasonId,
       kind: 'match-pass', day, awards: [{ id: cardId, points }], dice: null });
   }
-  return { state: gameState(round, scope, participantId, [...votes, vote]), vote };
+  return { state: gameState(round, decks, scope, [...votes, vote]), vote };
 }

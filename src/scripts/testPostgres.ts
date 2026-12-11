@@ -1,4 +1,4 @@
-import type { GameState } from '../types/weeklyGames';
+import type { GameRound, GameState } from '../types/weeklyGames';
 import type { ActingOverview, ActingStatus } from '../types/acting';
 // Destructive setup is restricted to a disposable loopback test database.
 process.env.NODE_ENV = 'test';
@@ -213,6 +213,16 @@ try {
   check(femaleMatch.progress.female?.supersLeft === 5 && femaleMatch.position === 0, 'Women have separate progress and allowance');
   const otherPlayer = await openGame('acting', 'male', admin.data.token);
   check(otherPlayer.position === 0 && otherPlayer.progress.male?.supersLeft === 5, 'Players have independent progress');
+  const { rows: [storedRound] } = await pool.query<Pick<GameRound, 'decks'>>(
+    "SELECT decks FROM public.weekly_game_rounds WHERE league = 'acting' AND season_id = $1 AND week = $2",
+    [match.seasonId, match.week]);
+  const players = Object.values(storedRound.decks.byParticipant ?? {});
+  check(players.length === 2 && (['male', 'female'] as const).every(category => {
+    const first = new Set(players[0][category]?.flat().map(card => card.id));
+    const second = players[1][category]?.flat() ?? [];
+    return first.size === 25 && second.length === 25 && second.every(card => !first.has(card.id));
+  }), 'Two accounts receive distinct persisted Actuación cards in both categories');
+
 
   const idolMatch = await openGame('idols', 'male');
   check((await playGame('idols', idolMatch, 'match')).status === 200, 'Idol Match saves on its own league');

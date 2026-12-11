@@ -14,7 +14,7 @@ export type ActingSession = {
   activeSeasonId(now: Date): Promise<string | undefined>;
   gameRound(league: GameLeague, seasonId: string, week: string): Promise<GameRound | undefined>;
   saveGameRound(round: GameRound): Promise<void>;
-  gameVotes(league: GameLeague, seasonId: string, week: string, participant: string): Promise<GameVote[]>;
+  gameVotes(league: GameLeague, seasonId: string, week: string, participant?: string): Promise<GameVote[]>;
   saveGameVote(vote: GameVote): Promise<void>;
   participants(): Promise<ActingCatalogPerson[]>;
   addParticipant(person: ActingCatalogPerson): Promise<void>;
@@ -55,13 +55,13 @@ function postgresSession(db: Connection, pool: Pool): ActingSession {
       return rows[0];
     },
     async saveGameRound(round) {
-      await db.query('INSERT INTO public.weekly_game_rounds (league,season_id,week,decks) VALUES ($1,$2,$3,$4)',
+      await db.query('INSERT INTO public.weekly_game_rounds (league,season_id,week,decks) VALUES ($1,$2,$3,$4) ON CONFLICT (league,season_id,week) DO UPDATE SET decks=EXCLUDED.decks',
         [round.league, round.seasonId, round.week, JSON.stringify(round.decks)]);
     },
     async gameVotes(league, seasonId, week, participant) {
       const { rows } = await db.query<GameVote>(`SELECT league, season_id AS "seasonId", week::text, participant_id AS "participantId",
         day::text, category, position, card_id AS "cardId", decision, points FROM public.weekly_game_votes
-        WHERE league=$1 AND season_id=$2 AND week=$3 AND participant_id=$4`, [league, seasonId, week, participant]);
+        WHERE league=$1 AND season_id=$2 AND week=$3 AND ($4::uuid IS NULL OR participant_id=$4)`, [league, seasonId, week, participant ?? null]);
       return rows;
     },
     async saveGameVote(vote) {
@@ -155,10 +155,14 @@ export function createActingDemo(now = new Date()): ActingSession {
     async gameRound(league, seasonId, week) {
       return structuredClone(gameRounds.find(round => round.league === league && round.seasonId === seasonId && round.week === week));
     },
-    async saveGameRound(round) { gameRounds.push(structuredClone(round)); },
+    async saveGameRound(round) {
+      const index = gameRounds.findIndex(item => item.league === round.league && item.seasonId === round.seasonId && item.week === round.week);
+      if (index === -1) gameRounds.push(structuredClone(round));
+      else gameRounds[index] = structuredClone(round);
+    },
     async gameVotes(league, seasonId, week, participant) {
       return structuredClone(gameVotes.filter(vote => vote.league === league && vote.seasonId === seasonId &&
-        vote.week === week && vote.participantId === participant));
+        vote.week === week && (!participant || vote.participantId === participant)));
     },
     async saveGameVote(vote) { gameVotes.push(structuredClone(vote)); },
     async participants() { return structuredClone(participants); },
