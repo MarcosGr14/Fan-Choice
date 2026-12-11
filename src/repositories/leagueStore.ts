@@ -1,10 +1,13 @@
 import { createActingDemo, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
+import type { GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
 import { catalogCelebrations, eventDay, eventEntryPoints } from '../services/specialEvents';
 import type { SpecialEventEntry } from '../types/specialEvents';
-import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
+import { intakeGroups } from '../data/musicIntake';
+import { today } from '../services/dates';
+import { musicOpeningPoints, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: PERSISTENT STATE REPOSITORY STORE
@@ -44,6 +47,7 @@ import { PostgresPersistence } from './postgresPersistence';
 export class LeagueStore {
   public idolSubmissions: IdolSubmission[] = [];
   public periodicSubmissions: PeriodicSubmission[] = [];
+  private weeklyGameAwards: GameScore[] = [];
   public dailyLuckRolls: DailyLuckRoll[] = [];
   public dailyLuckAvailable = true;
   public specialEventsStartsAt: string | null = new Date().toISOString();
@@ -108,6 +112,15 @@ export class LeagueStore {
       this.artists.set(a.id, a);
     }
 
+    for (const group of intakeGroups) {
+      this.artists.set(group.id, {
+        id: group.id, spotifyArtistId: group.spotifyId, displayName: group.name, searchNormalizedName: group.name.toLowerCase(),
+        imageUrl: `/images/groups/${group.id}.webp`, category: group.category, artistType: 'group',
+        groupType: group.category === 'female' ? 'girl_group' : 'boy_group', musicScene: 'kpop', originCountry: 'KR',
+        status: 'approved', isEligible: true, eligibilityEffectiveDate: today(),
+      });
+    }
+
     // Seasons
     this.seasons.set(ACTIVE_SEASON.id, { ...ACTIVE_SEASON });
     this.archivedSeasons.set(SAMPLE_HISTORICAL_SEASON.season.id, { ...SAMPLE_HISTORICAL_SEASON });
@@ -145,7 +158,7 @@ export class LeagueStore {
     const persistence = this.persistence || new PostgresPersistence(CONFIG.DATABASE_URL);
     try {
       const [participants, artists, seasons, listening, lastSync, archives,
-        idolSubmissions, periodicSubmissions, dailyLuck, specialEvents] = await Promise.all([
+        idolSubmissions, periodicSubmissions, dailyLuck, specialEvents, gameAwards, openingSubmissions] = await Promise.all([
         persistence.loadParticipants(),
         persistence.loadArtists(),
         persistence.loadSeasons(),
@@ -156,13 +169,16 @@ export class LeagueStore {
         persistence.loadPeriodicSubmissions(),
         persistence.loadDailyLuckRolls(),
         persistence.loadSpecialEvents(),
+        persistence.loadWeeklyGameAwards(),
+        persistence.loadMusicOpeningSubmissions(),
       ]);
       const activeSeason = seasons.find((s) => s.status === 'active');
       const ballots = activeSeason ? await persistence.loadBallots(activeSeason.id) : [];
 
       // Publish the refreshed snapshot without yielding to another request.
-      this.idolSubmissions = idolSubmissions;
+      this.idolSubmissions = [...idolSubmissions, ...openingSubmissions];
       this.periodicSubmissions = periodicSubmissions;
+      this.weeklyGameAwards = gameAwards;
       this.dailyLuckAvailable = dailyLuck !== null;
       this.dailyLuckRolls = dailyLuck ?? [];
       this.specialEventsStartsAt = specialEvents?.startsAt ?? null;
@@ -256,6 +272,19 @@ export class LeagueStore {
   async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {
     if (this.persistence) await this.persistence.saveDailyLuckRoll(roll);
     this.dailyLuckRolls.push(roll);
+  }
+
+  addWeeklyGameAward({ league, seasonId, day, cardId, points }: GameScore) {
+    if (league !== 'acting' && points) this.weeklyGameAwards.push({ league, seasonId, day, cardId, points });
+  }
+
+  getWeeklyGamePoints(seasonId: string, league: 'groups' | 'idols', through?: string) {
+    const totals = new Map<string, number>();
+    for (const award of this.weeklyGameAwards) {
+      if (award.league !== league || award.seasonId !== seasonId || (through && award.day > through)) continue;
+      totals.set(award.cardId, (totals.get(award.cardId) ?? 0) + award.points);
+    }
+    return totals;
   }
 
   async saveSpecialEvent(entry: SpecialEventEntry): Promise<boolean> {
@@ -562,6 +591,21 @@ export class LeagueStore {
     }
 
     if (activeSeason) {
+      for (const entry of this.idolSubmissions) {
+        if (!entry.openingBatch || entry.seasonId !== activeSeason.id || entry.competitionDate > endDate) continue;
+        for (const id of entry.groupIds ?? []) {
+          const stats = statsMap.get(id);
+          if (!stats) continue;
+          stats.openingPoints = (stats.openingPoints ?? 0) + musicOpeningPoints;
+          stats.cumulativePoints += musicOpeningPoints;
+        }
+      }
+      for (const [id, points] of this.getWeeklyGamePoints(activeSeason.id, 'groups', endDate)) {
+        const stats = statsMap.get(id);
+        if (!stats) continue;
+        stats.gamePoints = points;
+        stats.cumulativePoints += points;
+      }
       for (const [id, points] of sumLuckPoints(this.dailyLuckRolls, activeSeason.id, 'artist', endDate)) {
         const stats = statsMap.get(id);
         if (!stats) continue;

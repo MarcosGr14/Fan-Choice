@@ -1,3 +1,4 @@
+import { intakeMembers } from '../data/musicIntake';
 import { artistDebutDays, idolBirthdayDays } from '../data/eventAnniversaries';
 import { IDOLS } from '../data/idols';
 import type { Artist, Season } from '../types';
@@ -78,14 +79,16 @@ export function catalogCelebrations(artists: Artist[], season: Season | undefine
   const until = Math.min(now.getTime(), season.closedAt ? Date.parse(season.closedAt) : Infinity,
     targetDate ? Date.parse(`${targetDate}T05:00:00Z`) + 86_400_000 - 1 : Infinity);
   if (from > until) return [];
+  const admissionDates = new Map(artists.map(artist => [artist.spotifyArtistId, artist.eligibilityEffectiveDate]));
+  const intakeDates = new Map(intakeMembers.map(member => [member.idol.id, admissionDates.get(member.spotifyId)]));
   const targets = [
     ...artists.filter(a => a.isEligible && a.status === 'approved' && artistDebutDays[a.spotifyArtistId]).map(a => ({
       kind: 'artist' as const, targetId: a.id, name: a.displayName, imageUrl: a.imageUrl,
       day: artistDebutDays[a.spotifyArtistId], eligibleFrom: a.eligibilityEffectiveDate,
     })),
-    ...IDOLS.filter(i => idolBirthdayDays[i.id]).map(i => ({
+    ...IDOLS.filter(i => idolBirthdayDays[i.id] && (!intakeDates.has(i.id) || intakeDates.get(i.id))).map(i => ({
       kind: 'idol' as const, targetId: i.id, name: i.name, imageUrl: undefined,
-      day: idolBirthdayDays[i.id], eligibleFrom: season.startDate,
+      day: idolBirthdayDays[i.id], eligibleFrom: intakeDates.get(i.id) ?? season.startDate,
     })),
   ];
   const results: (CatalogCelebration & { day: string })[] = [];

@@ -1,4 +1,5 @@
 import { withActingPostgres, type ActingSession } from './actingPersistence';
+import type { GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import type { SpecialEventEntry } from '../types/specialEvents';
 import type { IdolSubmission, PeriodicSubmission } from '../types/idols';
@@ -79,6 +80,17 @@ export class PostgresPersistence {
     } finally { client.release(); }
   }
 
+  async loadWeeklyGameAwards(): Promise<GameScore[]> {
+    try {
+      const { rows } = await this.pool.query<GameScore>(`SELECT league, season_id AS "seasonId", day::text,
+        card_id AS "cardId", points FROM public.weekly_game_votes WHERE league IN ('idols', 'groups') AND points > 0`);
+      return rows;
+    } catch (error) {
+      if ((error as { code?: string })?.code === '42P01') return [];
+      throw error;
+    }
+  }
+
   async loadIdolSubmissions(): Promise<IdolSubmission[]> {
     try {
       const { rows } = await this.pool.query('SELECT season_id,participant_id,kind,category,competition_date,idol_ids,scoring_version FROM idol_submissions');
@@ -90,7 +102,25 @@ export class PostgresPersistence {
     }
   }
 
+  async loadMusicOpeningSubmissions(): Promise<IdolSubmission[]> {
+    try {
+      const { rows } = await this.pool.query<IdolSubmission>(`SELECT season_id AS "seasonId", participant_id AS "participantId",
+        'favorites' AS kind, 'all' AS category, competition_date AS "competitionDate", idol_ids AS "idolIds",
+        batch AS "openingBatch", group_ids AS "groupIds" FROM public.music_opening_submissions`);
+      return rows;
+    } catch (error) {
+      if ((error as { code?: string })?.code === '42P01') return [];
+      throw error;
+    }
+  }
+
   async saveIdolSubmission(s: IdolSubmission) {
+    if (s.openingBatch) {
+      await this.pool.query(`INSERT INTO public.music_opening_submissions
+        (season_id,participant_id,batch,competition_date,idol_ids,group_ids) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [s.seasonId,s.participantId,s.openingBatch,s.competitionDate,JSON.stringify(s.idolIds),JSON.stringify(s.groupIds ?? [])]);
+      return;
+    }
     await this.pool.query('INSERT INTO idol_submissions (season_id,participant_id,kind,category,competition_date,idol_ids,scoring_version) VALUES ($1,$2,$3,$4,$5,$6,$7)',
       [s.seasonId,s.participantId,s.kind,s.category,s.competitionDate,JSON.stringify(s.idolIds),s.scoringVersion ?? 1]);
   }

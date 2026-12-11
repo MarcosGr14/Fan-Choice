@@ -1,7 +1,9 @@
+import { intakeMembers } from './musicIntake';
 import type { Idol } from '../types/idols';
 
 // Competition categories are curated independently of Spotify.
 export const IDOLS: Idol[] = [
+  ...intakeMembers.map(member => member.idol),
   {
     "id": "twice-nayeon",
     "name": "Nayeon",

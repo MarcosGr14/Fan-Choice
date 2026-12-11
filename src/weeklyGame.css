@@ -1,0 +1,167 @@
+.weekly-game {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 36px);
+}
+
+.weekly-game-header {
+  justify-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.weekly-game-header > svg { flex: none; margin-top: 5px; color: var(--green); }
+.weekly-game-header h2 {
+  font: 700 clamp(1.3rem, 3vw, 2rem)/1.2 var(--font-display);
+  letter-spacing: -.065em;
+}
+
+.weekly-game-header p, .weekly-game-intro p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.weekly-game-intro, .weekly-game-finished { text-align: center; padding: 12px 0; }
+.weekly-game-intro button { margin-top: 14px; }
+
+.weekly-game-categories.category-tabs {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0;
+  gap: 12px;
+}
+
+.weekly-game-categories .category-tab {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  font-size: clamp(.8rem, 2.5vw, 1.1rem);
+}
+
+.weekly-game-categories small {
+  color: var(--muted);
+  font: 600 .8rem var(--font-ui);
+}
+
+.weekly-game-progress {
+  width: 100%;
+  max-width: 48rem;
+}
+
+.weekly-game-progress > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+
+.weekly-game-progress span { display: inline-flex; gap: 6px; align-items: center; }
+.weekly-game-progress progress { display: block; width: 100%; height: 8px; margin: 8px 0; accent-color: var(--green); }
+.weekly-game-progress small, .weekly-swipe-help { color: var(--muted); }
+.weekly-game-status { margin: -7px 0; min-height: 0; color: var(--green); text-align: center; }
+.weekly-game-status:empty { margin: 0; }
+.weekly-game-finished h3 { font-family: var(--font-display); font-weight: 700; margin-top: 8px; }
+.weekly-game-finished svg { margin: auto; color: var(--green); }
+.weekly-game-finished p { color: var(--muted); margin-top: 8px; }
+
+.weekly-match { width: min(100%, 24rem); display: grid; gap: 12px; }
+.weekly-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  animation: weekly-appear .2s ease-out;
+}
+
+.weekly-swipe { touch-action: pan-y; user-select: none; }
+.weekly-card-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.2;
+  background: var(--panel);
+  font: 700 clamp(1.5rem, 6vw, 3rem) var(--font-display);
+  color: var(--muted);
+}
+
+.weekly-card-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 33%; }
+.weekly-card-name { display: grid; align-content: start; gap: 3px; padding: clamp(9px, 2vw, 16px); overflow-wrap: anywhere; }
+.weekly-card-name strong { font-size: clamp(1rem, 3vw, 1.5rem); line-height: 1.15; }
+.weekly-card-name span { color: var(--muted); font-size: .875rem; }
+.weekly-swipe-help { font-size: .875rem; text-align: center; }
+
+.weekly-match-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.weekly-match-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 3px;
+  min-height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: clamp(.8rem, 2.8vw, 1rem);
+  line-height: 1.15;
+}
+.weekly-match-actions .weekly-match-primary { background: var(--volt); color: #151610; border-color: var(--volt); }
+.weekly-match-actions button:disabled { opacity: .45; }
+.weekly-game button[aria-disabled="true"] { cursor: default; }
+.weekly-duel { width: 100%; max-width: 48rem; }
+.weekly-duel-cards { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 3vw, 32px); }
+.weekly-duel .weekly-card-photo { aspect-ratio: 1.3; }
+.weekly-duel-pick { margin: 0 8px 10px; padding: 9px 3px; border-radius: 7px; background: var(--panel); text-align: center; font-weight: 700; }
+.weekly-versus {
+  position: absolute;
+  inset: 24% auto auto 50%;
+  transform: translateX(-50%);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  font: 700 .7rem var(--font-display);
+  pointer-events: none;
+}
+
+@media (hover:hover) {
+  .weekly-game button.weekly-card:not([aria-disabled="true"]):hover,
+  .weekly-match-actions button:not([aria-disabled="true"]):hover { border-color: var(--green); }
+}
+
+@keyframes weekly-appear {
+  from { opacity: .6; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weekly-card { animation: none; }
+}
+
+.idol-view-tabs.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px clamp(4px, 2vw, 18px);
+  margin: 0;
+}
+
+.idol-view-tabs .category-tab {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: clamp(4px, 1.8vw, 12px);
+  font-size: clamp(.75rem, 2.5vw, 1rem);
+  scroll-margin-top: 7rem;
+}
+
+.idol-view-tabs .category-tab.is-active { color: var(--text); }

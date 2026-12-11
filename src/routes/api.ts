@@ -1,6 +1,7 @@
 import { version } from '../../package.json' with { type: 'json' };
 import { getWeeklyHighlights } from '../services/weeklyHighlights';
 import { getCompetitorProfile } from '../services/competitorProfiles';
+import { playWeeklyGame } from '../controllers/weeklyGamesController';
 import * as actingController from '../controllers/actingController';
 import * as specialEventsController from '../controllers/specialEventsController';
 import * as dailyLuckController from '../controllers/dailyLuckController';
@@ -78,6 +79,8 @@ router.post('/special-events', authenticate, specialEventsController.submit);
 router.get('/daily-luck', authenticate, dailyLuckController.status);
 router.post('/daily-luck/:action(roll|choose)', authenticate, (req, res) =>
   dailyLuckController.mutate(req, res, req.params.action === 'roll' ? 'roll' : 'choose'));
+
+router.post('/weekly-games/:league', authenticate, playWeeklyGame);
 
 router.get('/acting', actingController.overview);
 router.get('/acting/me', authenticate, actingController.status);

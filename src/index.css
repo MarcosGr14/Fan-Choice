@@ -977,3 +977,10 @@
 
 .footer-admin-link { color:inherit; text-underline-offset:3px; }
 .footer-admin-link:hover, .footer-admin-link:focus-visible { text-decoration:underline; }
+
+.music-opening summary { cursor: pointer; }
+.music-opening summary > span { color: var(--muted); margin-inline-start: 8px; overflow-wrap: anywhere; }
+.music-opening h3 { font-weight: 700; }
+.music-opening .idol-picker { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+.music-opening .idol-picker .idol-portrait { flex: none; }
+.music-opening .idol-save { padding: 0; }

@@ -2,7 +2,14 @@ export const actingCountries = { KR: 'Corea del Sur', CN: 'China', TH: 'Tailandi
 export type ActingCountry = keyof typeof actingCountries;
 export type ActingCategory = 'male' | 'female';
 export type ActingBallot = 'daily' | 'weekly' | 'monthly' | 'opening' | 'birthday';
-export type ActingKind = ActingBallot | 'watch' | 'dice';
+export type ActingActivity = 'country-discovery' | 'prediction';
+export type ActingKind = ActingBallot | 'watch' | 'dice' | 'match-pass' | ActingActivity;
+export const actingActivityPoints = { 'country-discovery': 25, prediction: 20 } as const;
+export type ActingActivityStatus = {
+  week: string;
+  discovery: { country: ActingCountry; eligible: string[]; selected: string | null };
+  prediction: { eligible: string[]; selected: string | null; previous: { id: string; week: string; won: boolean } | null };
+};
 
 export const actingCaps = {
   KR: { daily: [43, 24], weekly: [59, 33], monthly: [15, 10] },
@@ -91,10 +98,12 @@ export type ActingStatus = {
   openingRounds: { id: string; ids: string[] }[];
   submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
+  activities: ActingActivityStatus | null;
 };
 export type ActingAction = {
   kind: ActingBallot; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
-} | { kind: 'new-opening'; batch: string; ids: string[] }
+} | { kind: ActingActivity; id: string; week: string }
+  | { kind: 'new-opening'; batch: string; ids: string[] }
   | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }
   | { kind: 'watch'; workId: string; completed: true; favoriteId?: string };

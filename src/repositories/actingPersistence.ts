@@ -1,3 +1,4 @@
+import type { GameLeague, GameRound, GameVote } from '../types/weeklyGames';
 import type { Pool, PoolClient } from 'pg';
 import type { ActingAward, ActingDice, ActingFrozenAward, ActingKind, ActingPerson, ActingSeason, ActingWork } from '../types/acting';
 
@@ -10,6 +11,11 @@ export type ActingEntry = {
 
 export type ActingSession = {
   load(participantId?: string, since?: string, seasonId?: string): Promise<{ seasons: ActingSeason[]; entries: ActingEntry[]; frozenRanking: ActingFrozenAward[] | null }>;
+  activeSeasonId(now: Date): Promise<string | undefined>;
+  gameRound(league: GameLeague, seasonId: string, week: string): Promise<GameRound | undefined>;
+  saveGameRound(round: GameRound): Promise<void>;
+  gameVotes(league: GameLeague, seasonId: string, week: string, participant: string): Promise<GameVote[]>;
+  saveGameVote(vote: GameVote): Promise<void>;
   participants(): Promise<ActingCatalogPerson[]>;
   addParticipant(person: ActingCatalogPerson): Promise<void>;
   works(): Promise<ActingWork[]>;
@@ -37,6 +43,32 @@ function postgresSession(db: Connection, pool: Pool): ActingSession {
         (await db.query<{ ranking: ActingFrozenAward[] | null }>('SELECT frozen_ranking AS ranking FROM public.acting_seasons WHERE id=$1', [seasonId])).rows[0]?.ranking ?? null :
         null;
       return { seasons, entries, frozenRanking };
+    },
+    async activeSeasonId(now) {
+      const { rows } = await db.query<{ id: string }>(
+        'SELECT id FROM public.acting_seasons WHERE closed_at IS NULL AND started_at <= $1', [now]);
+      return rows[0]?.id;
+    },
+    async gameRound(league, seasonId, week) {
+      const { rows } = await db.query<GameRound>(`SELECT league, season_id AS "seasonId", week::text, decks
+        FROM public.weekly_game_rounds WHERE league=$1 AND season_id=$2 AND week=$3`, [league, seasonId, week]);
+      return rows[0];
+    },
+    async saveGameRound(round) {
+      await db.query('INSERT INTO public.weekly_game_rounds (league,season_id,week,decks) VALUES ($1,$2,$3,$4)',
+        [round.league, round.seasonId, round.week, JSON.stringify(round.decks)]);
+    },
+    async gameVotes(league, seasonId, week, participant) {
+      const { rows } = await db.query<GameVote>(`SELECT league, season_id AS "seasonId", week::text, participant_id AS "participantId",
+        day::text, category, position, card_id AS "cardId", decision, points FROM public.weekly_game_votes
+        WHERE league=$1 AND season_id=$2 AND week=$3 AND participant_id=$4`, [league, seasonId, week, participant]);
+      return rows;
+    },
+    async saveGameVote(vote) {
+      await db.query(`INSERT INTO public.weekly_game_votes
+        (league,season_id,week,participant_id,day,category,position,card_id,decision,points)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [vote.league, vote.seasonId, vote.week, vote.participantId, vote.day,
+          vote.category, vote.position, vote.cardId, vote.decision, vote.points]);
     },
     async participants() {
       let table = catalogTableChecks.get(pool);
@@ -107,6 +139,8 @@ export function createActingDemo(now = new Date()): ActingSession {
   const entries = new Map<string, ActingEntry>();
   const works: ActingWork[] = [];
   const participants: ActingCatalogPerson[] = [];
+  const gameRounds: GameRound[] = [];
+  const gameVotes: GameVote[] = [];
   const history = new Map<string, ActingFrozenAward[]>();
   const key = (entry: ActingEntry) => `${entry.participantId}/${entry.key}`;
   return {
@@ -115,6 +149,18 @@ export function createActingDemo(now = new Date()): ActingSession {
       return structuredClone({ seasons, frozenRanking: selected ? history.get(selected) ?? null : null, entries: [...entries.values()].filter(entry =>
         entry.seasonId === selected || (since && entry.day >= since) || (entry.participantId === participantId && entry.kind === 'watch')) });
     },
+    async activeSeasonId(now) {
+      return seasons.find(season => !season.closedAt && Date.parse(season.startedAt) <= +now)?.id;
+    },
+    async gameRound(league, seasonId, week) {
+      return structuredClone(gameRounds.find(round => round.league === league && round.seasonId === seasonId && round.week === week));
+    },
+    async saveGameRound(round) { gameRounds.push(structuredClone(round)); },
+    async gameVotes(league, seasonId, week, participant) {
+      return structuredClone(gameVotes.filter(vote => vote.league === league && vote.seasonId === seasonId &&
+        vote.week === week && vote.participantId === participant));
+    },
+    async saveGameVote(vote) { gameVotes.push(structuredClone(vote)); },
     async participants() { return structuredClone(participants); },
     async addParticipant(person) { participants.push(structuredClone(person)); },
     async works() { return structuredClone(works); },

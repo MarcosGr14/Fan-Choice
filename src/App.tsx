@@ -29,6 +29,7 @@ const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 const ActingLeague = lazy(() => import('./ActingLeague'));
 const ActingCatalogForm = lazy(() => import('./ActingCatalogForm'));
 const IdolLeague = lazy(() => import('./IdolLeague'));
+const WeeklyGame = lazy(() => import('./WeeklyGame'));
 const DailyLuck = lazy(() => import('./DailyLuck'));
 const PeriodicVoting = lazy(() => import('./PeriodicVoting'));
 const LifetimeHistory = lazy(() => import('./LifetimeHistory').then(module => ({ default: module.LifetimeHistory })));
@@ -262,7 +263,7 @@ export function App() {
         <button className="theme-toggle" type="button" aria-label={theme==='dark'?'Cambiar al tema Día':'Cambiar al tema Noche'} title={theme==='dark'?'Tema Día':'Tema Noche'} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button>
         {user ? <details className="account-menu"><summary aria-label={`Menú de usuario: ${user.displayName}`}><UserRound size={17}/><span>{user.displayName}</span><ChevronDown className="account-chevron" size={15}/></summary><div className="account-menu-panel"><p className="account-menu-name">{user.displayName}</p><span className="account-menu-role">{user.role==='admin'?'Administración':'Participante'}</span><button type="button" className="account-logout" onClick={e=>{apiClient.setToken(null);setUser(null);setVotes(null);navigate('rankings');setNotice('Sesión cerrada.');e.currentTarget.closest('details')?.removeAttribute('open');}}><LogOut size={15}/> Cerrar sesión</button></div></details> : <button className="login-header-button" onClick={()=>setShowLogin(true)}><UserRound size={16}/> Entrar</button>}
       </div>
-      {tab!=='acting' && <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['acting','Actuación'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>}
+      {tab!=='acting' && <nav className="site-nav" aria-label="Navegación principal">{[['rankings','Inicio'],['acting','Actuación'],['ranking','Ranking'],['voting','Votar'],['periodic','Mega Voto'],['luck','Suerte diaria'],['idols','Idols'],['duels','Duelos'],['history','Stats · Spotify'],['archive','Archivo']].map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={tab===id?'nav-tab is-active':'nav-tab'}>{label}</button>)}</nav>}
     </div></header>
     <main data-section={tab} className={'page-content space-y-7 '+(tab==='rankings'?'rankings-home':'')}>
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
@@ -283,6 +284,9 @@ export function App() {
       {tab==='ranking' && overview && <RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
+      {tab==='duels' && <Suspense fallback={<LoadingSkeleton/>}>
+        <WeeklyGame key={user?.id || 'public'} league="groups" signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
+      </Suspense>}
       {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} account={user?.id} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={user?.id||'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}

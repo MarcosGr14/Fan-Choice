@@ -10,6 +10,8 @@ const { runSpecialEventTests } = await import('../services/specialEvents.test');
 await runSpecialEventTests();
 const { runActingTests } = await import('../services/actingLeague.test');
 await runActingTests();
+const { runWeeklyGameTests } = await import('../services/weeklyGames.test');
+await runWeeklyGameTests();
 const { runCompetitorProfileTests } = await import('../services/competitorProfiles.test');
 await runCompetitorProfileTests();
 const { runWeeklyAndDraftTests } = await import('../services/weeklyHighlights.test');

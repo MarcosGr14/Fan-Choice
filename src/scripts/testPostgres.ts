@@ -1,3 +1,4 @@
+import type { GameState } from '../types/weeklyGames';
 import type { ActingOverview, ActingStatus } from '../types/acting';
 // Destructive setup is restricted to a disposable loopback test database.
 process.env.NODE_ENV = 'test';
@@ -160,6 +161,125 @@ try {
   const candidateRounds = ((await request('/acting/me', 'GET', undefined, actingAuth)).data as ActingStatus).openingRounds;
   check(candidateRounds.some(round => round.ids.length === 1 && round.ids[0] === candidateCreated.data.id),
     'A new acting participant appears in an opening round');
+  const activitiesMigration = await readFile('db/migrations/017_acting_weekly_activities.sql', 'utf8');
+  await pool.query(activitiesMigration);
+  await pool.query(activitiesMigration);
+  const games = ((await request('/acting/me', 'GET', undefined, actingAuth)).data as ActingStatus).activities!;
+  const discoveryPlay = { kind: 'country-discovery', id: games.discovery.eligible[0], week: games.week };
+  const simultaneousDiscovery = await Promise.all([request('/acting', 'POST', discoveryPlay, actingAuth),
+    request('/acting', 'POST', discoveryPlay, actingAuth)]);
+  check(simultaneousDiscovery.map(result => result.status).sort().join() === '200,409', 'Country discovery awards once per account');
+  const predictionPlay = { kind: 'prediction', id: games.prediction.eligible[0], week: games.week };
+  check((await request('/acting', 'POST', predictionPlay, actingAuth)).status === 200, 'Weekly prediction persists');
+  const gameLedger = await pool.query("SELECT kind, awards FROM acting_entries WHERE kind IN ('country-discovery', 'prediction') ORDER BY kind");
+  check(gameLedger.rows.map(row => row.awards[0].points).join() === '25,0', 'Discovery scores now and prediction waits for settlement');
+  const matchMigration = await readFile('db/migrations/018_weekly_match_and_duels.sql', 'utf8');
+  check((await request('/weekly-games/acting', 'POST', { category: 'male' }, actingAuth)).status === 503,
+    'The weekly game reports a pending migration without affecting Actuación');
+  await pool.query(matchMigration);
+  await pool.query(matchMigration);
+  check((await request('/weekly-games/acting', 'POST', { category: 'male' })).status === 401, 'Weekly games require authentication');
+  async function openGame(league: string, category: GameState['category'], auth = actingAuth): Promise<GameState> {
+    const result = await request('/weekly-games/' + league, 'POST', { category }, auth);
+    if (result.status !== 200) throw new Error(`Could not open ${league}: ${result.status} ${result.data.error}`);
+    return result.data;
+  }
+  function playGame(league: string, state: GameState, decision: string, cardId = state.cards[0]?.id) {
+    return request('/weekly-games/' + league, 'POST', { category: state.category, position: state.position,
+      week: state.week, seasonId: state.seasonId, cardId, decision }, actingAuth);
+  }
+  let match = await openGame('acting', 'male');
+  check(match.cards.length === 1 && match.progress.male?.total === 25 && match.progress.female?.total === 25 &&
+    !Object.hasOwn(match, 'decks'), 'Match o Pass reveals one card and draws 25 people per category');
+  check((await playGame('acting', match, 'super', 'not-a-card')).status === 409, 'Cannot vote for an unrevealed card');
+  const stale = { ...match, week: '2020-01-06' };
+  check((await playGame('acting', stale, 'match')).status === 409, 'Cannot reuse a previous weekly ballot');
+  const actorId = match.cards[0].id;
+  const beforeMatch = ((await request('/acting')).data as ActingOverview).ranking.find(row => row.id === actorId)?.points ?? 0;
+  const superRace = await Promise.all([playGame('acting', match, 'super'), playGame('acting', match, 'super')]);
+  check(superRace.map(result => result.status).sort().join() === '200,409', 'Concurrent Super Match is credited just once');
+  const afterMatch = ((await request('/acting')).data as ActingOverview).ranking.find(row => row.id === actorId)?.points ?? 0;
+  check(afterMatch - beforeMatch === 50, 'Acting ranking gets exactly 50 Super Match points');
+  match = await openGame('acting', 'male');
+  check(match.position === 1 && match.progress.male?.supersLeft === 4, 'Reload preserves progress');
+  for (let index = 1; index < 5; index++) {
+    const result = await playGame('acting', match, 'super');
+    check(result.status === 200, 'Super Match within allowance');
+    match = result.data;
+  }
+  check((await playGame('acting', match, 'super')).data.errorCode === 'GAME_SUPERS', 'Sixth Super Match is rejected');
+  check((await playGame('acting', match, 'pass')).status === 200, 'Pass remains available with no Super Match left');
+  const femaleMatch = await openGame('acting', 'female');
+  check(femaleMatch.progress.female?.supersLeft === 5 && femaleMatch.position === 0, 'Women have separate progress and allowance');
+  const otherPlayer = await openGame('acting', 'male', admin.data.token);
+  check(otherPlayer.position === 0 && otherPlayer.progress.male?.supersLeft === 5, 'Players have independent progress');
+
+  const idolMatch = await openGame('idols', 'male');
+  check((await playGame('idols', idolMatch, 'match')).status === 200, 'Idol Match saves on its own league');
+  const idolRow = (await request('/idols')).data.rankings.male.find((row: { id: string }) => row.id === idolMatch.cards[0].id);
+  check(idolRow.gamePoints === 25, 'Idol ranking gets exactly 25 Match points');
+  let duel = await openGame('groups', 'duels');
+  const allGroups = new Set<string>();
+  const chosenGroup = duel.cards[0].id;
+  for (let index = 0; index < 5; index++) {
+    check(duel.cards.length === 2 && duel.cards.every(card => card.detail.startsWith('Grupo') && !allGroups.has(card.id)),
+      'Each duel offers two distinct groups with no repeats across the week');
+    duel.cards.forEach(card => allGroups.add(card.id));
+    const result = await playGame('groups', duel, 'duel');
+    check(result.status === 200, 'Select one winner per duel');
+    duel = result.data;
+  }
+  check(duel.cards.length === 0 && duel.position === 5 && (await playGame('groups', duel, 'duel', chosenGroup)).status === 409,
+    'No sixth duel after the round ends');
+  const freshGamesStore = new LeagueStore();
+  await freshGamesStore.initFromDatabase();
+  check(freshGamesStore.getWeeklyGamePoints(duel.seasonId, 'groups').get(chosenGroup) === 25 &&
+    freshGamesStore.getWeeklyGamePoints(idolMatch.seasonId, 'idols').get(idolMatch.cards[0].id) === 25,
+    'Music game points survive a new store initialization');
+  const gameStandings = freshGamesStore.computeCumulativeStandings();
+  check([...gameStandings.maleStats, ...gameStandings.femaleStats].some(row => row.artist.id === chosenGroup && row.gamePoints === 25),
+    'Duel points are included in the group standings');
+  await freshGamesStore.close();
+  const gameProtection = await pool.query("SELECT relrowsecurity FROM pg_class WHERE relname IN ('weekly_game_rounds','weekly_game_votes')");
+  check(gameProtection.rows.length === 2 && gameProtection.rows.every(row => row.relrowsecurity), 'Weekly game data has RLS');
+  const intakeMigration = await readFile('db/migrations/019_a2o_music_intake.sql', 'utf8');
+  await pool.query(intakeMigration);
+  await pool.query(intakeMigration);
+  const originalFavorite = 'twice-nayeon';
+  const { competitionDate, seasonId: openingSeason } = (await request('/idols/me', 'GET', undefined, actingAuth)).data;
+  const originalBallot = { kind: 'favorites', category: 'all', idolIds: [originalFavorite], seasonId: openingSeason, competitionDate };
+  check((await request('/idols/votes', 'POST', originalBallot, actingAuth)).status === 201, 'Normal idol opening is saved first');
+  const intake = (await request('/idols/me', 'GET', undefined, actingAuth)).data.openingRounds[0];
+  check(intake?.id === 'a2o-lite-soul' && intake.groups.length === 2 && intake.idolIds.length === 24,
+    'Existing account can choose all new A2O groups and idols');
+  const openingGame = { kind: 'opening-new', batch: intake.id, seasonId: openingSeason, competitionDate,
+    idolIds: ['a2o-lite-young', 'a2o-soul-moon'], groupIds: [intake.groups[0].id] };
+  check((await request('/idols/votes', 'POST', { ...openingGame, idolIds: [originalFavorite] }, actingAuth)).status === 400,
+    'A supplementary opening cannot award a previous idol');
+  const openingRaceResults = await Promise.all([request('/idols/votes', 'POST', openingGame, actingAuth),
+    request('/idols/votes', 'POST', openingGame, actingAuth)]);
+  check(openingRaceResults.map(result => result.status).sort().join() === '201,409', 'Opening batch saves once per account');
+  const savedOpening = (await request('/idols/me', 'GET', undefined, actingAuth)).data;
+  check(savedOpening.favorites.join() === originalFavorite && !savedOpening.openingRounds.length,
+    'New favorites leave original favorites intact and close only their batch');
+  check((await request('/idols/votes', 'POST', { ...originalBallot, idolIds: ['a2o-lite-young'] }, admin.data.token)).status === 201,
+    'Second account can include A2O in the normal opening');
+  const otherOpening = (await request('/idols/me', 'GET', undefined, admin.data.token)).data.openingRounds[0];
+  check(otherOpening.idolIds.length === 23 && !otherOpening.idolIds.includes('a2o-lite-young'),
+    'Supplementary ballot excludes anyone already awarded by the same account');
+  check((await request('/idols/votes', 'POST', { ...openingGame, idolIds: [], groupIds: [] }, admin.data.token)).status === 201,
+    'Second account can independently close the round with no picks');
+  const afterOpening = (await request('/idols')).data.rankings;
+  check(afterOpening.female.find((row: { id: string; favoritePoints: number }) => row.id === 'a2o-lite-young').favoritePoints === 10 &&
+    afterOpening.male.find((row: { id: string; favoritePoints: number }) => row.id === 'a2o-soul-moon').favoritePoints === 5,
+    'Committed opening points add once per account in the Idol ranking');
+  const { maleStats: afterMale, femaleStats: afterFemale } = (await request('/league/overview')).data.standings;
+  check([...afterMale, ...afterFemale].find(row => row.artist.id === intake.groups[0].id)?.openingPoints === 5,
+    'The favorite group receives five points in the Music ranking');
+  const a2oProfile = (await request('/profiles/artist/' + intake.groups[0].id)).data;
+  check(a2oProfile.members.length === 9 && a2oProfile.description.includes('NEON'), 'A2O LITE profile lists its nine members and debut single');
+  const a2oSoulProfile = (await request('/profiles/artist/' + intake.groups[1].id)).data;
+  check(a2oSoulProfile.members.length === 15 && a2oSoulProfile.description.includes('SUPERSTAR'), 'A2O SOUL profile lists its fifteen members and first single');
   const archiveId = actingCatalog.season.id;
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;

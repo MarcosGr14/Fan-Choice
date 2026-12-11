@@ -235,6 +235,41 @@ export async function runActingTests() {
   await legacyWatch.advance('Segunda temporada', date, legacyClosure);
   assert.equal((await actingOverview(legacyWatch, date, 'demo')).ranking.find(award => award.id === korea[1])?.points, 75);
 
+  const gamesSession = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+  const gameDay = new Date('2026-12-14T12:00:00Z');
+  const gameStatus = (await actingStatus(gamesSession, 'one', undefined, gameDay)).activities!;
+  assert.equal(gameStatus.discovery.country, 'KR');
+  const gameOverview = await actingOverview(gamesSession, gameDay);
+  const koreanIds = new Set(gameOverview.people.filter(person => person.country === 'KR').map(person => person.id));
+  const koreanRanking = gameOverview.ranking.filter(row => koreanIds.has(row.id));
+  const discoveryGame = { kind: 'country-discovery', week: gameStatus.week, id: gameStatus.discovery.eligible[0] };
+  await assert.rejects(submitActing(gamesSession, 'one', undefined, gameDay, { ...discoveryGame, id: koreanRanking[0].id }),
+    { code: 'ACTING_SELECTION' });
+  const discoverySaved = await submitActing(gamesSession, 'one', undefined, gameDay, discoveryGame);
+  assert.equal(discoverySaved.activities?.discovery.selected, discoveryGame.id);
+  await assert.rejects(submitActing(gamesSession, 'one', undefined, gameDay, discoveryGame), { code: 'ACTING_DUPLICATE' });
+
+  const mover = koreanRanking.at(-1)!.id;
+  const prediction = { kind: 'prediction', week: gameStatus.week, id: mover };
+  await submitActing(gamesSession, 'one', undefined, gameDay, prediction);
+  await submitActing(gamesSession, 'two', undefined, gameDay, { ...prediction, id: koreanRanking[0].id });
+  await assert.rejects(submitActing(gamesSession, 'one', undefined, gameDay, prediction), { code: 'ACTING_DUPLICATE' });
+  await gamesSession.save({ participantId: 'test-voter', seasonId: 'demo', day: '2026-12-20',
+    key: 'test-vote', kind: 'weekly', dice: null, awards: [{ id: mover, points: 200 }] });
+  const beforeSettling = new Date('2026-12-21T04:59:59Z');
+  const nextWeek = new Date('2026-12-21T05:00:00Z');
+  assert.equal((await actingOverview(gamesSession, beforeSettling)).ranking.find(row => row.id === mover)?.points, 200);
+  assert.equal((await actingOverview(gamesSession, nextWeek)).ranking.find(row => row.id === mover)?.points, 220);
+  assert.equal((await actingOverview(gamesSession, nextWeek)).ranking.find(row => row.id === discoveryGame.id)?.points, 25);
+  const gameProfile = await actingProfileData(gamesSession, mover, nextWeek);
+  assert.equal(gameProfile.breakdownThrough('2026-12-21').get('prediction'), 20);
+  assert.equal(gameProfile.breakdownThrough('2026-12-20').get('prediction'), undefined);
+  const afterGame = (await actingStatus(gamesSession, 'one', undefined, nextWeek)).activities!;
+  assert.equal(afterGame.discovery.country, 'CN');
+  assert.deepEqual(afterGame.prediction.previous, { id: mover, week: gameStatus.week, won: true });
+  assert.equal((await actingStatus(gamesSession, 'two', undefined, nextWeek)).activities?.prediction.previous?.won, false);
+  await assert.rejects(submitActing(gamesSession, 'one', undefined, nextWeek, prediction), { code: 'ACTING_PERIOD_CHANGED' });
+
   const renNagase = overview.people.find(person => person.id === 'jp-m-015');
   assert.equal(renNagase?.name, 'Ren Nagase');
   const beforeRenBirthday = await actingOverview(session, new Date('2027-01-22T14:59:59Z'));

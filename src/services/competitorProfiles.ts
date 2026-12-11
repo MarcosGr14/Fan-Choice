@@ -2,6 +2,7 @@ import actingCatalog from '../data/actingCatalog.json' with { type: 'json' };
 import { IDOLS } from '../data/idols';
 import { actingIdolLinks, artistIdolLinks, misamoMembers } from '../data/profileLinks';
 import type { LeagueStore } from '../repositories/leagueStore';
+import { intakeGroups } from '../data/musicIntake';
 import { actingCountries, actingOriginLabel, type ActingAward, type ActingPerson, type ActingSeason } from '../types/acting';
 import type { PointSource, CompetitorProfile, ProfileParticipation, ProfileSeason, ProfileTarget } from '../types/competitorProfile';
 import type { Artist, Category, Season } from '../types';
@@ -99,6 +100,8 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
       { label: 'Favorito mensual', points: monthly },
       { label: 'Bonus de escucha', points: row.cumulativeBonusPoints },
       { label: 'Suerte diaria', points: row.luckPoints ?? 0 },
+      { label: 'Favoritos de apertura', points: row.openingPoints ?? 0 },
+      { label: 'Duelos de grupos', points: row.gamePoints ?? 0 },
       { label: 'Eventos', points: row.eventPoints ?? 0 },
     ] };
   };
@@ -109,7 +112,7 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
 export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string) {
   return rankIdols(store.idolSubmissions.filter(row => row.competitionDate <= through), season.id, false,
     store.periodicSubmissions.filter(row => row.submittedDate <= through), store.dailyLuckRolls.filter(row => row.date <= through),
-    store.getEventPoints(season, 'idol', now, through));
+    store.getEventPoints(season, 'idol', now, through), store.getWeeklyGamePoints(season.id, 'idols', through));
 }
 
 function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: Date): ProfileParticipation {
@@ -130,6 +133,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
     { label: 'Mega Voto', points: entry.weeklyVotePoints ?? 0 },
     { label: 'Bias del mes', points: entry.monthlyVotePoints ?? 0 },
     { label: 'Suerte diaria', points: entry.luckPoints ?? 0 },
+    { label: 'Match o Pass', points: entry.gamePoints ?? 0 },
     { label: 'Eventos', points: entry.eventPoints ?? 0 },
   ] } : zeroPoints;
   return { league: 'idol', current, history, ...(season ? weeklyProfile(now, season.startDate, date => snapshot(read(date))) : emptyWeekly),
@@ -137,7 +141,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
 }
 
 const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
-  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', watch: 'Vistos', celebration: 'Cumpleaños' };
+  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', watch: 'Vistos', celebration: 'Cumpleaños' };
 
 async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {
   try {
@@ -185,9 +189,12 @@ export async function getCompetitorProfile(store: LeagueStore, target: ProfileTa
   const members = !groupKey ? [] : IDOLS.filter(member => groupKey === 'misamo' ? misamoMembers.includes(member.id)
     : [groupKey, ...(groupKey === 'txt' ? ['tomorrowxtogethertxt'] : [])].includes(identityName(member.group)));
   const country = actor ? actingOriginLabel(actor) : null;
+  const intake = artist && intakeGroups.find(entry => entry.spotifyId === artist.spotifyArtistId);
   const description = [
     isGroup ? (groupKey === 'misamo' ? 'Subunidad de TWICE.' : 'Grupo de música de ' + (artist.originCountry === 'JP' ? 'Japón' : artist.originCountry === 'KR' ? 'Corea del Sur' : artist.originCountry) + '.')
       : group ? 'Integrante de ' + group + '.' : '',
+    intake ? `Grupo de A2O Entertainment. Publicó «${intake.firstSingle}» el ${new Intl.DateTimeFormat('es-PA',
+      { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(intake.debut))}.` : '',
     artist?.artistType === 'soloist' || idol?.group === 'Solista' ? 'Solista.' : '',
     actor ? (actor.category === 'female' ? 'Actriz' : 'Actor') + ' en la liga de ' + country + '.' : '',
   ].filter(Boolean).join(' ');

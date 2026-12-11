@@ -101,7 +101,7 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
     });
 
     closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false,
-      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now));
+      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now), leagueStore.getWeeklyGamePoints(season.id, 'idols'));
 
     const previousDay = actingPeriods(new Date(+now - 7 * 86_400_000)).date;
     const earlier = previousDay >= season.startDate ? musicGalaRanks(

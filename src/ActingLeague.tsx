@@ -8,17 +8,19 @@ import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Gl
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
-import { actingVotePoints, actingCap, actingCountries, actingOriginLabel, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingBallot, type ActingCategory,
+import { actingActivityPoints, actingVotePoints, actingCap, actingCountries, actingOriginLabel, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingWatchWindow, actingDicePool, actingDiceScopes, discoveryCap, type ActingAction, type ActingActivity, type ActingBallot, type ActingCategory,
   type ActingCountry, type ActingOverview, type ActingPerson, type ActingStatus } from './types/acting';
 import './acting.css';
 
 const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.ActingSeasonGala })));
+const WeeklyGame = lazy(() => import('./WeeklyGame'));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
-const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', watch: 'Vistos' } as const;
+const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', dice: 'Suerte diaria', activities: 'Actividades', match: 'Match o Pass', watch: 'Vistos' } as const;
 type Section = keyof typeof sections | 'new-opening';
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
+const activityNames = { 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal' } as const;
 const genders = { male: 'Actores', female: 'Actrices', all: 'Todos' };
 const rankViews = { split: 'Por categoría', male: 'Actores', female: 'Actrices', all: 'Mixto' } as const;
 const countries = Object.entries(actingCountries) as [ActingCountry, string][];
@@ -131,6 +133,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [archive, setArchive] = useState('');
   const [ballot, setBallot] = useState<ActingBallot>('daily');
   const [query, setQuery] = useState('');
+  const [activity, setActivity] = useState<ActingActivity>('country-discovery');
+  const [activityCountry, setActivityCountry] = useState<ActingCountry>('KR');
   const [localSelection, setLocalSelection] = useState<string[]>([]);
   const [discover, setDiscover] = useState(false);
   const [workId, setWorkId] = useState('');
@@ -142,6 +146,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const seenCelebrations = useRef(new Set<string>());
   const [prompts, setPrompts] = useState<ActingOverview['celebrations']>([]);
   const celebrationDialog = useRef<HTMLDialogElement>(null);
+  const matchRankingDirty = useRef(false);
   const [reload, setReload] = useState(0);
   const people = useMemo(() => new Map(overview?.people.map(person => [person.id, person])), [overview?.people]);
 
@@ -208,6 +213,10 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   function navigate(next: Section, kind?: ActingBallot) {
     if (busy) return;
     resetSelection();
+    if (matchRankingDirty.current) {
+      matchRankingDirty.current = false;
+      setReload(value => value + 1);
+    }
     setSection(next);
     setArchive('');
     setDiceScopeIndex(0);
@@ -363,6 +372,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     ...(mine?.birthday ? [{ title: labels.birthday, text: 'Reparte tus puntos de cumpleaños.', icon: Cake, open: () => navigate('daily', 'birthday') }] : []),
     { title: sections.periodic, text: 'Votación semanal y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
     { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
+    { title: sections.activities, text: 'Apoya a un intérprete y pronostica quién subirá más puestos.', icon: Globe2, open: () => navigate('activities') },
+    { title: sections.match, text: 'Descubre el sorteo semanal y apoya a tus intérpretes.', icon: Heart, open: () => navigate('match') },
     { title: sections.watch, text: 'Registra películas y temporadas terminadas.', icon: Film, open: () => navigate('watch') },
   ];
   function picks(list: ActingPerson[], selection: string[], limit: number, setSelection: (ids: string[]) => void,
@@ -651,6 +662,56 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             </section>)}</div>
         </section>}
       </>}
+      {section === 'activities' && <section className="league-panel acting-section" aria-labelledby="acting-activities">
+        <h1 id="acting-activities">Actividades</h1>
+        <div className="acting-actions" role="group" aria-label="Actividad semanal">
+          {(Object.keys(activityNames) as ActingActivity[]).map(kind =>
+            <button key={kind} type="button" className={activity === kind ? actionButton : otherButton} aria-pressed={activity === kind}
+              disabled={busy} onClick={() => { setActivity(kind); resetSelection(); }}>{activityNames[kind]}</button>)}
+        </div>
+        {activity === 'country-discovery' ? <p>
+          Cada semana rota el país. Dale {actingActivityPoints['country-discovery']} puntos a un intérprete fuera de su Top 10 mixto.
+        </p> : <p>
+          Predice quién subirá más puestos en el ranking mixto de su país. Si aciertas, recibe {actingActivityPoints.prediction} puntos al terminar la semana.
+        </p>}
+        <p>Una elección por cuenta. La semana cierra el lunes a las 00:00, hora de Panamá.</p>
+        {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para participar</button> :
+          mine?.activities ? (() => {
+            const games = mine.activities;
+            const options = activity === 'country-discovery' ? games.discovery : games.prediction;
+            const selectedCountry = activity === 'country-discovery' ? games.discovery.country : activityCountry;
+            const eligible = options.eligible.flatMap(id => {
+              const person = people.get(id);
+              return person?.country === selectedCountry && matches(person.name) ? [person] : [];
+            });
+            const choice = people.get(localSelection[0]);
+            const previous = activity === 'prediction' ? games.prediction.previous : null;
+            return <>
+              {activity === 'country-discovery' && <h2>{actingCountries[games.discovery.country]}</h2>}
+              {previous && <p>Predicción de la semana del {previous.week} · {people.get(previous.id)?.name ?? 'Intérprete'} ·
+                {previous.won ? ` +${actingActivityPoints.prediction} puntos` : ' Sin premio'}</p>}
+              {options.selected ? <p role="status">Elección guardada · {people.get(options.selected)?.name}</p> : <>
+                {activity === 'prediction' && <div className="acting-country-tabs" role="group" aria-label="País de la predicción">
+                  {countries.map(([key, label]) => <button key={key} type="button" className={otherButton}
+                    aria-pressed={activityCountry === key} onClick={() => { setActivityCountry(key); setQuery(''); setLocalSelection([]); }}>
+                    {label}</button>)}
+                </div>}
+                {searchPeople}
+                {eligible.length ? <div className="acting-choices">{eligible.map(person =>
+                  <button key={person.id} type="button" className="acting-choice" disabled={busy} aria-pressed={choice?.id === person.id}
+                    onClick={() => setLocalSelection([person.id])}>{portrait(person)}<span>{person.name}<small> · {genders[person.category]}</small></span></button>)}
+                </div> : <p>No hay intérpretes disponibles con estos filtros.</p>}
+                <button type="button" className={actionButton} disabled={busy || loading || !choice || !options.eligible.includes(choice.id)}
+                  onClick={() => { if (choice) void save({ kind: activity, id: choice.id, week: games.week }, 'Elección guardada.'); }}>
+                  {choice ? `Confirmar a ${choice.name}` : 'Confirma tu elección'}
+                </button>
+              </>}
+            </>;
+          })() : <p>{loading ? 'Cargando actividades…' : 'Las actividades requieren una temporada activa.'}</p>}
+      </section>}
+      {section === 'match' && <Suspense fallback={<LoadingSkeleton/>}>
+        <WeeklyGame league="acting" signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
+      </Suspense>}
       {section === 'watch' && <section className="league-panel acting-section"><h1><Film size={25}/> Vistos</h1>
         <p>Registra películas y temporadas completas. Cuenta el estreno de la película o del último episodio, del 1 de octubre de 2026 al 31 de octubre de 2027.</p>
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para registrar</button> : mine && <>

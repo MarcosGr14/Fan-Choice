@@ -1,5 +1,8 @@
+import { intakeGroups, intakeMembers } from './musicIntake';
+
 // Month and day of each anniversary in the reviewed Fan Choice catalog.
 export const artistDebutDays: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(intakeGroups.map(group => [group.spotifyId, group.debut.slice(5)])),
   "0CmvFWTX9zmMNCUi6fHtAx": '12-06',
   "0FRUZvZNPzM3YJMABJxf2K": '04-05',
   "0IwZVmMMGE7nNXS7vN9SIo": '07-26',
@@ -65,6 +68,7 @@ export const artistDebutDays: Readonly<Record<string, string>> = {
 };
 
 export const idolBirthdayDays: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(intakeMembers.map(member => [member.idol.id, member.birthday.slice(5)])),
   "aespa-giselle": '10-30',
   "aespa-karina": '04-11',
   "aespa-ningning": '10-23',

@@ -97,6 +97,22 @@ En un cupo de una sola plaza se dan los puntos del primer puesto. Las posiciones
 
 **Vistos** permite a ambas cuentas agregar obras al catálogo compartido y registrar cada película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 50 puntos. Si compite más de uno, puedes dar 25 puntos extra a tu favorito, para un total de 75. Esta escala también se aplica a las obras ya registradas en la temporada activa.
 
+### Actividades semanales de Actuación
+
+En **Descubrimiento por país**, cada cuenta da 25 puntos a un intérprete fuera del Top 10 mixto del país de la semana. Los cuatro países rotan cada lunes.
+
+En **Predicción semanal**, cada cuenta elige un intérprete de cualquier país. Al cerrar la semana, la elección da 20 puntos si el intérprete fue quien más puestos subió en el ranking mixto de su país. Un empate en la mayor subida premia a quienes acertaron cualquiera de los puestos empatados. Una semana sin subidas queda sin premio. Las predicciones se resuelven con el horario de Panamá y su propio bonus queda fuera del cálculo de la remontada.
+
+**Nuevas incorporaciones:** durante una temporada, las cuentas que ya guardaron sus favoritos reciben una ronda para los grupos e idols recién inscritos. Se pueden elegir cuantos quieran y cada favorito nuevo recibe 5 puntos en su ranking.
+
+## Juegos semanales
+
+**Match o Pass** sortea 25 hombres y 25 mujeres en Actuación y otros 25 y 25 en Idols. Ambas cuentas reciben el mismo elenco de cada liga en un orden propio. Cada tarjeta se revela al avanzar. Pass da 0 puntos, Match da 25 y Super Match da 50. Cada cuenta puede usar hasta cinco Super Match por categoría y liga.
+
+**Duelos de grupos** sortea cinco enfrentamientos, con grupos masculinos, femeninos o mixtos en cualquier combinación. Cada cuenta elige un grupo por duelo y le da 25 puntos. Un grupo aparece como máximo en un duelo de la ronda.
+
+El avance se guarda con cada decisión y el sorteo se renueva cada lunes a las 00:00, hora de Panamá.
+
 ## Resumen y borradores
 
 Inicio muestra la mayor subida, el participante con más puntos nuevos y una entrada al Top 10 de la semana. Los borradores de las papeletas de Música, Idols y Actuación conservan la selección y su orden en el navegador para la misma cuenta, temporada y periodo.

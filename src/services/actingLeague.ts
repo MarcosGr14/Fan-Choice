@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
 import type { ActingCatalogPerson, ActingEntry, ActingSession } from '../repositories/actingPersistence';
-import { actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingAward, type ActingFrozenAward, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
+import { actingActivityPoints, actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingAward, type ActingFrozenAward, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
 const builtInPeople = catalog as ActingCatalogPerson[];
@@ -84,18 +84,98 @@ function actingAwardPoints(kind: ActingEntry['kind'], points: number, season: Ac
 }
 
 function actingRanking(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, now: Date): ActingAward[] {
+  const bonuses = settledPredictions(people, entries, season, now).filter(result => result.won)
+    .map(result => ({ id: result.id, points: actingActivityPoints.prediction }));
+  return scoreActingRanking(people, entries, season, now, bonuses);
+}
+
+function scoreActingRanking(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, now: Date, bonuses: ActingAward[] = []): ActingAward[] {
   const totals = new Map<string, number>();
+  const through = season.closedAt ? new Date(Math.min(+now, Date.parse(season.closedAt) - 1)) : now;
+  const date = calendarDate(through, panamaOffset);
+  for (const { id, points } of bonuses) totals.set(id, (totals.get(id) ?? 0) + points);
   for (const entry of entries) {
-    if (entry.seasonId !== season.id) continue;
+    if (entry.seasonId !== season.id || entry.day > date || entry.kind === 'prediction') continue;
     for (const award of entry.awards) {
       totals.set(award.id, (totals.get(award.id) ?? 0) + actingAwardPoints(entry.kind, award.points, season));
     }
   }
   const byId = new Map(people.map(person => [person.id, person]));
-  const through = season.closedAt ? new Date(Math.min(+now, Date.parse(season.closedAt) - 1)) : now;
   return people.filter(person => admittedBy(person, through)).map(person => ({
     id: person.id, points: (totals.get(person.id) ?? 0) + birthdayPoints(person, season, now),
   })).sort((a, b) => b.points - a.points || byId.get(a.id)!.name.localeCompare(byId.get(b.id)!.name, 'es') || a.id.localeCompare(b.id));
+}
+
+const discoveryCountries = Object.keys(actingCountries) as ActingCountry[];
+const firstRotation = Date.parse('2026-12-14');
+
+function weekStart(week: string) {
+  return Date.parse(week + 'T00:00:00-05:00');
+}
+
+function countryOrder(people: ActingCatalogPerson[], ranking: ActingAward[]) {
+  const countries = new Map(people.map(person => [person.id, person.country]));
+  const order = new Map<ActingCountry, ActingAward[]>();
+  for (const award of ranking) {
+    const country = countries.get(award.id)!;
+    const list = order.get(country) ?? [];
+    list.push(award);
+    order.set(country, list);
+  }
+  return order;
+}
+
+function predictionBaseline(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, week: string) {
+  const started = Date.parse(season.startedAt);
+  const beforeWeek = weekStart(week) - 1;
+  return countryOrder(people, beforeWeek < started
+    ? scoreActingRanking(people, [], season, new Date(started))
+    : scoreActingRanking(people, entries, season, new Date(beforeWeek)));
+}
+
+function settledPredictions(people: ActingCatalogPerson[], entries: ActingEntry[], season: ActingSeason, now: Date) {
+  const until = Math.min(+now, season.closedAt ? Date.parse(season.closedAt) : Infinity);
+  const winnersByWeek = new Map<string, Set<string>>();
+  return entries.flatMap(entry => {
+    if (entry.kind !== 'prediction' || entry.seasonId !== season.id || !entry.awards[0]) return [];
+    const week = actingPeriods(new Date(entry.day + 'T12:00:00Z')).week;
+    const closesAt = weekStart(week) + 7 * dayMs;
+    if (closesAt > until) return [];
+
+    let winners = winnersByWeek.get(week);
+    if (!winners) {
+      const final = new Date(closesAt - 1);
+      // Prediction payouts are excluded from both snapshots to avoid circular results.
+      const previous = predictionBaseline(people, entries, season, week);
+      const current = countryOrder(people, scoreActingRanking(people, entries, season, final));
+      winners = new Set<string>();
+      for (const [country, order] of current) {
+        const startingRanks = new Map(previous.get(country)?.map(({ id }, index) => [id, index]));
+        const gains = order.map(({ id }, index) => ({ id, gain: (startingRanks.get(id) ?? index) - index }));
+        const best = Math.max(0, ...gains.map(row => row.gain));
+        if (best > 0) for (const row of gains) if (row.gain === best) winners.add(row.id);
+      }
+      winnersByWeek.set(week, winners);
+    }
+    const id = entry.awards[0].id;
+    return [{ id, week, closesAt, won: winners.has(id), participantId: entry.participantId }];
+  });
+}
+
+function currentActivities(people: ActingCatalogPerson[], season: ActingSeason, entries: ActingEntry[], participant: string, week: string, now: Date) {
+  const rotation = Math.floor((Date.parse(week) - firstRotation) / (7 * dayMs));
+  const country = discoveryCountries[(rotation % discoveryCountries.length + discoveryCountries.length) % discoveryCountries.length];
+  const initialOrder = predictionBaseline(people, entries, season, week);
+  const countryRanking = countryOrder(people, actingRanking(people, entries, season, now)).get(country) ?? [];
+  const selected = (kind: 'country-discovery' | 'prediction') => entries.find(entry =>
+    entry.participantId === participant && entry.key === `${season.id}:${kind}:${week}`)?.awards[0]?.id ?? null;
+  const previous = settledPredictions(people, entries, season, now)
+    .filter(result => result.participantId === participant).sort((a, b) => b.closesAt - a.closesAt)[0];
+  return { week,
+    discovery: { country, eligible: countryRanking.slice(10).map(row => row.id), selected: selected('country-discovery') },
+    prediction: { eligible: [...initialOrder.values()].flatMap(order => order.map(row => row.id)),
+      selected: selected('prediction'), previous: previous ? { id: previous.id, week: previous.week, won: previous.won } : null },
+  };
 }
 
 function actingGalaRanks(people: ActingCatalogPerson[], ranking: ActingAward[]) {
@@ -145,6 +225,7 @@ export async function actingProfileData(session: ActingSession, id: string, now:
   const { seasons, entries } = await session.load();
   const active = seasons.find(season => !season.closedAt);
   const ranking = active ? actingRanking(people, entries, active, now) : [];
+  const predictions = active ? settledPredictions(people, entries, active, now) : [];
   const archived = [];
   for (const season of seasons.filter(season => season.closedAt)) {
     const { frozenRanking } = await session.load(undefined, undefined, season.id);
@@ -159,6 +240,8 @@ export async function actingProfileData(session: ActingSession, id: string, now:
       const points = entry.awards.find(award => award.id === id)?.points ?? 0;
       if (points) totals.set(entry.kind, (totals.get(entry.kind) ?? 0) + actingAwardPoints(entry.kind, points, active));
     }
+    const predictionPoints = predictions.filter(result => result.won && result.id === id && result.closesAt <= +end).length * actingActivityPoints.prediction;
+    if (predictionPoints) totals.set('prediction', predictionPoints);
     const celebration = birthdayPoints(person, active, end);
     if (celebration) totals.set('celebration', celebration);
     return totals;
@@ -211,7 +294,8 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
     ballots: Object.fromEntries(ballots.map(entry => [entry.key, entry.awards])),
     watched: watch.map(entry => entry.key.slice('watch:'.length)),
     dice: dice.find(entry => entry.day === date)?.dice ?? null,
-    diceExcluded: dice.flatMap(entry => entry.awards.map(award => award.id)), discovery };
+    diceExcluded: dice.flatMap(entry => entry.awards.map(award => award.id)), discovery,
+    activities: season ? currentActivities(people, season, entries, participant, week, now) : null };
 }
 
 export async function actingStatus(session: ActingSession, participant: string, birthday: string | undefined, now: Date) {
@@ -235,7 +319,7 @@ function validateIds(value: unknown, eligible: readonly string[], limit: number,
 export async function submitActing(session: ActingSession, participantId: string, birthday: string | undefined, now: Date, body: unknown,
   roll = () => randomInt(1, 7)) {
   if (!body || typeof body !== 'object') throw new ActingError('ACTING_ACTION', 'Solicitud de Actuación inválida.');
-  const { kind, country, category, ids, discovery, workId, completed, favoriteId, expected, batch } = body as Record<string, unknown>;
+  const { kind, country, category, ids, discovery, workId, completed, favoriteId, expected, batch, id, week: submittedWeek } = body as Record<string, unknown>;
   const periods = actingPeriods(now);
   const people = await actingRoster(session);
   const { seasons, entries } = await session.load(participantId, periods.cutoff);
@@ -262,6 +346,16 @@ export async function submitActing(session: ActingSession, participantId: string
     entry.kind = 'opening';
     entry.awards = validateIds(ids, round.ids, round.ids.length, 0)
       .map(id => ({ id, points: actingVotePoints('opening', 0, 0) }));
+  } else if (kind === 'country-discovery' || kind === 'prediction') {
+    if (submittedWeek !== week) throw new ActingError('ACTING_PERIOD_CHANGED', 'La semana cambió. Recarga Actuación.', 409);
+    const activity = kind === 'country-discovery' ? status.activities!.discovery : status.activities!.prediction;
+    if (activity.selected) throw new ActingError('ACTING_DUPLICATE', 'Ya participaste en esta actividad esta semana.', 409);
+    if (typeof id !== 'string' || !activity.eligible.includes(id)) {
+      throw new ActingError('ACTING_SELECTION', 'Elige a un intérprete disponible para esta actividad.');
+    }
+    entry.kind = kind;
+    entry.key = `${season.id}:${kind}:${week}`;
+    entry.awards = [{ id, points: kind === 'country-discovery' ? actingActivityPoints[kind] : 0 }];
   } else if (kind === 'watch') {
     const work = typeof workId === 'string' ? byWork.get(workId) ?? (await session.works()).find(candidate => candidate.id === workId) : undefined;
     if (!work) throw new ActingError('ACTING_WORK', 'No encontramos esa obra en el catálogo.');
