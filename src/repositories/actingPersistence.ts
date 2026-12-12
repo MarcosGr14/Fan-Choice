@@ -1,5 +1,5 @@
 import type { GameLeague, GameRound, GameVote } from '../types/weeklyGames';
-import { bingoFrom, bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
+import { bingoIds, bingoSeparator, bingoFrom, bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
 import type { Pool, PoolClient } from 'pg';
 import type { ActingAward, ActingDice, ActingFrozenAward, ActingKind, ActingPerson, ActingSeason, ActingWork } from '../types/acting';
 
@@ -41,6 +41,10 @@ function bingoEntries(awards: BingoAward[], seasons: ActingSeason[], selected?: 
   });
 }
 
+const bingoAnswersSql = `public.bingo_boards board
+  CROSS JOIN LATERAL unnest(board.answers) AS cell(value)
+  CROSS JOIN LATERAL unnest(string_to_array(cell.value, '${bingoSeparator}')) AS answer(id)`;
+
 const seasonsSql = `SELECT id, name, started_at::text AS "startedAt",
         closed_at::text AS "closedAt" FROM public.acting_seasons ORDER BY started_at DESC`;
 const participantsSql = `SELECT id, name, country, category, birthday::text, portrait,
@@ -79,7 +83,7 @@ export async function readActiveActing(pool: Pool, options: ActingRead): Promise
       ) e) AS entries,
       (SELECT coalesce(json_agg(b), '[]'::json) FROM (
         SELECT board.day::text, id, count(*)::int * $1::int AS points
-        FROM public.bingo_boards board CROSS JOIN LATERAL unnest(board.answers) AS answer(id)
+        FROM ${bingoAnswersSql}
         WHERE league='acting' AND board.day >=
           (SELECT (started_at AT TIME ZONE 'America/Panama')::date - 6 FROM active)
           AND id IS NOT NULL GROUP BY board.day, id
@@ -156,7 +160,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
     async bingoAwards(league, from, through) {
       if (!bingoAvailable) return [];
       const { rows } = await db.query<BingoAward>(`SELECT board.day::text, id, count(*)::int * $4::int AS points
-        FROM public.bingo_boards board CROSS JOIN LATERAL unnest(board.answers) AS answer(id)
+        FROM ${bingoAnswersSql}
         WHERE league=$1 AND board.day BETWEEN $2 AND $3 AND id IS NOT NULL GROUP BY board.day, id`,
         [league, from, through, bingoPoints]);
       return rows;
@@ -270,7 +274,7 @@ export function createActingDemo(now = new Date()): ActingSession {
     async saveBingoBoard(board) { bingoBoards.set(`${board.league}/${board.day}/${board.participantId}`, structuredClone(board)); },
     async bingoAwards(league, from, through) {
       return [...bingoBoards.values()].filter(board => board.league === league && board.day >= from && board.day <= through)
-        .flatMap(board => board.answers.flatMap(id => id ? [{ day: board.day, id, points: bingoPoints }] : []));
+        .flatMap(board => board.answers.flatMap(bingoIds).map(id => ({ day: board.day, id, points: bingoPoints })));
     },
     async participants() { return structuredClone(participants); },
     async addParticipant(person) { participants.push(structuredClone(person)); },

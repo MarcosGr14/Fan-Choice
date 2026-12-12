@@ -22,6 +22,12 @@ export type BingoPerson = {
   portrait?: string | null;
 };
 
+// Each of the nine text slots stores a single legacy ID or a list of distinct IDs.
+export const bingoSeparator = '|';
+export function bingoIds(value: string | null) {
+  return value ? value.split(bingoSeparator) : [];
+}
+
 export type BingoBoard = {
   league: BingoLeague;
   day: string;
@@ -34,7 +40,7 @@ export type BingoState = {
   day: string;
   opensAt: string;
   closesAt: string;
-  cells: { question: string; answer: string | null }[];
+  cells: { question: string; answer: string | null; answers: string[]; required: number }[];
   people?: BingoPerson[];
 };
 

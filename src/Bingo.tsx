@@ -21,6 +21,7 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
 }) {
   const [state, setState] = useState<BingoState>();
   const [active, setActive] = useState<number>();
+  const [draft, setDraft] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [error, setError] = useState<UserError>();
@@ -40,15 +41,15 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
     return () => window.clearTimeout(timer);
   }, [state?.closesAt, state?.cells.length]);
 
-  async function request(personId?: string) {
-    if (requestPending.current || (personId && (!state || active === undefined))) return;
+  async function request(personIds?: string[]) {
+    if (requestPending.current || (personIds && (!state || active === undefined))) return;
     requestPending.current = true;
     setBusy(true);
     setError(undefined);
     try {
       const result = await apiClient.request<BingoState>(`/bingo/${league}`, {
         method: 'POST', signal: AbortSignal.timeout(15_000),
-        body: JSON.stringify(personId ? { day: state?.day, cell: active, personId } : {}),
+        body: JSON.stringify(personIds ? { day: state?.day, cell: active, personIds } : {}),
       });
       if (!result.data) {
         if (result.errorCode === 'BINGO_CLOSED' || result.errorCode === 'BINGO_STALE') {
@@ -60,7 +61,7 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
       }
       const updated = result.data;
       setState(current => ({ ...updated, people: updated.people ?? current?.people }));
-      if (personId) {
+      if (personIds) {
         dialog.current?.close();
         onAward?.();
       }
@@ -72,6 +73,7 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
 
   function chooseCell(index: number) {
     setActive(index);
+    setDraft(cells[index].answers);
     setError(undefined);
     setQuery('');
     setVisibleCount(pageSize);
@@ -80,12 +82,22 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
 
   const cells = state?.cells ?? [];
   const roster = state?.people ?? [];
-  const filled = cells.filter(cell => cell.answer).length;
-  const lines = bingoLines.filter(line => line.every(index => cells[index]?.answer));
+  const complete = (cell: BingoState['cells'][number]) => cell.answers.length === cell.required;
+  const filled = cells.filter(complete).length;
+  const lines = bingoLines.filter(line => line.every(index => cells[index] && complete(cells[index])));
   const marked = new Set<number>(lines.flat());
   const needle = normalize(query.trim());
   const matches = roster.filter(person => normalize(`${person.name} ${person.detail}`).includes(needle));
   const current = active === undefined ? undefined : cells[active];
+
+  function toggle(id: string) {
+    if (!current) return;
+    if (current.required === 1) return void request([id]);
+    setDraft(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
+    setQuery('');
+    setVisibleCount(pageSize);
+    dialog.current?.scrollTo(0, 0);
+  }
 
   return <section className="league-panel bingo" aria-labelledby={title}>
     <header className="bingo-header">
@@ -102,16 +114,20 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
       </div>}
     {error && active === undefined && <ErrorNotice error={error} compact onRetry={() => void request()}/>}
     {cells.length > 0 && <>
-      <p className="bingo-guide">Cada casilla da {bingoPoints} puntos a la persona que elijas. Si la pregunta habla de un drama, un grupo o un dúo, elige a alguien relacionado.</p>
+      <p className="bingo-guide">Cada persona recibe {bingoPoints} puntos. Elige una por casilla, dos para parejas o dúos y tres para el triángulo amoroso.</p>
       <div className="bingo-grid">
-        {cells.map(({ question, answer }, index) => {
-          const person = roster.find(item => item.id === answer);
+        {cells.map((cell, index) => {
+          const { question, answers, required } = cell;
+          const selected = roster.filter(person => answers.includes(person.id));
+          const names = selected.map(person => person.name).join(' · ');
           return <button key={index} type="button" className={`bingo-cell${marked.has(index) ? ' is-lined' : ''}`}
-            data-filled={Boolean(answer)} aria-label={`Casilla ${index + 1}. ${question}${person ? ` Selección: ${person.name}.` : ''}`}
+            data-filled={complete(cell)} aria-label={`Casilla ${index + 1}. ${question} ${answers.length} de ${required}. ${names}`}
             onClick={() => chooseCell(index)}>
-            <span className="bingo-number">{String(index + 1).padStart(2, '0')}</span>
-            {person ? <><span className="bingo-photo"><BingoPortrait key={person.id} person={person}/></span><strong>{person.name}</strong></>
-              : <><span className="bingo-question">{question}</span><Plus className="bingo-add" size={17} aria-hidden="true"/></>}
+            <span className="bingo-number">{String(index + 1).padStart(2, '0')}{required > 1 && ` · ${answers.length}/${required}`}</span>
+            {selected.length > 0 ? <><span className="bingo-portraits">{selected.map(person =>
+              <span className="bingo-photo" key={person.id}><BingoPortrait person={person}/></span>)}</span>
+              <strong>{names}</strong></> : <span className="bingo-question">{question}</span>}
+            {!complete(cell) && <Plus className="bingo-add" size={17} aria-hidden="true"/>}
           </button>;
         })}
       </div>
@@ -130,6 +146,15 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
           <button type="button" aria-label="Cerrar" disabled={busy} onClick={() => dialog.current?.close()}><X size={22}/></button>
         </div>
         {error && <ErrorNotice compact error={error} onDismiss={() => setError(undefined)}/>}
+        {current.required > 1 && <div className="bingo-draft">
+          <strong aria-live="polite">{draft.length} de {current.required}</strong>
+          {draft.map(id => <button key={id} type="button" disabled={busy} onClick={() => toggle(id)}
+            aria-label={`Quitar a ${roster.find(person => person.id === id)?.name}`}>
+            {roster.find(person => person.id === id)?.name}<X size={15} aria-hidden="true"/>
+          </button>)}
+          <button className="league-button" type="button" disabled={busy || draft.length !== current.required}
+            onClick={() => void request(draft)}>{busy ? 'Guardando…' : 'Guardar selección'}</button>
+        </div>}
         <label htmlFor={search}>Buscar en todo el catálogo</label>
         <div className="bingo-search"><Search size={18} aria-hidden="true"/>
           <input id={search} type="search" className="league-field" value={query} onChange={event => {
@@ -138,11 +163,12 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
           }} autoFocus/>
         </div>
         <div className="bingo-people" role="group" aria-label="Participantes">
-          {matches.slice(0, visibleCount).map(person => <button key={person.id} type="button" disabled={busy}
-            aria-pressed={current.answer === person.id} onClick={() => void request(person.id)}>
+          {matches.slice(0, visibleCount).map(person => <button key={person.id} type="button"
+            disabled={busy || (current.required > 1 && draft.length >= current.required && !draft.includes(person.id))}
+            aria-pressed={draft.includes(person.id)} onClick={() => toggle(person.id)}>
             <span className="bingo-person-photo"><BingoPortrait person={person}/></span>
             <span><strong>{person.name}</strong><small>{person.detail}</small></span>
-            {current.answer === person.id && <Check size={16} aria-hidden="true"/>}
+            {draft.includes(person.id) && <Check size={16} aria-hidden="true"/>}
           </button>)}
         </div>
         {matches.length === 0 && <p>No hay coincidencias.</p>}

@@ -304,6 +304,9 @@ try {
   const [bingo, otherBingo] = await Promise.all([openBingo(bingoPlayer), openBingo(admin.data.user.id)]);
   check(bingo.cells.length === 9 && otherBingo.cells.every(cell => !bingo.cells.some(other => other.question === cell.question)),
     'Concurrent account openings receive separate bingo draws');
+  // Fix the first two question types after testing the random draw.
+  await pool.query('UPDATE bingo_boards SET questions[1]=0, questions[2]=109 WHERE league=$1 AND participant_id=$2 AND day=$3',
+    ['acting', bingoPlayer, bingo.day]);
   const bingoPick = bingo.people![0].id;
   const { actingOverview, actingStatus, actingPeriods, overviewFromSnapshot, statusFromSnapshot } = await import('../services/actingLeague');
   const actingScore = () => leagueStore.withActing(false, async session =>
@@ -314,6 +317,10 @@ try {
   check((await openBingo(bingoPlayer)).cells[0].answer === bingoPick &&
     (await openBingo(admin.data.user.id)).cells[0].answer === null, 'Bingo restores saved choices privately');
   check(await actingScore() === beforeBingo + 50, 'Acting Bingo adds exactly 50 points after retry');
+  const trio = bingo.people!.slice(1, 4).map(person => person.id);
+  await openBingo(bingoPlayer, { day: bingo.day, cell: 1, personIds: trio });
+  const awards = await leagueStore.withActing(false, session => session.bingoAwards('acting', bingo.day, bingo.day));
+  check(trio.every(id => awards.some(row => row.id === id && row.points === 50)), 'All three acting winners score individually');
   const { isDeepStrictEqual } = await import('node:util');
   const { readActiveActing } = await import('../repositories/actingPersistence');
   const actingSnapshot = await readActiveActing(pool, {});
@@ -332,6 +339,8 @@ try {
   const idolBingo = (payload = {}) => leagueStore.withActing(true, session =>
     wednesdayBingo(session, 'idols', bingoPlayer, bingoDay, payload, day => leagueStore.idolBingoSeasonOn(day) === idolSeason.id));
   const idolBoard = await idolBingo();
+  await pool.query('UPDATE bingo_boards SET questions[1]=0, questions[2]=90 WHERE league=$1 AND participant_id=$2 AND day=$3',
+    ['idols', bingoPlayer, idolBoard.day]);
   const idolPick = idolBoard.people!.at(-1)!.id;
   const idolGamePoints = async (id: string) => leagueStore.getIdolGamePoints(idolSeason.id,
     await leagueStore.getIdolBingoAwards(idolSeason, idolBoard.day)).get(id) ?? 0;
@@ -340,6 +349,9 @@ try {
   check(await idolGamePoints(idolPick) === beforeIdolBingo + 50, 'Idol Bingo credits a participant beyond the initial picker page');
   await idolBingo({ day: idolBoard.day, cell: 0, personId: idolBoard.people![0].id });
   check(await idolGamePoints(idolPick) === beforeIdolBingo, 'Changing an Idol Bingo choice removes the previous award');
+  const duo = idolBoard.people!.slice(1, 3).map(person => person.id);
+  await idolBingo({ day: idolBoard.day, cell: 1, personIds: duo });
+  check(await idolGamePoints(duo[0]) === 50 && await idolGamePoints(duo[1]) === 50, 'Both idols receive 50 bingo points');
   const bingoProtection = await pool.query("SELECT relrowsecurity FROM pg_class WHERE relname = 'bingo_boards'");
   check(bingoProtection.rows[0]?.relrowsecurity, 'Bingo boards have RLS enabled');
 

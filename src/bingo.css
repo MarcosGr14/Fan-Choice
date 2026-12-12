@@ -100,3 +100,30 @@
   from { opacity: 0; transform: scale(.94); }
   to { opacity: 1; transform: scale(1); }
 }
+.bingo-portraits { display: flex; justify-content: center; width: 100%; gap: 3px; }
+.bingo-portraits .bingo-photo { min-width: 0; position: relative; align-self: center; }
+.bingo-portraits .bingo-photo img { position: absolute; inset: 0; }
+.bingo-draft {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-block: 6px;
+  background: var(--surface, var(--panel));
+}
+.bingo-draft button:not(.league-button) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 5px 9px;
+  background: var(--bingo-soft);
+  color: var(--bingo-accent);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.bingo-draft .league-button { margin-left: auto; }
+.bingo-people button:disabled { opacity: .55; }

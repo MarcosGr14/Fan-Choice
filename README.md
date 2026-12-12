@@ -125,7 +125,7 @@ El avance se guarda con cada decisión. Match o Pass y Duelos abren rondas nueva
 
 Actuación e Idols tienen tableros independientes de nueve casillas en **Juegos**. Cada cuenta recibe preguntas distintas. La ronda abre el **miércoles a las 00:00** y permanece disponible hasta el **martes siguiente a las 23:59**, hora de Panamá. Puedes retomar el mismo tablero durante los siete días.
 
-El progreso se guarda con cada respuesta. Si cambias una elección, los puntos pasan a la nueva persona. Cada casilla da 50 puntos a la persona elegida en el catálogo completo de su liga. Su foto se guarda en el tablero y las filas, columnas y diagonales completas se resaltan.
+El progreso se guarda con cada respuesta. Si cambias una elección, los puntos pasan a la nueva persona. Cada persona elegida recibe **50 puntos**. Las parejas y los dúos requieren dos personas distintas y el triángulo amoroso requiere tres. Las demás preguntas admiten una sola elección. Puedes buscar en todo el catálogo de la liga. El tablero muestra los retratos y resalta las filas, columnas y diagonales completas.
 
 ## Resumen y borradores
 
