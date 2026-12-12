@@ -1,6 +1,6 @@
 import { createActingDemo, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
-import type { GameScore } from '../types/weeklyGames';
+import { isActingGame, type GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
 import { catalogCelebrations, eventDay, eventEntryPoints } from '../services/specialEvents';
@@ -275,13 +275,14 @@ export class LeagueStore {
   }
 
   addWeeklyGameAward({ league, seasonId, day, cardId, points }: GameScore) {
-    if (league !== 'acting' && points) this.weeklyGameAwards.push({ league, seasonId, day, cardId, points });
+    if (!isActingGame(league) && points) this.weeklyGameAwards.push({ league, seasonId, day, cardId, points });
   }
 
   getWeeklyGamePoints(seasonId: string, league: 'groups' | 'idols', through?: string) {
     const totals = new Map<string, number>();
     for (const award of this.weeklyGameAwards) {
-      if (award.league !== league || award.seasonId !== seasonId || (through && award.day > through)) continue;
+      const sourceLeague = award.league === 'idol-duels' ? 'idols' : award.league;
+      if (sourceLeague !== league || award.seasonId !== seasonId || (through && award.day > through)) continue;
       totals.set(award.cardId, (totals.get(award.cardId) ?? 0) + award.points);
     }
     return totals;

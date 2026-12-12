@@ -213,22 +213,31 @@ try {
   check(femaleMatch.progress.female?.supersLeft === 5 && femaleMatch.position === 0, 'Women have separate progress and allowance');
   const otherPlayer = await openGame('acting', 'male', admin.data.token);
   check(otherPlayer.position === 0 && otherPlayer.progress.male?.supersLeft === 5, 'Players have independent progress');
-  const { rows: [storedRound] } = await pool.query<Pick<GameRound, 'decks'>>(
-    "SELECT decks FROM public.weekly_game_rounds WHERE league = 'acting' AND season_id = $1 AND week = $2",
-    [match.seasonId, match.week]);
-  const players = Object.values(storedRound.decks.byParticipant ?? {});
-  check(players.length === 2 && (['male', 'female'] as const).every(category => {
-    const first = new Set(players[0][category]?.flat().map(card => card.id));
-    const second = players[1][category]?.flat() ?? [];
-    return first.size === 25 && second.length === 25 && second.every(card => !first.has(card.id));
-  }), 'Two accounts receive distinct persisted Actuación cards in both categories');
-
+  async function checkSeparateDraws(league: string, state: GameState) {
+    const { rows: [storedRound] } = await pool.query<Pick<GameRound, 'decks'>>(
+      'SELECT decks FROM public.weekly_game_rounds WHERE league = $1 AND season_id = $2 AND week = $3',
+      [league, state.seasonId, state.week]);
+    const players = Object.values(storedRound.decks.byParticipant ?? {});
+    const categories = league === 'groups' ? ['duels'] as const : ['male', 'female'] as const;
+    const size = league === 'groups' ? 10 : 25;
+    check(players.length === 2 && categories.every(category => {
+      const first = new Set(players[0][category]?.flat().map(card => card.id));
+      const second = new Set(players[1][category]?.flat().map(card => card.id));
+      return first.size === size && second.size === size && [...second].every(id => !first.has(id));
+    }), `${league} saves separate draws for the two accounts`);
+  }
+  await checkSeparateDraws('acting', match);
 
   const idolMatch = await openGame('idols', 'male');
   check((await playGame('idols', idolMatch, 'match')).status === 200, 'Idol Match saves on its own league');
+  await openGame('idols', 'male', admin.data.token);
+  await checkSeparateDraws('idols', idolMatch);
+  check((await openGame('idols', 'male')).position === 1, 'Idol progress is restored after opening the other account');
   const idolRow = (await request('/idols')).data.rankings.male.find((row: { id: string }) => row.id === idolMatch.cards[0].id);
   check(idolRow.gamePoints === 25, 'Idol ranking gets exactly 25 Match points');
   let duel = await openGame('groups', 'duels');
+  await openGame('groups', 'duels', admin.data.token);
+  await checkSeparateDraws('groups', duel);
   const allGroups = new Set<string>();
   const chosenGroup = duel.cards[0].id;
   for (let index = 0; index < 5; index++) {
@@ -241,6 +250,8 @@ try {
   }
   check(duel.cards.length === 0 && duel.position === 5 && (await playGame('groups', duel, 'duel', chosenGroup)).status === 409,
     'No sixth duel after the round ends');
+  check((await openGame('groups', 'duels')).position === 5 &&
+    (await openGame('groups', 'duels', admin.data.token)).position === 0, 'Duel progress persists independently for each account');
   const freshGamesStore = new LeagueStore();
   await freshGamesStore.initFromDatabase();
   check(freshGamesStore.getWeeklyGamePoints(duel.seasonId, 'groups').get(chosenGroup) === 25 &&
@@ -252,6 +263,35 @@ try {
   await freshGamesStore.close();
   const gameProtection = await pool.query("SELECT relrowsecurity FROM pg_class WHERE relname IN ('weekly_game_rounds','weekly_game_votes')");
   check(gameProtection.rows.length === 2 && gameProtection.rows.every(row => row.relrowsecurity), 'Weekly game data has RLS');
+  const newGamesMigration = await readFile('db/migrations/020_duels_for_idols_and_acting.sql', 'utf8');
+  await pool.query(newGamesMigration);
+  await pool.query(newGamesMigration);
+  const doubleRoundDate = new Date('2026-12-14T16:00:00Z');
+  const { weeklyGame } = await import('../services/weeklyGames');
+  for (const league of ['acting-duels', 'idol-duels'] as const) {
+    const account = member.data.user.id;
+    const handle = (payload: unknown) => leagueStore.withActing(true, session =>
+      weeklyGame(session, leagueStore, league, account, doubleRoundDate, payload));
+    const round = (await handle({ category: 'duels' })).state;
+    const winner = round.cards[0].id;
+    const payload = { category: 'duels', decision: 'duel', week: round.week, seasonId: round.seasonId, position: 0, cardId: winner };
+    const saved = await handle(payload);
+    check(saved.vote?.points === 25 && (await handle({ category: 'duels' })).state.position === 1,
+      `${league} records an award and restores progress from PostgreSQL`);
+    const recorded = await pool.query('SELECT points FROM weekly_game_votes WHERE league=$1 AND card_id=$2', [league, winner]);
+    check(recorded.rowCount === 1 && recorded.rows[0].points === 25, `${league} stores one 25-point vote`);
+    if (league === 'acting-duels') {
+      const ledger = await pool.query("SELECT awards FROM acting_entries WHERE kind='duels'");
+      check(ledger.rowCount === 1 && ledger.rows[0].awards[0].id === winner && ledger.rows[0].awards[0].points === 25,
+        'Acting duels award points in the Acting ledger');
+    } else {
+      const reader = new LeagueStore();
+      await reader.initFromDatabase();
+      try {
+        check(reader.getWeeklyGamePoints(round.seasonId, 'idols').get(winner)! >= 25, 'Idol duel points reach the Idol ranking after restart');
+      } finally { await reader.close(); }
+    }
+  }
   const intakeMigration = await readFile('db/migrations/019_a2o_music_intake.sql', 'utf8');
   await pool.query(intakeMigration);
   await pool.query(intakeMigration);
@@ -321,7 +361,12 @@ try {
     artist.category === 'male' && artist.artistType === 'group').length === 1, 'THE BOYZ has one male group entry');
   check(catalog.filter((artist: any) => artist.spotifyArtistId === '7bmYpVgQub656uNTu6qGNQ' &&
     artist.category === 'female' && artist.artistType === 'soloist').length === 1, 'Hwasa has one female soloist entry');
-  const selected=catalog.filter((a:any)=>a.category==='male').slice(0,5);
+  // The history assertions need artists eligible on both days, even when a new group joins today.
+  const previousDay = new Date(`${today()}T12:00:00Z`);
+  previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+  const priorDate = previousDay.toISOString().slice(0, 10);
+  const selected = catalog.filter((a: { category: string; eligibilityEffectiveDate: string }) =>
+    a.category === 'male' && a.eligibilityEffectiveDate <= priorDate).slice(0, 5);
   const ballot={category:'male',items:selected.map((a:any,i:number)=>({artistId:a.id,rankPosition:i+1}))};
   check((await request('/votes/ballot','PUT',ballot,token)).status===200,'Save real PostgreSQL ballot');
   check((await request('/votes/today','GET',undefined,token)).data.maleBallot.items.length===5,'Reload saved ballot');
@@ -360,8 +405,6 @@ try {
   check((await request('/admin/sync/trigger','POST',{date:today()},token)).status===200,'Repeated sync succeeds');
   check(Number((await pool.query('SELECT sum(combined_streams) n FROM daily_listening_stats')).rows[0].n)===4,'Sync does not duplicate streams');
   check((await pool.query('SELECT image_url FROM artists_catalog WHERE id=$1',[selected[0].id])).rows[0].image_url==='https://example.com/artist.jpg','Image persisted');
-  const previousDay=new Date(`${today()}T12:00:00Z`);previousDay.setUTCDate(previousDay.getUTCDate()-1);
-  const priorDate=previousDay.toISOString().slice(0,10);
   const makeRecord=(date:string,streams:number)=>({spotifyArtistId:selected[0].spotifyArtistId,artistName:selected[0].displayName,competitionDate:date,account1Streams:streams,account2Streams:0,combinedStreams:streams,dataStatus:'available' as const});
   const imported=new Map([[priorDate,[makeRecord(priorDate,6)]],[today(),[makeRecord(today(),4)]]]);
   await leagueStore.saveListeningRange(priorDate,today(),imported);
@@ -411,7 +454,11 @@ try {
   check(created.status===201,'Create next season');
   check((await request('/votes/ballot','PUT',ballot,token)).status===403,'Cannot vote before future season starts');
   check((await request('/league/overview')).data.standings.maleStats.every((s:any)=>s.cumulativePoints===0),'New season starts with zero points');
-  check((await pool.query('SELECT count(*) n FROM season_results WHERE season_id=$1',[season.id])).rows[0].n==='44','Frozen results include all artists and both categories for mixed groups');
+  const frozenCounts = (await pool.query(`SELECT
+    (SELECT count(*) FROM season_results WHERE season_id = $1) AS archived,
+    (SELECT count(*) + count(*) FILTER (WHERE group_type = 'mixed_group')
+      FROM artists_catalog WHERE status = 'approved' AND is_eligible) AS expected`, [season.id])).rows[0];
+  check(frozenCounts.archived === frozenCounts.expected, 'Frozen results include all artists and both categories for mixed groups');
   const frozenMixed = await pool.query(`SELECT a.display_name, sr.category, sr.final_points
     FROM season_results sr JOIN artists_catalog a ON a.id=sr.artist_id
     WHERE sr.season_id=$1 AND a.group_type='mixed_group'`, [season.id]);

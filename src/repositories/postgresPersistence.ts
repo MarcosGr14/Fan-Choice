@@ -83,7 +83,7 @@ export class PostgresPersistence {
   async loadWeeklyGameAwards(): Promise<GameScore[]> {
     try {
       const { rows } = await this.pool.query<GameScore>(`SELECT league, season_id AS "seasonId", day::text,
-        card_id AS "cardId", points FROM public.weekly_game_votes WHERE league IN ('idols', 'groups') AND points > 0`);
+        card_id AS "cardId", points FROM public.weekly_game_votes WHERE league IN ('idols', 'groups', 'idol-duels') AND points > 0`);
       return rows;
     } catch (error) {
       if ((error as { code?: string })?.code === '42P01') return [];

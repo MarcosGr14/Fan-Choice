@@ -60,5 +60,56 @@ export async function runWeeklyGameTests() {
   const legacyVotes = await legacy.gameVotes('acting', weekly.seasonId, weekly.week, 'alex');
   assert.deepEqual(legacyVotes.map(vote => [vote.cardId, vote.points]), [[voted.id, 50]]);
   assert.deepEqual((await weeklyGame(legacy, leagueStore, 'acting', 'alex', sunday, { category: 'male' })).state, upgraded.state);
-  console.log('Juegos semanales: sorteos separados, rotación semanal y Pass sin puntos.');
+  const wednesday = new Date('2026-12-17T04:59:59.999Z');
+  const thursday = new Date('2026-12-17T05:00:00.000Z');
+  const nextMonday = new Date('2026-12-21T05:00:00.000Z');
+  const beforeThursday = (await open('alex', wednesday)).state;
+  assert.equal(beforeThursday.position, 25);
+  assert.equal(beforeThursday.closesAt, thursday.toISOString());
+  const mondaySam = (await open('sam', wednesday)).state;
+  const afterThursday = (await open('alex', thursday)).state;
+  assert.equal(afterThursday.week, '2026-12-17');
+  assert.equal(afterThursday.closesAt, nextMonday.toISOString());
+  assert.equal(afterThursday.position, 0);
+  assert.equal(afterThursday.progress.male?.supersLeft, 5);
+  assert.equal(following.filter(id => id === afterThursday.cards[0].id).length, 0);
+  await assert.rejects(() => pass('sam', mondaySam, thursday), { code: 'GAME_PERIOD' });
+  assert.equal((await open('alex', nextMonday)).state.week, '2026-12-21');
+
+  for (const league of ['acting-duels', 'idol-duels', 'groups'] as const) {
+    const game = createActingDemo(new Date('2026-12-06T05:00:00Z'));
+    const launch = (account: string, date: Date) => weeklyGame(game, leagueStore, league, account, date, { category: 'duels' });
+    if (league !== 'groups') await assert.rejects(() => launch('alex', sunday), { code: 'GAME_NOT_STARTED' });
+    let { state } = await launch('alex', monday);
+    const other = (await launch('sam', monday)).state;
+    assert.equal(state.progress.duels?.total, 5);
+    assert.equal(other.position, 0);
+    const decks = (await game.gameRound(league, state.seasonId, state.week))!.decks.byParticipant!;
+    const firstDraw = decks.alex.duels!.flat().map(card => card.id);
+    const secondDraw = decks.sam.duels!.flat().map(card => card.id);
+    assert.equal(new Set(firstDraw).size, 10);
+    assert.equal(new Set(secondDraw).size, 10);
+    assert.ok(firstDraw.every(id => !secondDraw.includes(id)));
+    const firstPick = state.cards[0].id;
+    for (let index = 0; index < 5; index++) {
+      assert.equal(state.cards.length, 2);
+      const nextPlay = await weeklyGame(game, leagueStore, league, 'alex', monday, {
+        category: 'duels', decision: 'duel', seasonId: state.seasonId, week: state.week,
+        position: state.position, cardId: state.cards[0].id,
+      });
+      assert.equal(nextPlay.vote?.points, 25);
+      state = nextPlay.state;
+    }
+    assert.equal(state.position, 5);
+    assert.deepEqual(state.cards, []);
+    assert.equal((await launch('alex', wednesday)).state.position, 5);
+    assert.equal((await launch('alex', thursday)).state.position, 0);
+    assert.equal((await game.gameVotes(league, state.seasonId, state.week, 'alex')).reduce((sum,vote)=>sum+vote.points,0), 125);
+    if (league === 'acting-duels') {
+      const entries = (await game.load()).entries.filter(entry => entry.kind === 'duels');
+      assert.equal(entries.length, 5);
+      assert.deepEqual(entries[0].awards, [{ id: firstPick, points: 25 }]);
+    }
+  }
+  console.log('Juegos: sorteos separados, reinicios lunes y jueves, cinco duelos y puntos guardados.');
 }

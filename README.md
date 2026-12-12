@@ -111,13 +111,13 @@ En **Predicción semanal**, cada cuenta elige un intérprete de cualquier país.
 
 **Nuevas incorporaciones:** durante una temporada, las cuentas que ya guardaron sus favoritos reciben una ronda para los grupos e idols recién inscritos. Se pueden elegir cuantos quieran y cada favorito nuevo recibe 5 puntos en su ranking.
 
-## Juegos semanales
+## Match o Pass y Duelos
 
 **Match o Pass** sortea 25 hombres y 25 mujeres en Actuación y otros 25 y 25 en Idols. Cada cuenta recibe su propio elenco. El sorteo da prioridad a participantes que no salieron en la otra cuenta esa semana ni en la ronda anterior de la misma cuenta. Cada tarjeta se revela al avanzar. Pass da 0 puntos, Match da 25 y Super Match da 50. Cada cuenta puede usar hasta cinco Super Match por categoría y liga.
 
-**Duelos de grupos** sortea cinco enfrentamientos, con grupos masculinos, femeninos o mixtos en cualquier combinación. Cada cuenta recibe sus propios duelos, elige un grupo por duelo y le da 25 puntos. Un grupo aparece como máximo en un duelo de la ronda.
+**Duelos** ofrece cinco enfrentamientos independientes en Música (grupos), Idols y Actuación. Las parejas se sortean entre todas las categorías. Cada cuenta recibe sus propios duelos y da 25 puntos al ganador de cada enfrentamiento en su ranking. Un participante aparece como máximo una vez por ronda.
 
-El avance se guarda con cada decisión y el sorteo se renueva cada lunes a las 00:00, hora de Panamá.
+El avance se guarda con cada decisión. Match o Pass y Duelos abren rondas nuevas cada lunes y jueves a las 00:00, hora de Panamá. La del lunes cierra el jueves y la del jueves cierra el lunes. El calendario comienza el 14 de diciembre de 2026.
 
 ## Resumen y borradores
 

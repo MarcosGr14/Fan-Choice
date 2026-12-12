@@ -1,7 +1,20 @@
 export const matchPoints = { pass: 0, match: 25, super: 50 } as const;
 export const superMatchLimit = 5;
 export const duelPoints = 25;
-export type GameLeague = 'acting' | 'idols' | 'groups';
+export const gameLeagues = ['acting', 'idols', 'groups', 'acting-duels', 'idol-duels'] as const;
+export type GameLeague = typeof gameLeagues[number];
+
+export function isGameLeague(league: string): league is GameLeague {
+  return gameLeagues.some(candidate => candidate === league);
+}
+
+export function isDuelGame(league: GameLeague) {
+  return league === 'groups' || league === 'acting-duels' || league === 'idol-duels';
+}
+
+export function isActingGame(league: GameLeague) {
+  return league === 'acting' || league === 'acting-duels';
+}
 export type GameCategory = 'male' | 'female' | 'duels';
 export type MatchDecision = keyof typeof matchPoints;
 export type GameCard = { id: string; name: string; detail: string; portrait: string | null };

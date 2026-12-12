@@ -133,7 +133,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
     { label: 'Mega Voto', points: entry.weeklyVotePoints ?? 0 },
     { label: 'Bias del mes', points: entry.monthlyVotePoints ?? 0 },
     { label: 'Suerte diaria', points: entry.luckPoints ?? 0 },
-    { label: 'Match o Pass', points: entry.gamePoints ?? 0 },
+    { label: 'Juegos', points: entry.gamePoints ?? 0 },
     { label: 'Eventos', points: entry.eventPoints ?? 0 },
   ] } : zeroPoints;
   return { league: 'idol', current, history, ...(season ? weeklyProfile(now, season.startDate, date => snapshot(read(date))) : emptyWeekly),
@@ -141,7 +141,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
 }
 
 const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
-  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', watch: 'Vistos', celebration: 'Cumpleaños' };
+  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', duels: 'Duelos', watch: 'Vistos', celebration: 'Cumpleaños' };
 
 async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {
   try {

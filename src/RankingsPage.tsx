@@ -93,7 +93,7 @@ function IdolEntry({ idol, rank, compact = false }: { idol: IdolStanding; rank: 
     <ProfileButton league="idol" id={idol.id} name={idol.name}/>
     <span className="ranking-entry-position">{String(rank).padStart(2, '0')}</span>
     <IdolPortrait idol={idol} priority={rank <= 3} />
-    <div className="ranking-entry-name"><h3>{idol.name}</h3><p>{idol.group}</p>{rank === 1 && <span className="ranking-movement">{idol.points > 0 ? 'Líder actual' : 'Aún sin votos'}</span>}{!!idol.luckPoints && <p className="ranking-luck">Suerte diaria +{format(idol.luckPoints)}</p>}{!!idol.eventPoints && <p className="ranking-luck">Eventos +{format(idol.eventPoints)}</p>}{!!idol.gamePoints && <p className="ranking-luck">Match o Pass +{format(idol.gamePoints)}</p>}</div>
+    <div className="ranking-entry-name"><h3>{idol.name}</h3><p>{idol.group}</p>{rank === 1 && <span className="ranking-movement">{idol.points > 0 ? 'Líder actual' : 'Aún sin votos'}</span>}{!!idol.luckPoints && <p className="ranking-luck">Suerte diaria +{format(idol.luckPoints)}</p>}{!!idol.eventPoints && <p className="ranking-luck">Eventos +{format(idol.eventPoints)}</p>}{!!idol.gamePoints && <p className="ranking-luck">Juegos +{format(idol.gamePoints)}</p>}</div>
     <div className="ranking-idol-breakdown"><span>Favoritos <strong>{format(idol.favoritePoints)}</strong></span><span>Votos <strong>{format(idol.votePoints)}</strong></span><span>Mega voto <strong>{format(idol.periodicPoints || 0)}</strong></span></div>
     <div className="ranking-total"><span>Puntos</span><strong><AnimatedNumber value={idol.points} /></strong></div>
   </motion.li>;

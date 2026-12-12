@@ -1,8 +1,8 @@
-import { useId, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Check, Heart, Star, Swords, X } from 'lucide-react';
 import { apiClient } from './services/apiClient';
 import { ErrorNotice, userErrorFromResponse, type UserError } from './ErrorNotice';
-import { duelPoints, matchPoints, superMatchLimit, type GameCard, type GameCategory, type GameLeague,
+import { duelPoints, isDuelGame, matchPoints, superMatchLimit, type GameCard, type GameCategory, type GameLeague,
   type GameState, type MatchDecision } from './types/weeklyGames';
 import gamePortraits from './data/gamePortraits.json';
 import './weeklyGame.css';
@@ -45,7 +45,9 @@ function Card({ card }: { card: GameCard }) {
 export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   league: GameLeague; signedIn: boolean; onLogin: () => void; onAward?: () => void;
 }) {
-  const duels = league === 'groups';
+  const duels = isDuelGame(league);
+  const title = league === 'groups' ? 'Duelos de grupos' : league === 'idol-duels' ? 'Duelos de Idols'
+    : league === 'acting-duels' ? 'Duelos de Actuación' : 'Match o Pass';
   const [state, setState] = useState<GameState>();
   const [category, setCategory] = useState<GameCategory>(duels ? 'duels' : 'male');
   const [error, setError] = useState<UserError>();
@@ -57,6 +59,16 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   const progress = state?.progress[category];
   const visibleCards = state?.category === category ? state.cards : [];
   const currentCard = visibleCards[0];
+
+  useEffect(() => {
+    if (!state) return;
+    const remaining = Date.parse(state.closesAt) - Date.now();
+    const timer = window.setTimeout(() => {
+      setState(current => current?.closesAt === state.closesAt ? undefined : current);
+      setAnnouncement('');
+    }, Math.max(0, remaining));
+    return () => window.clearTimeout(timer);
+  }, [state?.closesAt]);
 
   async function send(next: GameCategory, play?: { card: GameCard; decision: MatchDecision | 'duel' }) {
     if (!signedIn || lock.current || (play && !state)) return;
@@ -108,8 +120,8 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   return <section className="league-panel weekly-game" aria-labelledby={titleId}>
     <header className="weekly-game-header">
       {duels ? <Swords size={25} aria-hidden="true"/> : <Heart size={25} aria-hidden="true"/>}
-      <div><h2 id={titleId}>{duels ? 'Duelos de grupos' : 'Match o Pass'}</h2>
-        <p>{duels ? `Cinco batallas sorpresa. Elige un grupo por duelo y dale ${duelPoints} puntos.` :
+      <div><h2 id={titleId}>{title}</h2>
+        <p>{duels ? `Cinco batallas sorpresa. Elige quién gana cada duelo y dale ${duelPoints} puntos.` :
           `25 hombres y 25 mujeres. Tienes hasta ${superMatchLimit} Super Match por categoría.`}</p></div>
     </header>
 
@@ -124,7 +136,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
     {error && <ErrorNotice compact error={error} onRetry={() => void send(category)}/>}
     {!signedIn && <button type="button" className="league-button" onClick={onLogin}>Entrar para jugar</button>}
     {signedIn && !state && !error && <div className="weekly-game-intro">
-      <p>La ronda cambia cada lunes a medianoche, hora de Panamá.</p>
+      <p>Hay una ronda nueva cada lunes y jueves a medianoche, hora de Panamá.</p>
       <button type="button" className="league-button" disabled={busy} onClick={() => void send(category)}>
         {busy ? 'Cargando…' : 'Abrir ronda'}
       </button>
@@ -141,7 +153,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
     {state && complete && !error && <div className="weekly-game-finished">
       <Check size={24} aria-hidden="true"/>
       <h3>{roundComplete ? 'Completaste la ronda' : 'Completaste esta categoría'}</h3>
-      <p>{roundComplete ? 'El próximo lunes habrá un nuevo sorteo.' : 'Puedes continuar con la otra categoría cuando quieras.'}</p>
+      <p>{roundComplete ? 'El siguiente sorteo se abre al cerrar esta ronda.' : 'Puedes continuar con la otra categoría cuando quieras.'}</p>
     </div>}
     {ready && !duels && <div className="weekly-match">
       <article key={currentCard.id} className="weekly-card weekly-swipe" aria-label={currentCard.name}

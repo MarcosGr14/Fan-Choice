@@ -16,7 +16,7 @@ const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ def
 const WeeklyGame = lazy(() => import('./WeeklyGame'));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
-const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', dice: 'Suerte diaria' } as const;
+const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', duels: 'Duelos', dice: 'Suerte diaria' } as const;
 type Section = keyof typeof sections | 'new-opening';
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
@@ -373,7 +373,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     { title: sections.periodic, text: 'Votación semanal y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
     { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
     { title: sections.activities, text: 'Apoya a un intérprete y pronostica quién subirá más puestos.', icon: Globe2, open: () => navigate('activities') },
-    { title: sections.match, text: 'Descubre el sorteo semanal y apoya a tus intérpretes.', icon: Heart, open: () => navigate('match') },
+    { title: sections.match, text: 'Descubre el sorteo y apoya a tus intérpretes.', icon: Heart, open: () => navigate('match') },
+    { title: sections.duels, text: 'Elige un ganador en cinco duelos de actuación.', icon: Trophy, open: () => navigate('duels') },
     { title: sections.watch, text: 'Registra películas y temporadas terminadas.', icon: Film, open: () => navigate('watch') },
   ];
   function picks(list: ActingPerson[], selection: string[], limit: number, setSelection: (ids: string[]) => void,
@@ -709,8 +710,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             </>;
           })() : <p>{loading ? 'Cargando actividades…' : 'Las actividades requieren una temporada activa.'}</p>}
       </section>}
-      {section === 'match' && <Suspense fallback={<LoadingSkeleton/>}>
-        <WeeklyGame league="acting" signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
+      {(section === 'match' || section === 'duels') && <Suspense fallback={<LoadingSkeleton/>}>
+        <WeeklyGame key={section} league={section === 'match' ? 'acting' : 'acting-duels'} signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
       </Suspense>}
       {section === 'watch' && <section className="league-panel acting-section"><h1><Film size={25}/> Vistos</h1>
         <p>Registra películas y temporadas completas. Cuenta el estreno de la película o del último episodio, del 1 de octubre de 2026 al 31 de octubre de 2027.</p>

@@ -2,12 +2,13 @@ import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import { leagueStore } from '../repositories/leagueStore';
 import { ActingError } from '../services/actingLeague';
+import { isGameLeague } from '../types/weeklyGames';
 import { weeklyGame } from '../services/weeklyGames';
 
 export async function playWeeklyGame(req: AuthenticatedRequest, res: Response) {
   const { league } = req.params;
   res.set('Cache-Control', 'no-store');
-  if (league !== 'acting' && league !== 'idols' && league !== 'groups') {
+  if (!isGameLeague(league)) {
     return res.status(404).json({ error: 'Liga no encontrada.' });
   }
   try {
