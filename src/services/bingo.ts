@@ -33,20 +33,15 @@ export async function wednesdayBingo(session: ActingSession, league: BingoLeague
   const { day: expected, cell, personId } = input;
   const answering = expected !== undefined || cell !== undefined || personId !== undefined;
 
-  const { date, week } = actingPeriods(now);
+  // Shift the Monday-based calendar by two days to anchor each round on Wednesday in Panama.
+  const { week } = actingPeriods(new Date(now.getTime() - 2 * dayMs));
   const wednesday = Date.parse(week) + 2 * dayMs;
   const day = dateKey(wednesday);
-  if (date !== day) {
-    if (answering) throw new ActingError('BINGO_CLOSED', 'Las casillas solo se guardan los miércoles.', 409);
-    const next = wednesday + (date > day ? 7 * dayMs : 0);
-    return { day: dateKey(next), opensAt: panamaMidnight(dateKey(next)),
-      closesAt: panamaMidnight(dateKey(next + dayMs)), cells: [] };
-  }
   if (answering && (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell >= bingoSize ||
     typeof personId !== 'string' || typeof expected !== 'string')) {
     throw new ActingError('BINGO_SELECTION', 'Elige una casilla y un participante válidos.');
   }
-  if (answering && expected !== day) throw new ActingError('BINGO_STALE', 'Abre el tablero de este miércoles.', 409);
+  if (answering && expected !== day) throw new ActingError('BINGO_STALE', 'La ronda cambió. Abre el nuevo tablero.', 409);
 
   // Question numbers are persisted by index. Add future questions at the end of each bank.
   const bank = questions[league];
@@ -58,7 +53,7 @@ export async function wednesdayBingo(session: ActingSession, league: BingoLeague
     const previous = new Set((await session.bingoBoards(league, dateKey(wednesday - 7 * dayMs))).flatMap(item => item.questions));
     const available = bank.map((_, index) => index).filter(index => !taken.has(index));
     const fresh = available.filter(index => !previous.has(index));
-    if (available.length < bingoSize) throw new ActingError('BINGO_POOL', 'El sorteo de hoy llegó a su límite.', 409);
+    if (available.length < bingoSize) throw new ActingError('BINGO_POOL', 'El sorteo semanal llegó a su límite.', 409);
     board = { league, day, participantId, questions: draw(fresh.length >= bingoSize ? fresh : available),
       answers: Array<string | null>(bingoSize).fill(null) };
     await session.saveBingoBoard(board);
@@ -76,7 +71,7 @@ export async function wednesdayBingo(session: ActingSession, league: BingoLeague
     board.answers[cell] = personId;
     await session.saveBingoBoard(board);
   }
-  return { day, opensAt: panamaMidnight(day), closesAt: panamaMidnight(dateKey(wednesday + dayMs)),
+  return { day, opensAt: panamaMidnight(day), closesAt: panamaMidnight(dateKey(wednesday + 7 * dayMs)),
     cells: board.questions.map((index, cell) => ({ question: bank[index], answer: board.answers[cell] })),
     ...(answering ? {} : { people }) };
 }

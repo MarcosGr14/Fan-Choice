@@ -7,22 +7,37 @@ import { IDOLS } from '../data/idols';
 export async function runBingoTests() {
   const wednesday = new Date('2026-12-16T05:00:00Z');
   const session = createActingDemo(new Date('2026-12-01T05:00:00Z'));
-  const finalMinute = new Date('2026-12-17T04:59:59.999Z');
-  const thursday = new Date('2026-12-17T05:00:00Z');
+  const finalMinute = new Date('2026-12-23T04:59:59.999Z');
   const nextWednesday = new Date('2026-12-23T05:00:00Z');
   const play = (account: string, now: Date, payload = {}, league: 'acting' | 'idols' = 'acting') =>
     wednesdayBingo(session, league, account, now, payload, () => true);
 
   const early = await play('alex', new Date(+wednesday - 1));
-  assert.equal(early.opensAt, wednesday.toISOString());
-  assert.deepEqual(early.cells, []);
-  assert.deepEqual(await session.bingoBoards('acting', early.day), []);
+  assert.equal(early.day, '2026-12-09');
+  assert.equal(early.closesAt, wednesday.toISOString());
+  assert.equal(early.cells.length, 9);
+  assert.deepEqual(await session.bingoBoards('acting', '2026-12-16'), []);
   const acting = await play('alex', wednesday);
   const other = await play('sam', wednesday);
   const idols = await play('alex', wednesday, {}, 'idols');
   assert.equal(acting.cells.length, 9);
   assert.equal(idols.cells.length, 9);
-  assert.equal(acting.closesAt, thursday.toISOString());
+  assert.equal(acting.opensAt, wednesday.toISOString());
+  assert.equal(acting.closesAt, nextWednesday.toISOString());
+  for (const league of ['acting', 'idols'] as const) {
+    const weeklySession = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+    const resume = (now: Date, payload = {}) =>
+      wednesdayBingo(weeklySession, league, 'alex', now, payload, () => true);
+    const board = await resume(wednesday);
+    const pick = { day: board.day, cell: 8, personId: board.people![2].id };
+    const saved = await resume(wednesday, pick);
+    for (let offset = 1; offset < 7; offset++) {
+      const midnight = new Date(+wednesday + offset * 86_400_000);
+      assert.deepEqual((await resume(midnight)).cells, saved.cells);
+    }
+    assert.equal((await resume(finalMinute, pick)).day, board.day);
+    await assert.rejects(() => resume(nextWednesday, pick), { code: 'BINGO_STALE' });
+  }
   const actingQuestions = new Set(acting.cells.map(cell => cell.question));
   assert.equal(actingQuestions.size, 9);
   assert.ok(other.cells.every(cell => !actingQuestions.has(cell.question)));
@@ -53,8 +68,6 @@ export async function runBingoTests() {
   assert.equal(await score(otherId), otherScore + 50);
   assert.ok((await play('sam', finalMinute)).cells.every(cell => cell.answer === null));
   assert.ok((await play('alex', finalMinute, {}, 'idols')).cells.every(cell => cell.answer === null));
-  await assert.rejects(() => play('alex', thursday, move), { code: 'BINGO_CLOSED' });
-  assert.equal((await play('alex', thursday)).opensAt, nextWednesday.toISOString());
   await assert.rejects(() => play('alex', nextWednesday, move), { code: 'BINGO_STALE' });
   const next = await play('alex', nextWednesday);
   assert.ok(next.cells.every(cell => cell.answer === null && !actingQuestions.has(cell.question) &&

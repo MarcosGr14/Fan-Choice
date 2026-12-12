@@ -90,7 +90,7 @@ export default function Bingo({ league, signedIn, onLogin, onAward }: {
   return <section className="league-panel bingo" aria-labelledby={title}>
     <header className="bingo-header">
       <div><h2 id={title}>Bingo de {league === 'acting' ? 'Actuación' : 'Idols'}</h2>
-        <p><CalendarDays size={16} aria-hidden="true"/> Miércoles · 00:00 a 23:59 · Panamá</p></div>
+        <p><CalendarDays size={16} aria-hidden="true"/> Miércoles 00:00 a martes 23:59 · Panamá</p></div>
       {cells.length > 0 && <div className="bingo-count"><strong>{filled} / {bingoSize}</strong><span>casillas</span></div>}
     </header>
     {!signedIn ? <button type="button" className="league-button" onClick={onLogin}>Entrar para jugar</button>
