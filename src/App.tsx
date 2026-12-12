@@ -4,7 +4,9 @@ import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3 } from 'lucide-react';
+import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords } from 'lucide-react';
+import { GameNavigation } from './GameNavigation';
+import type { GameLeague } from './types/weeklyGames';
 import { apiClient, ApiRequestError, type ApiResponse } from './services/apiClient';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season } from './types';
@@ -39,7 +41,13 @@ import homeBannerSevenMedium from './assets/images/fan-choice-banner-07-960.webp
 
 const musicNavigation = [
   ['rankings', 'Inicio'], ['ranking', 'Ranking'], ['idols', 'Idols'], ['voting', 'Votar'],
-  ['periodic', 'Mega Voto'], ['duels', 'Duelos'], ['luck', 'Suerte diaria'], ['acting', 'Actuación'],
+  ['periodic', 'Mega Voto'], ['games', 'Juegos'], ['luck', 'Suerte diaria'], ['acting', 'Actuación'],
+] as const;
+
+const musicGames = [
+  { id: 'idols', label: 'Match o Pass', icon: Heart },
+  { id: 'idol-duels', label: 'Duelos de Idols', icon: Swords },
+  { id: 'groups', label: 'Duelos de grupos', icon: Trophy },
 ] as const;
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
@@ -132,6 +140,7 @@ export function App() {
   });
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('fan-choice-theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0e0e12':'#f4f2ec');},[theme]);
   const [tab,setTab] = useState(() => window.location.pathname === '/actuacion' ? 'acting' : 'rankings');
+  const [musicGame, setMusicGame] = useState<GameLeague>('idols');
   const [heroSlide,setHeroSlide] = useState(0);
   const [user,setUser] = useState<Participant | null>(null);
   // Memory-only history cache; discard it whenever the signed-in participant changes.
@@ -174,7 +183,7 @@ export function App() {
     }
     tabRef.current=nextTab;setTab(nextTab);setError(null);retryAction.current=null;setNotice('');
   }
-  function navigateFromFooter(next: 'archive' | 'history' | 'admin') {
+  function navigateAndFocus(next: 'games' | 'archive' | 'history' | 'admin') {
     navigate(next);
     document.getElementById('league-content')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -322,10 +331,14 @@ export function App() {
         onSaved={()=>{ void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
       {tab==='ranking' && overview && <Suspense fallback={<LoadingSkeleton/>}><RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/></Suspense>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
-      {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
-      {tab==='duels' && <Suspense fallback={<LoadingSkeleton/>}>
-        <WeeklyGame key={user?.id || 'public'} league="groups" signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
-      </Suspense>}
+      {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}
+        onOpenGames={()=>{setMusicGame('idols');navigateAndFocus('games');}}/></Suspense>}
+      {tab==='games' && <>
+        <GameNavigation options={musicGames} active={musicGame} onChange={setMusicGame}/>
+        <Suspense fallback={<LoadingSkeleton/>}>
+          <WeeklyGame key={`${musicGame}:${user?.id || 'public'}`} league={musicGame} signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
+        </Suspense>
+      </>}
       {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} account={user?.id} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={user?.id||'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}
@@ -366,10 +379,10 @@ export function App() {
           </div>
           <nav className="footer-section" aria-label="Archivo y estadísticas">
             <h2>Temporadas y datos</h2>
-            <button type="button" aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => navigateFromFooter('archive')}>
+            <button type="button" aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => navigateAndFocus('archive')}>
               <Archive size={16} aria-hidden="true"/> Archivo
             </button>
-            <button type="button" aria-current={tab === 'history' ? 'page' : undefined} onClick={() => navigateFromFooter('history')}>
+            <button type="button" aria-current={tab === 'history' ? 'page' : undefined} onClick={() => navigateAndFocus('history')}>
               <BarChart3 size={16} aria-hidden="true"/> Stats · Spotify
             </button>
           </nav>
@@ -381,7 +394,7 @@ export function App() {
         </div>
         <div className="footer-bottom">
           <span>© {date.slice(0, 4)} Fan Choice Awards. Derechos del sitio reservados.</span>
-          {user?.role === 'admin' && <button type="button" className="footer-admin-link" onClick={() => navigateFromFooter('admin')}>Administración</button>}
+          {user?.role === 'admin' && <button type="button" className="footer-admin-link" onClick={() => navigateAndFocus('admin')}>Administración</button>}
           <span>Panamá</span>
         </div>
       </div>

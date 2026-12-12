@@ -12,8 +12,8 @@ const matchCategories = ['male', 'female'] as const;
 const matchSize = 25;
 const duelSize = 5;
 const dayMs = 86_400_000;
-// Keep the already opened rounds through the end of their original week.
-const twoRoundStart = '2026-12-14';
+// Keep previously recorded Monday rounds under their original keys.
+const firstThursdayRound = '2026-12-10';
 
 function addDays(day: string, days: number) {
   return new Date(Date.parse(day) + days * dayMs).toISOString().slice(0, 10);
@@ -22,9 +22,10 @@ function addDays(day: string, days: number) {
 function gamePeriod(now: Date) {
   const { date, week: monday } = actingPeriods(now);
   const thursday = addDays(monday, 3);
-  if (monday < twoRoundStart) return { date, start: monday, previous: addDays(monday, -7), end: addDays(monday, 7) };
+  if (thursday < firstThursdayRound) return { date, start: monday, previous: addDays(monday, -7), end: addDays(monday, 7) };
   if (date >= thursday) return { date, start: thursday, previous: monday, end: addDays(monday, 7) };
-  return { date, start: monday, previous: addDays(monday, monday === twoRoundStart ? -7 : -4), end: thursday };
+  const previousThursday = addDays(monday, -4);
+  return { date, start: monday, previous: previousThursday >= firstThursdayRound ? previousThursday : addDays(monday, -7), end: thursday };
 }
 
 function gameCategories(league: GameLeague) {
@@ -120,9 +121,6 @@ export async function weeklyGame(session: ActingSession, store: LeagueStore, lea
   }
   const scope = category as GameCategory;
   const { date: day, start: week, previous: previousStart, end } = gamePeriod(now);
-  if ((league === 'acting-duels' || league === 'idol-duels') && day < twoRoundStart) {
-    throw new ActingError('GAME_NOT_STARTED', 'Los duelos abren el lunes 14 de diciembre a las 00:00, hora de Panamá.', 409);
-  }
   const musicSeason = isActingGame(league) ? undefined : store.getActiveSeason();
   const seasonId = isActingGame(league) ? await session.activeSeasonId(now) :
     musicSeason && musicSeason.startDate <= day ? musicSeason.id : undefined;

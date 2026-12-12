@@ -6,6 +6,9 @@ import { weeklyGame } from './weeklyGames';
 import type { GameState } from '../types/weeklyGames';
 
 export async function runWeeklyGameTests() {
+  const firstWednesday = new Date('2026-12-10T04:59:59.999Z');
+  const firstThursday = new Date('2026-12-10T05:00:00.000Z');
+  const friday = new Date('2026-12-12T00:26:38.000Z');
   const sunday = new Date('2026-12-14T04:59:59.999Z');
   const monday = new Date('2026-12-14T05:00:00.000Z');
   const session = createActingDemo(new Date('2026-12-06T05:00:00Z'));
@@ -15,9 +18,19 @@ export async function runWeeklyGameTests() {
       seasonId: state.seasonId, week: state.week, position: state.position, cardId: state.cards[0].id });
   }
 
-  const weekly = (await open('alex', sunday)).state;
-  assert.equal(weekly.week, '2026-12-07');
+  const originalRound = (await open('alex', firstWednesday)).state;
+  assert.equal(originalRound.week, '2026-12-07');
+  assert.equal(originalRound.closesAt, firstThursday.toISOString());
+  await weeklyGame(session, leagueStore, 'acting', 'alex', firstWednesday, {
+    category: 'male', decision: 'super', seasonId: originalRound.seasonId, week: originalRound.week,
+    position: originalRound.position, cardId: originalRound.cards[0].id,
+  });
+  await assert.rejects(() => pass('alex', originalRound, firstThursday), { code: 'GAME_PERIOD' });
+  const weekly = (await open('alex', friday)).state;
+  assert.equal(weekly.week, '2026-12-10');
   assert.equal(weekly.closesAt, monday.toISOString());
+  assert.equal(weekly.position, 0);
+  assert.equal((await session.gameVotes('acting', originalRound.seasonId, originalRound.week, 'alex'))[0].points, 50);
   const lineup = async (account: string, date = sunday) => {
     let { state } = await open(account, date);
     const cards: string[] = [];
@@ -35,7 +48,7 @@ export async function runWeeklyGameTests() {
   assert.equal(new Set(first).size, 25);
   assert.equal(new Set(second).size, 25);
   assert.equal(first.filter(id => second.includes(id)).length, 0);
-  assert.equal((await session.load()).entries.length, 0);
+  assert.equal((await session.load()).entries.length, 1);
   await assert.rejects(() => pass('alex', weekly, monday), { code: 'GAME_PERIOD' });
   const next = (await open('alex', monday)).state;
   assert.equal(next.week, '2026-12-14');
@@ -79,7 +92,10 @@ export async function runWeeklyGameTests() {
   for (const league of ['acting-duels', 'idol-duels', 'groups'] as const) {
     const game = createActingDemo(new Date('2026-12-06T05:00:00Z'));
     const launch = (account: string, date: Date) => weeklyGame(game, leagueStore, league, account, date, { category: 'duels' });
-    if (league !== 'groups') await assert.rejects(() => launch('alex', sunday), { code: 'GAME_NOT_STARTED' });
+    const fridayRound = (await launch('alex', friday)).state;
+    assert.equal(fridayRound.week, '2026-12-10');
+    assert.equal(fridayRound.closesAt, monday.toISOString());
+    assert.deepEqual((await launch('alex', sunday)).state, fridayRound);
     let { state } = await launch('alex', monday);
     const other = (await launch('sam', monday)).state;
     assert.equal(state.progress.duels?.total, 5);
@@ -111,5 +127,8 @@ export async function runWeeklyGameTests() {
       assert.deepEqual(entries[0].awards, [{ id: firstPick, points: 25 }]);
     }
   }
+  const idolMatch = (await weeklyGame(session, leagueStore, 'idols', 'alex', friday, { category: 'female' })).state;
+  assert.equal(idolMatch.week, '2026-12-10');
+  assert.equal(idolMatch.closesAt, monday.toISOString());
   console.log('Juegos: sorteos separados, reinicios lunes y jueves, cinco duelos y puntos guardados.');
 }

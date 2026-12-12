@@ -4,7 +4,8 @@ import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
 import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Swords, Trophy, Users } from 'lucide-react';
+import { GameNavigation } from './GameNavigation';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { apiClient, ApiRequestError } from './services/apiClient';
@@ -18,6 +19,12 @@ const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', duels: 'Duelos', dice: 'Suerte diaria' } as const;
 type Section = keyof typeof sections | 'new-opening';
+const actingGames = [
+  { id: 'match', label: sections.match, icon: Heart },
+  { id: 'duels', label: sections.duels, icon: Swords },
+  { id: 'activities', label: sections.activities, icon: Globe2 },
+] as const;
+const actingNavigation = ['home', 'ranking', 'daily', 'periodic', 'watch', 'match', 'dice'] as const;
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
 const activityNames = { 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal' } as const;
@@ -428,12 +435,15 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     return actingVotePoints(ballot, rank, cap - reserve);
   }
 
+  const gamesActive = section === 'match' || section === 'duels' || section === 'activities';
   return <div className="acting">
     {navigationHost && createPortal(
       <nav className="site-nav" aria-label="Navegación de Actuación">
-        {Object.entries(sections).map(([id, title]) =>
-          <button type="button" key={id} className={(section === id || (section === 'new-opening' && id === 'daily')) ? 'nav-tab is-active' : 'nav-tab'}
-            aria-current={(section === id || (section === 'new-opening' && id === 'daily')) ? 'page' : undefined} disabled={busy} onClick={() => navigate(id as Section)}>{title}</button>)}
+        {actingNavigation.map(id => {
+          const active = id === 'match' ? gamesActive : section === id || (section === 'new-opening' && id === 'daily');
+          return <button type="button" key={id} className={active ? 'nav-tab is-active' : 'nav-tab'}
+            aria-current={active ? 'page' : undefined} disabled={busy} onClick={() => navigate(id)}>{id === 'match' ? 'Juegos' : sections[id]}</button>;
+        })}
         <button type="button" className="nav-tab section-switch" onClick={onExit}><ArrowLeft size={15} aria-hidden="true"/> Música</button>
       </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
@@ -663,8 +673,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             </section>)}</div>
         </section>}
       </>}
+      {gamesActive && <GameNavigation options={actingGames} active={section} onChange={id => navigate(id)} disabled={busy}/>}
       {section === 'activities' && <section className="league-panel acting-section" aria-labelledby="acting-activities">
-        <h1 id="acting-activities">Actividades</h1>
+        <h2 id="acting-activities">Actividades</h2>
         <div className="acting-actions" role="group" aria-label="Actividad semanal">
           {(Object.keys(activityNames) as ActingActivity[]).map(kind =>
             <button key={kind} type="button" className={activity === kind ? actionButton : otherButton} aria-pressed={activity === kind}

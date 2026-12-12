@@ -117,7 +117,9 @@ En **Predicción semanal**, cada cuenta elige un intérprete de cualquier país.
 
 **Duelos** ofrece cinco enfrentamientos independientes en Música (grupos), Idols y Actuación. Las parejas se sortean entre todas las categorías. Cada cuenta recibe sus propios duelos y da 25 puntos al ganador de cada enfrentamiento en su ranking. Un participante aparece como máximo una vez por ronda.
 
-El avance se guarda con cada decisión. Match o Pass y Duelos abren rondas nuevas cada lunes y jueves a las 00:00, hora de Panamá. La del lunes cierra el jueves y la del jueves cierra el lunes. El calendario comienza el 14 de diciembre de 2026.
+Match o Pass y Duelos se encuentran en **Juegos** en ambas ligas. En Actuación, esta sección también reúne Descubrimiento por país y Predicción semanal.
+
+El avance se guarda con cada decisión. Match o Pass y Duelos abren rondas nuevas los lunes y jueves a las 00:00, hora de Panamá. La ronda del lunes se puede jugar hasta el miércoles a las 23:59 y la del jueves hasta el domingo a las 23:59.
 
 ## Resumen y borradores
 

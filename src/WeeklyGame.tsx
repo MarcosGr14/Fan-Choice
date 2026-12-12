@@ -136,7 +136,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
     {error && <ErrorNotice compact error={error} onRetry={() => void send(category)}/>}
     {!signedIn && <button type="button" className="league-button" onClick={onLogin}>Entrar para jugar</button>}
     {signedIn && !state && !error && <div className="weekly-game-intro">
-      <p>Hay una ronda nueva cada lunes y jueves a medianoche, hora de Panamá.</p>
+      <p>Lunes a miércoles y jueves a domingo. Cada ronda cierra a las 23:59 del último día, hora de Panamá.</p>
       <button type="button" className="league-button" disabled={busy} onClick={() => void send(category)}>
         {busy ? 'Cargando…' : 'Abrir ronda'}
       </button>
@@ -146,7 +146,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
       <div><strong>{progress.played} de {progress.total} {duels ? 'duelos' : 'tarjetas'}</strong>
         {!duels && <span><Star size={15} aria-hidden="true"/> {progress.supersLeft} Super Match disponibles</span>}</div>
       <progress value={progress.played} max={progress.total} aria-label={duels ? 'Duelos completados' : 'Tarjetas respondidas'}/>
-      <small>Ronda hasta el {dateFormat.format(new Date(Date.parse(state.closesAt) - 1))} · Panamá</small>
+      <small>Ronda hasta el {dateFormat.format(new Date(Date.parse(state.closesAt) - 1))} a las 23:59 · Panamá</small>
     </div>}
     <p className="weekly-game-status" role="status">{busy ? (state ? 'Actualizando ronda…' : '') : announcement}</p>
 
