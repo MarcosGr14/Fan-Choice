@@ -4,18 +4,39 @@ import { apiClient } from './services/apiClient';
 import { ErrorNotice, userErrorFromResponse, type UserError } from './ErrorNotice';
 import { duelPoints, matchPoints, superMatchLimit, type GameCard, type GameCategory, type GameLeague,
   type GameState, type MatchDecision } from './types/weeklyGames';
+import gamePortraits from './data/gamePortraits.json';
 import './weeklyGame.css';
 
 const genders = { male: 'Hombres', female: 'Mujeres' } as const;
 const dateFormat = new Intl.DateTimeFormat('es-PA', { dateStyle: 'long', timeZone: 'America/Panama' });
 
+const largerPortraits = new Set(gamePortraits);
+
+function largePortrait(source: string) {
+  if (largerPortraits.has(source)) {
+    return source.replace(/^\/(acting\/portraits|images\/idols)\//, (_, folder: string) =>
+      `/${folder.split('/')[0]}/game-portraits/`);
+  }
+  if (source.startsWith('https://i.scdn.co/image/')) {
+    return source.replace(/ab6761610000(?:f178|5174)/, 'ab6761610000e5eb');
+  }
+  return source;
+}
+
 function Card({ card }: { card: GameCard }) {
-  const [failed, setFailed] = useState(false);
+  const [failedSource, setFailedSource] = useState<string>();
+  const original = card.portrait;
+  const large = original ? largePortrait(original) : null;
+  const source = failedSource === large ? original : large;
+  const [hidePhoto, setHidePhoto] = useState(false);
   return <>
     <div className="weekly-card-photo">
       <span aria-hidden="true">{card.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</span>
-      {card.portrait && !failed && <img src={card.portrait} alt="" decoding="async" draggable={false}
-        onError={() => setFailed(true)} />}
+      {source && !hidePhoto && <img key={source} src={source} alt="" decoding="async" draggable={false}
+        onError={() => {
+          if (source !== original) setFailedSource(source);
+          else setHidePhoto(true);
+        }} />}
     </div>
     <div className="weekly-card-name"><strong>{card.name}</strong><span>{card.detail}</span></div>
   </>;
