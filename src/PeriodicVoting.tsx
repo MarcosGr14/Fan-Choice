@@ -25,7 +25,18 @@ function dateLabel(key:string){return key.length===7?new Date(`${key}-01T12:00:0
 export default function PeriodicVoting({user,onLogin}:{user:Participant|null;onLogin:()=>void}){
  const [kind,setKind]=useState<Kind>('weekly_artists');const [data,setData]=useState<PeriodicData|null>(null);const [mine,setMine]=useState<Mine|null>(null);const [search,setSearch]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState<UserError|null>(null);const [tick,setTick]=useState(Date.now());const [confirmOpen,setConfirmOpen]=useState(false);const confirmDialog=useRef<HTMLDialogElement>(null);const lock=useRef(false);
  const load=useCallback(async()=>{try{const [catalog,status]=await Promise.all([dataRequest<PeriodicData>(apiClient.getPeriodicCatalog()),user?dataRequest<Mine>(apiClient.getMyPeriodicVotes()):Promise.resolve(null)]);setData(catalog);setMine(status);setError(null);}catch(e){setError(toUserError(e));}},[user?.id]);
- useEffect(()=>{void load();const t=setInterval(()=>{void load();},60000);return()=>clearInterval(t);},[load]);
+ useEffect(() => {
+   const refresh = () => {
+     if (document.visibilityState === 'visible' && !lock.current) void load();
+   };
+   refresh();
+   const timer = window.setInterval(refresh, 60_000);
+   document.addEventListener('visibilitychange', refresh);
+   return () => {
+     window.clearInterval(timer);
+     document.removeEventListener('visibilitychange', refresh);
+   };
+ }, [load]);
  useEffect(()=>{const t=setInterval(()=>setTick(Date.now()),1000);return()=>clearInterval(t);},[]);
  const key = (category: 'male'|'female') => ballotDraftKey(user?.id, data?.season?.id, kind, data?.periods[kind], category);
  const male = useBallotDraft(key('male'));

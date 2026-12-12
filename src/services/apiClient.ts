@@ -67,7 +67,10 @@ export class ApiClient {
         cache: 'no-store', signal: options.signal ?? AbortSignal.timeout?.(15_000),
       } : {}) });
       if (!response.ok) {
-        if (response.status === 401 && headers.Authorization === `Bearer ${this.getToken()}`) this.setToken(null);
+        if (response.status === 401 && headers.Authorization && headers.Authorization === `Bearer ${this.getToken()}`) {
+          this.setToken(null);
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('league-session-expired'));
+        }
         const payload: unknown = await response.json().catch(() => null);
         const errorJson = payload && typeof payload === 'object'
           ? payload as { error?: unknown; errors?: unknown; code?: unknown; errorCode?: unknown }

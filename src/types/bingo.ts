@@ -2,10 +2,15 @@ export type BingoLeague = 'acting' | 'idols';
 export const bingoPoints = 50;
 export type BingoAward = { day: string; id: string; points: number };
 
+// The first board eligible for a season may have opened up to six days earlier.
+export function bingoFrom(startDate: string) {
+  return new Date(Date.parse(startDate) - 6 * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function bingoSeasonOn(day: string, seasons: { id: string; startedAt: string; closedAt?: string | null }[]) {
   const midnight = Date.parse(day + 'T00:00:00-05:00');
-  // The first season open on Wednesday owns that day's board.
-  return seasons.filter(season => Date.parse(season.startedAt) < midnight + 86_400_000 &&
+  // Keep a round in its first overlapping season so archived points never move.
+  return seasons.filter(season => Date.parse(season.startedAt) < midnight + 7 * 86_400_000 &&
     (!season.closedAt || Date.parse(season.closedAt) > midnight))
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))[0]?.id;
 }

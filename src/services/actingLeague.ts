@@ -1,3 +1,4 @@
+import { selectWeeklyHighlights } from './highlightSelection';
 import { greatestClosingClimb } from './seasonGala';
 import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
@@ -254,13 +255,22 @@ export async function actingOverview(session: ActingSession, now: Date, seasonId
   const { seasons, entries, frozenRanking } = await session.load(undefined, undefined, seasonId);
   const season = (seasonId ? seasons.find(candidate => candidate.id === seasonId) : seasons.find(candidate => !candidate.closedAt)) ?? null;
   const ranking = frozenRanking ?? (season ? actingRanking(people, entries, season, now) : []);
+  // The home page already has the entries for both snapshots in this transaction.
+  let weekly: ActingOverview['weekly'];
+  if (season && !season.closedAt && !seasonId) {
+    const { date, week } = actingPeriods(now);
+    const lastSunday = new Date(Date.parse(week + 'T00:00:00-05:00') - 1);
+    const baseline = actingRankingThrough(people, entries, season, lastSunday);
+    weekly = { from: week, through: date,
+      highlights: selectWeeklyHighlights(actingGalaRanks(people, ranking), actingGalaRanks(people, baseline)) };
+  }
   const celebrations = season && !season.closedAt ? people.flatMap(person => {
     const date = calendarDate(now, offsets[person.country]);
     return date.slice(5) === person.birthday.slice(5) &&
       birthdayInstant(person, Number(date.slice(0, 4))) >= birthdayEligibility(person, season)
       ? [{ id: person.id, date }] : [];
   }) : [];
-  return { available: true, season, seasons, people: people.filter(person => admittedBy(person, now))
+  return { available: true, season, seasons, weekly, people: people.filter(person => admittedBy(person, now))
     .map(({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry }) =>
       ({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry })), ranking, closingClimb: frozenRanking?.[0]?.gala?.closingClimb, celebrations, works: [...workList, ...await session.works()].sort((a, b) => a.title.localeCompare(b.title, 'es')) };
 }

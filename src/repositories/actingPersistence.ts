@@ -1,5 +1,5 @@
 import type { GameLeague, GameRound, GameVote } from '../types/weeklyGames';
-import { bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
+import { bingoFrom, bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
 import type { Pool, PoolClient } from 'pg';
 import type { ActingAward, ActingDice, ActingFrozenAward, ActingKind, ActingPerson, ActingSeason, ActingWork } from '../types/acting';
 
@@ -58,7 +58,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
         null;
       const season = seasons.find(item => item.id === selected);
       const from = season && new Date(Date.parse(season.startedAt) - 5 * 3_600_000).toISOString().slice(0, 10);
-      const bingo = from && !frozenRanking ? bingoEntries(await this.bingoAwards('acting', from, '9999-12-31'), seasons, selected) : [];
+      const bingo = from && !frozenRanking ? bingoEntries(await this.bingoAwards('acting', bingoFrom(from), '9999-12-31'), seasons, selected) : [];
       return { seasons, entries: [...entries, ...bingo], frozenRanking };
     },
     async activeSeasonId(now) {
@@ -68,7 +68,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
     },
     async actingBingoSeasonId(day) {
       const { rows } = await db.query<{ id: string }>(`SELECT id FROM public.acting_seasons
-        WHERE started_at < $1::timestamptz + interval '24 hours'
+        WHERE started_at < $1::timestamptz + interval '168 hours'
         AND (closed_at IS NULL OR closed_at > $1::timestamptz) ORDER BY started_at LIMIT 1`,
         [day + 'T00:00:00-05:00']);
       return rows[0]?.id;

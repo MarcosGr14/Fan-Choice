@@ -451,7 +451,11 @@ try {
   const importedStandings=(await request('/league/overview')).data.standings.maleStats.find((s:any)=>s.artist.id===selected[0].id);
   check(importedStandings.cumulativeStreams===10,'Year backfill is idempotent');
   check(importedStandings.cumulativeBonusPoints===5,'Historical bonus uses daily tiers (6 streams=3, 4 streams=2)');
-  check(importedStandings.cumulativePoints===55,'Historical daily bonuses combine with votes');
+  // Earlier random duels can also award the artist chosen for this ballot.
+  const duelTotal = await pool.query(`SELECT COALESCE(sum(points),0)::int AS points FROM weekly_game_votes
+    WHERE league='groups' AND season_id=$1 AND card_id=$2`, [duel.seasonId, selected[0].id]);
+  check(importedStandings.cumulativePoints === 50 + 5 + duelTotal.rows[0].points,
+    'Historical daily bonuses combine with votes and independently recorded duel points');
   const newArtist={displayName:'Test Artist',spotifyArtistId:'1234567890123456789012',category:'female',artistType:'soloist',musicScene:'jpop',originCountry:'JP'};
   check((await request('/admin/artists','POST',newArtist,token)).status===201,'Create artist with UUID');
   check((await request('/admin/artists','POST',newArtist,token)).status===409,'Duplicate artist rejected');

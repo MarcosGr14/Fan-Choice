@@ -12,6 +12,19 @@ export async function runBingoTests() {
   const play = (account: string, now: Date, payload = {}, league: 'acting' | 'idols' = 'acting') =>
     wednesdayBingo(session, league, account, now, payload, () => true);
 
+  const saturday = new Date('2026-12-12T12:00:00-05:00');
+  const midweek = createActingDemo(saturday);
+  const first = await wednesdayBingo(midweek, 'acting', 'alex', saturday, {});
+  const chosen = first.people![0].id;
+  const points = async () => (await actingOverview(midweek, saturday)).ranking.find(row => row.id === chosen)!.points;
+  const before = await points();
+  const choice = { day: first.day, cell: 0, personId: chosen };
+  await wednesdayBingo(midweek, 'acting', 'alex', saturday, choice);
+  assert.equal(await points(), before + 50);
+  const sunday = new Date('2026-12-13T12:00:00-05:00');
+  await midweek.advance('Siguiente', sunday, []);
+  await assert.rejects(() => wednesdayBingo(midweek, 'acting', 'alex', sunday, choice), { code: 'BINGO_SEASON' });
+
   const early = await play('alex', new Date(+wednesday - 1));
   assert.equal(early.day, '2026-12-09');
   assert.equal(early.closesAt, wednesday.toISOString());

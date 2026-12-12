@@ -116,7 +116,7 @@
 .section-heading h2::after { position:absolute; content:''; bottom:0; left:0; width:48px; height:3px; background:var(--pink); }
 .section-heading>span { color:var(--muted); text-transform:uppercase; font-size:9px; letter-spacing:.12em; }
 .ranking-list { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
-.artist-row { display:grid; grid-template-columns:22px 70px minmax(0,1fr) minmax(54px,auto); grid-template-areas:'rank photo name total' 'metrics metrics metrics metrics'; gap:14px 10px; padding:16px 12px 12px; background:#15151b; border:1px solid #292932; border-radius:5px; position:relative; animation:row-arrive 220ms both; animation-delay:calc(var(--row-index)*35ms); transition:transform 200ms,opacity 200ms; }
+.artist-row { display:grid; grid-template-columns:34px 58px minmax(0,1fr) minmax(54px,auto); grid-template-areas:'rank photo name total' 'metrics metrics metrics metrics'; gap:14px 10px; padding:16px 12px 12px; background:#15151b; border:1px solid #292932; border-radius:5px; position:relative; animation:row-arrive 220ms both; animation-delay:calc(var(--row-index)*35ms); transition:transform 200ms,opacity 200ms; }
 .artist-row.podium-row { background:linear-gradient(110deg,#1e1b23,#15151b 65%); border-color:#59404f; }
 .artist-row.first-place { border-color:#ff49a369; animation:row-arrive 220ms both; }
 .rank-position { grid-area:rank; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
@@ -124,7 +124,7 @@
 .rank-change { font-size:8px; color:#797985; white-space:nowrap; }
 .rank-up { color:var(--green); }
 .rank-down { color:#ff7b88; }
-.artist-photo { grid-area:photo; width:70px; height:70px; padding:3px; }
+.artist-photo { grid-area:photo; width:58px; height:58px; padding:3px; }
 .artist-identity { grid-area:name; align-self:center; min-width:0; }
 .artist-identity h3 { font-size:clamp(23px,5vw,30px); font-weight:600; overflow-wrap:anywhere; letter-spacing:.005em; }
 .artist-identity p { font-size:9px; color:var(--muted); margin-top:6px; }
@@ -140,6 +140,27 @@
 .artist-total strong { font-family:'Unbounded',sans-serif; font-size:clamp(28px,6vw,42px); font-weight:700; line-height:1; overflow-wrap:anywhere; max-width:100%; }
 .category-tabs { display:flex; gap:32px; margin:24px 0; border-bottom:1px solid var(--line); }
 .category-tab { min-width:100px; font-family:'Unbounded',sans-serif; font-size:24px; text-transform:uppercase; padding:12px 8px; }
+@media (max-width: 520px) {
+  .category-tabs:not(.acting-gender-tabs,.weekly-game-categories,.idol-view-tabs) {
+    gap: 8px;
+    container-type: inline-size;
+  }
+  .category-tabs:not(.acting-gender-tabs,.weekly-game-categories,.idol-view-tabs) > .category-tab {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 2px;
+    font-size: min(24px, 6.5cqw);
+  }
+}
+@media (max-width: 480px) {
+  .category-rankings .artist-row {
+    grid-template-columns:34px 58px minmax(0,1fr);
+    grid-template-areas:'rank photo name' 'total total total' 'metrics metrics metrics';
+  }
+  .category-rankings .artist-total { flex-direction:row; align-items:center; justify-content:space-between; }
+  .category-rankings .artist-identity h3 { font-size:clamp(16px,4.5vw,21px); }
+}
+.history-table-wrap { max-width:100%; overflow-x:auto; }
 .history-number { color:var(--cyan); font-family:'Unbounded',sans-serif; font-weight:600; font-size:52px; margin-top:12px; line-height:1; }
 .history-table { width:100%; border-collapse:separate; border-spacing:0 12px; }
 .history-table th { font-size:10px; text-transform:uppercase; letter-spacing:.1em; padding:0 12px; }
@@ -166,8 +187,8 @@
 }
 @media(min-width:1000px) {
   .rankings-grid { gap:56px; }
-  .artist-row { grid-template-columns:44px 96px minmax(0,1fr) minmax(280px,1.15fr) 150px; grid-template-areas:'rank photo name metrics total'; gap:24px; padding:14px 0 14px 24px; min-height:128px; }
-  .artist-row.podium-row { min-height:150px; grid-template-columns:44px 110px minmax(0,1fr) minmax(280px,1.15fr) 150px; }
+  .artist-row { grid-template-columns:52px 96px minmax(0,1fr) minmax(280px,1.15fr) 150px; grid-template-areas:'rank photo name metrics total'; gap:24px; padding:14px 0 14px 24px; min-height:128px; }
+  .artist-row.podium-row { min-height:150px; grid-template-columns:52px 110px minmax(0,1fr) minmax(280px,1.15fr) 150px; }
   .artist-photo { width:96px; height:96px; }
   .podium-row .artist-photo { width:110px; height:110px; }
   .rank-position strong { font-size:30px; }
@@ -184,16 +205,18 @@
   .artist-total>span { order:2; }
   .section-heading h2 { font-size:48px; }
 }
-@media(max-width:767px) {
+@media(max-width:900px) {
   .history-table,.history-table tbody { display:block; }
   .history-table thead { display:none; }
-  .history-table tr { display:grid; grid-template-columns:1fr 1fr; margin-bottom:14px; background:#1b1b22; border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  .history-table tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:14px; background:#1b1b22; border:1px solid var(--line); border-radius:5px; overflow:hidden; }
   .history-table td:first-child { grid-column:1/-1; }
   .history-table td:first-child>div { min-width:0; }
   .history-table td:first-child .font-semibold { overflow-wrap:anywhere; min-width:0; }
   .history-table td::before { content:attr(data-label); display:block; font-family:'Onest',sans-serif; color:var(--muted); font-size:10px; margin-bottom:4px; overflow-wrap:anywhere; }
   .history-table .history-total { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
   .history-table td:first-child::before { display:none; }
+}
+@media(max-width:767px) {
   .league-panel { padding:18px; }
   .site-header .league-button { padding:10px 14px; }
 }
@@ -249,7 +272,7 @@
 .artist-row:nth-child(n+4) { content-visibility:auto; contain-intrinsic-block-size:auto 152px; }
 .history-table tbody tr:nth-child(n+4) { content-visibility:auto; contain-intrinsic-block-size:auto 92px; }
 @media(min-width:1000px) { .artist-row:nth-child(n+4) { contain-intrinsic-block-size:auto 128px; } }
-@media(max-width:767px) { .history-table tbody tr:nth-child(n+4) { contain-intrinsic-block-size:auto 240px; } }
+@media(max-width:900px) { .history-table tbody tr:nth-child(n+4) { contain-intrinsic-block-size:auto 240px; } }
 .loading-skeleton { min-width:0; }
 .skeleton-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:28px; }
 .skeleton-summary-card { min-height:148px; padding:22px; background:#141419; border:1px solid var(--line); border-radius:8px; }
@@ -277,6 +300,24 @@
 /* Independent idol competition */
 .idol-league h1 { font-size:clamp(2.5rem,8vw,4rem); }
 .idol-league h2 { font-size:1.8rem; }
+.idol-view-tabs.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px clamp(4px, 2vw, 18px);
+  margin: 0;
+}
+
+.idol-view-tabs .category-tab {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: clamp(4px, 1.8vw, 12px);
+  font-size: clamp(.75rem, 2.5vw, 1rem);
+  scroll-margin-top: 7rem;
+}
+
+.idol-view-tabs .category-tab.is-active { color: var(--text); }
+
 .idol-toolbar,.idol-save { display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap; }
 .idol-toolbar label { display:grid;gap:.5rem;max-width:100%; }
 .idol-champions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem; }
@@ -560,7 +601,7 @@
 .absolute-champion-icon svg { width:22px; height:22px; }
 .absolute-champion-card>.ranking-portrait { width:64px; height:64px; border-radius:16px; }
 .absolute-champion-card>.ranking-portrait img { object-fit:cover; }
-.absolute-champion-copy h2 { margin:5px 0 2px; font-size:clamp(18px,3vw,27px); letter-spacing:-.045em; }
+.absolute-champion-copy h2 { overflow-wrap:anywhere; margin:5px 0 2px; font-size:clamp(18px,3vw,27px); letter-spacing:-.045em; }
 .absolute-champion-copy>span { color:var(--muted); font-size:11px; }
 .absolute-champion-points { display:grid; justify-items:end; gap:3px; }
 .absolute-champion-points strong { font-family:var(--font-display); font-size:clamp(21px,3vw,32px); font-variant-numeric:tabular-nums; }
@@ -717,12 +758,12 @@
   .absolute-champion-card { grid-template-columns:auto minmax(0,1fr) auto; gap:12px; padding:16px; border-radius:16px; }
   .absolute-champion-card>.ranking-portrait { width:54px; height:54px; border-radius:14px; }
   .absolute-champion-icon { width:42px; height:42px; border-radius:12px; }
-  .absolute-champion-copy .ranking-eyebrow { font-size:9px; }
+  .absolute-champion-copy .ranking-eyebrow { font-size:9px; overflow-wrap:anywhere; }
   .absolute-champion-copy>span { font-size:11px; }
   .absolute-champion-points strong { font-size:21px; }
   .ranking-category-switch { width:100%; flex-wrap:wrap; justify-content:space-between; }
   .ranking-category-switch button { flex:1 1 40%; font-family:var(--font-display); font-size:clamp(16px,4vw,22px); letter-spacing:-.045em; text-transform:uppercase; }
-  .ranking-swipe-hint { display:block; flex:0 0 100%; padding:0 5px 4px; color:var(--muted); font-size:11px; text-align:center; }
+  .ranking-swipe-hint { display:block; margin:0; flex:0 0 100%; padding:0 5px 4px; color:var(--muted); font-size:11px; text-align:center; }
   .ranking-board { padding:16px; border-radius:16px; }
   .ranking-board-heading { align-items:flex-start; flex-direction:column; gap:7px; }
   .ranking-board-heading h2 { font-size:23px; }
@@ -825,6 +866,8 @@
 @media(max-width:650px) {
  .periodic-review-columns { grid-template-columns:1fr;gap:4px; }
  .idol-review-list,.periodic-review-columns ol { max-height:36dvh; }
+}
+@media(max-width:900px) {
  .history-table td:first-child { border-radius:12px 12px 0 0; }
  .history-table td:last-child { border-radius:0 0 12px 12px; }
  .history-table tr { border-radius:12px; }
@@ -917,6 +960,10 @@
 .artist-ballot-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .artist-ballot-field { display:grid; grid-template-columns:2ch minmax(0,1fr) 5ch; align-items:center; gap:12px; }
 .artist-ballot-field .league-field { min-width:0; }
+@media (max-width: 400px) {
+  .artist-ballot-field { gap:6px; grid-template-columns:2ch minmax(0,1fr) auto; }
+  .artist-ballot-field .league-field { padding-inline:8px; }
+}
 .artist-ballot-field>span:last-child { width:auto; text-align:end; white-space:nowrap; }
 
 @media (min-width:1024px) {

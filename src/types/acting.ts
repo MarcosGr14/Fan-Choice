@@ -89,6 +89,7 @@ export function actingDicePool(people: ActingPerson[], scope: ActingDiceScope, e
   return allowReuse && fresh.length < scope.quota ? pool : fresh;
 }
 export type ActingOverview = {
+  weekly?: import('./weeklyHighlights').WeeklyHighlights;
   available: boolean; season: ActingSeason | null; seasons: ActingSeason[]; people: ActingPerson[];
   closingClimb?: import('./seasonGala').GalaClimb | null;
   ranking: ActingAward[]; celebrations: { id: string; date: string }[]; works: ActingWork[];

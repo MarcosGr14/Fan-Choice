@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
 import { actingCaps, actingDiceScopes, actingVotePoints, discoveryCap, type ActingAward } from '../types/acting';
-import { actingClosure, actingOverview, actingPeriods, actingProfileData, actingStatus, addActingWork, submitActing } from './actingLeague';
+import { selectWeeklyHighlights } from './highlightSelection';
+import { actingProfilePeriods, actingClosure, actingOverview, actingPeriods, actingProfileData, actingStatus, addActingWork, submitActing } from './actingLeague';
 
 export async function runActingTests() {
   const date = new Date('2026-12-07T05:30:00Z');
@@ -259,7 +260,11 @@ export async function runActingTests() {
   const beforeSettling = new Date('2026-12-21T04:59:59Z');
   const nextWeek = new Date('2026-12-21T05:00:00Z');
   assert.equal((await actingOverview(gamesSession, beforeSettling)).ranking.find(row => row.id === mover)?.points, 200);
-  assert.equal((await actingOverview(gamesSession, nextWeek)).ranking.find(row => row.id === mover)?.points, 220);
+  const nextOverview = await actingOverview(gamesSession, nextWeek);
+  assert.equal(nextOverview.ranking.find(row => row.id === mover)?.points, 220);
+  const sunday = new Date(Date.parse(actingPeriods(nextWeek).week) - 86_400_000).toISOString().slice(0, 10);
+  const snapshots = await actingProfilePeriods(gamesSession, nextWeek, sunday);
+  assert.deepEqual(nextOverview.weekly?.highlights, selectWeeklyHighlights(snapshots.current, snapshots.baseline));
   assert.equal((await actingOverview(gamesSession, nextWeek)).ranking.find(row => row.id === discoveryGame.id)?.points, 25);
   const gameProfile = await actingProfileData(gamesSession, mover, nextWeek);
   assert.equal(gameProfile.breakdownThrough('2026-12-21').get('prediction'), 20);

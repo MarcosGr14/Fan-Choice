@@ -12,16 +12,17 @@ const cards = [
 ] satisfies { kind: HighlightKind; title: string; icon: typeof ArrowUp; value: (n: number) => string }[];
 const shortDate = new Intl.DateTimeFormat('es-PA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-export default function WeeklyHighlights({ acting = false }: { acting?: boolean }) {
+export default function WeeklyHighlights({ acting = false, summary }: { acting?: boolean; summary?: Highlights }) {
   const heading = useId();
   const [music, setMusic] = useState<'artist' | 'idol'>('artist');
   const [results, setResults] = useState<Partial<Record<ProfileLeague, Highlights>>>({});
   const [failed, setFailed] = useState<Partial<Record<ProfileLeague, boolean>>>({});
   const [retry, setRetry] = useState(0);
   const league = acting ? 'acting' : music;
-  const result = results[league];
+  const result = summary ?? results[league];
 
   useEffect(() => {
+    if (summary) return;
     let active = true;
     async function load() {
       const response = await apiClient.request<Highlights>('/weekly-highlights/' + league);
@@ -32,7 +33,7 @@ export default function WeeklyHighlights({ acting = false }: { acting?: boolean 
     void load();
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 120_000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [league, retry]);
+  }, [league, retry, summary]);
 
   return <section className="weekly-highlights" aria-labelledby={heading}>
     <div className="weekly-highlights-heading">

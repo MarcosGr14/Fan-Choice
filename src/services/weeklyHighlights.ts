@@ -1,35 +1,11 @@
 import type { LeagueStore } from '../repositories/leagueStore';
 import type { ProfileLeague } from '../types/competitorProfile';
-import type { HighlightEntry, HighlightKind, WeeklyHighlights } from '../types/weeklyHighlights';
+import type { WeeklyHighlights } from '../types/weeklyHighlights';
 import { actingPeriods, actingProfilePeriods } from './actingLeague';
 import { currentIdolRankingsThrough } from './competitorProfiles';
 
-export type WeeklyRow = Omit<HighlightEntry, 'value'> & { points: number; rank: number };
-
-export function selectWeeklyHighlights(current: WeeklyRow[], baseline: WeeklyRow[]) {
-  const key = (row: WeeklyRow) => row.category + ':' + row.id;
-  const before = new Map(baseline.map(row => [key(row), row]));
-  const candidates = { climbed: [], gained: [], entered: [] } as Record<HighlightKind, HighlightEntry[]>;
-  for (const { points, rank, ...entry } of current) {
-    if (points <= 0) continue;
-    const previous = before.get(key({ ...entry, points, rank }));
-    const gained = points - (previous?.points ?? 0);
-    if (gained <= 0) continue;
-    candidates.gained.push({ ...entry, value: gained });
-    if (previous && previous.points > 0 && previous.rank > rank) {
-      candidates.climbed.push({ ...entry, value: previous.rank - rank });
-    }
-    if (rank <= 10 && (!previous || previous.points === 0 || previous.rank > 10)) {
-      candidates.entered.push({ ...entry, value: rank });
-    }
-  }
-  const byName = (a: HighlightEntry, b: HighlightEntry) => a.name.localeCompare(b.name, 'es') || a.id.localeCompare(b.id);
-  return {
-    gained: candidates.gained.sort((a,b) => b.value - a.value || byName(a,b))[0],
-    climbed: candidates.climbed.sort((a,b) => b.value - a.value || byName(a,b))[0],
-    entered: candidates.entered.sort((a,b) => a.value - b.value || byName(a,b))[0],
-  };
-}
+import { selectWeeklyHighlights, type WeeklyRow } from './highlightSelection';
+export { selectWeeklyHighlights, type WeeklyRow } from './highlightSelection';
 
 const groups = ['male', 'female'] as const;
 const tag = (category: typeof groups[number]) => category === 'male' ? 'Hombres' : 'Mujeres';

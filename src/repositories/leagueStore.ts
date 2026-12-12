@@ -9,7 +9,7 @@ import { intakeGroups } from '../data/musicIntake';
 import { today } from '../services/dates';
 import { musicOpeningPoints, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
-import { bingoSeasonOn, type BingoAward } from '../types/bingo';
+import { bingoFrom, bingoSeasonOn, type BingoAward } from '../types/bingo';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: PERSISTENT STATE REPOSITORY STORE
 // ==============================================================================
@@ -295,7 +295,7 @@ export class LeagueStore {
   }
 
   async getIdolBingoAwards(season: Season, through = today()): Promise<BingoAward[]> {
-    const awards = await this.withActing(false, session => session.bingoAwards('idols', season.startDate, through));
+    const awards = await this.withActing(false, session => session.bingoAwards('idols', bingoFrom(season.startDate), through));
     return awards.filter(award => this.idolBingoSeasonOn(award.day) === season.id);
   }
 

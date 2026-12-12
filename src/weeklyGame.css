@@ -147,21 +147,3 @@
 @media (prefers-reduced-motion: reduce) {
   .weekly-card { animation: none; }
 }
-
-.idol-view-tabs.category-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  gap: 4px clamp(4px, 2vw, 18px);
-  margin: 0;
-}
-
-.idol-view-tabs .category-tab {
-  min-width: 0;
-  min-height: 44px;
-  padding-inline: clamp(4px, 1.8vw, 12px);
-  font-size: clamp(.75rem, 2.5vw, 1rem);
-  scroll-margin-top: 7rem;
-}
-
-.idol-view-tabs .category-tab.is-active { color: var(--text); }

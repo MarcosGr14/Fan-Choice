@@ -536,7 +536,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             </article>;
           })}</div>
         </section>
-        <Suspense fallback={null}><WeeklyHighlights acting/></Suspense>
+        <Suspense fallback={null}><WeeklyHighlights acting summary={overview.weekly}/></Suspense>
         <section className="acting-season" aria-labelledby="acting-season-heading">
           <h2 id="acting-season-heading">Esta temporada</h2>
           <div className="acting-season-links">{seasonLinks.map(({ title, text, icon: Icon, open }) =>

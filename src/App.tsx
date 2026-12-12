@@ -219,7 +219,17 @@ export function App() {
   }
   useEffect(() => {
     let active = true;
-    if (apiClient.getToken()) void unwrap(apiClient.getMe()).then(d => {if(active)setUser(d.user);}).catch(e=>{if(active)reportError(e,()=>unwrap(apiClient.getMe()).then(d=>setUser(d.user)));});
+    function expireSession() {
+      setUser(null);
+      setVotes(null);
+      setVoteConfirmation(null);
+      if (tabRef.current === 'admin') navigate('rankings');
+      setNotice('');
+      setShowLogin(true);
+      reportError(new Error('Tu sesión venció. Vuelve a entrar para continuar.'));
+    }
+    window.addEventListener('league-session-expired', expireSession);
+    if (apiClient.getToken()) void unwrap(apiClient.getMe()).then(d => {if(active)setUser(d.user);}).catch(e=>{if(active && apiClient.getToken())reportError(e,()=>unwrap(apiClient.getMe()).then(d=>setUser(d.user)));});
     const interval = setInterval(() => {
       if(!active || document.visibilityState!=='visible') return;
       setDate(localDate());
@@ -231,10 +241,14 @@ export function App() {
         if (tabRef.current === 'ranking') void refreshIdolOverview();
       }
     },60000);
-    return () => {active=false;clearInterval(interval);};
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('league-session-expired', expireSession);
+    };
   },[]);
   useEffect(() => { setVoteConfirmation(null); }, [date,user?.id]);
-  useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting')reportError(e,refreshVotes);}); },[date,user?.id,tab]);
+  useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting' && apiClient.getToken())reportError(e,refreshVotes);}); },[date,user?.id,tab]);
   useEffect(() => {
     // Existing standings stay visible while a returning view refreshes.
     const showStandings = tab==='rankings' || tab==='ranking';
@@ -282,10 +296,24 @@ export function App() {
     { artistName: 'RESCENE', src: homeBannerSeven, srcSet: `${homeBannerSevenSmall} 640w, ${homeBannerSevenMedium} 960w, ${homeBannerSeven} 1920w` },
   ];
   useEffect(() => {
-    if (homeSlides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setInterval(() => setHeroSlide(current => (current + 1) % homeSlides.length), 6500);
-    return () => window.clearInterval(timer);
-  }, [homeSlides.length]);
+    if (tab !== 'rankings' || homeSlides.length < 2) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer: number | undefined;
+    function updateCarousel() {
+      window.clearInterval(timer);
+      if (!motion.matches && document.visibilityState === 'visible') {
+        timer = window.setInterval(() => setHeroSlide(current => (current + 1) % homeSlides.length), 6500);
+      }
+    }
+    updateCarousel();
+    document.addEventListener('visibilitychange', updateCarousel);
+    motion.addEventListener('change', updateCarousel);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', updateCarousel);
+      motion.removeEventListener('change', updateCarousel);
+    };
+  }, [homeSlides.length, tab]);
   useEffect(() => { if (heroSlide >= homeSlides.length) setHeroSlide(0); }, [heroSlide, homeSlides.length]);
   const eligible = artists.filter(a=>matchesArtistCategory(a,category) && a.isEligible && a.status==='approved' && a.eligibilityEffectiveDate<=date);
   const draft = useBallotDraft(ballotDraftKey(user?.id, season?.id, 'music-daily', date, category), dailyArtistLimits.max);
@@ -356,7 +384,7 @@ export function App() {
             {season && !otherVoted && <button type="button" className={button+' other-vote-button'} onClick={()=>setCategory(otherCategory)}>Votar en {otherCategory==='male'?'Hombres':'Mujeres'} <span aria-hidden="true">→</span></button>}
             {otherVoted && <p className="both-votes-done"><CheckCircle2 size={16} aria-hidden="true"/> Ya completaste ambas categorías.</p>}
           </div> : <>
-          <DraftNote stored={draft.stored} present={selectedArtistCount > 0}/><div className="artist-ballot-fields">{selection.map((id,i)=><label key={i} className="artist-ballot-field"><span className="text-emerald-300 font-bold text-xl">{i+1}</span><select aria-label={`Artista en posición ${i+1}`} className={field} value={id} disabled={!canVote || savingVotes[category]} onChange={event=>{const id=event.target.value;draft.set(previous=>previous.map((v,j)=>j===i?id:v));}}><option value="">Selecciona un artista</option>{eligible.map(a=><option key={a.id} value={a.id} disabled={selection.includes(a.id)&&id!==a.id}>{a.displayName}{isMixedArtist(a) ? ' · Mixto' : ''}</option>)}</select><span className="text-sm text-neutral-500">{dailyArtistPoints(i + 1)} pts</span></label>)}</div>
+          <DraftNote stored={draft.stored} present={selectedArtistCount > 0}/><div className="artist-ballot-fields">{selection.map((id,i)=><label key={i} className="artist-ballot-field"><span className="text-emerald-300 font-bold text-xl">{i+1}</span><select aria-label={`Artista en posición ${i+1}`} className={field} value={id} disabled={!canVote || savingVotes[category]} onChange={event=>{const id=event.target.value;draft.set(previous=>previous.map((v,j)=>j===i?id:v));}}><option value="">Elige artista</option>{eligible.map(a=><option key={a.id} value={a.id} disabled={selection.includes(a.id)&&id!==a.id}>{a.displayName}{isMixedArtist(a) ? ' · Mixto' : ''}</option>)}</select><span className="text-sm text-neutral-500">{dailyArtistPoints(i + 1)} pts</span></label>)}</div>
           <button className={button+' mt-7'} disabled={savingVotes[category] || !canVote || !validArtistDraft} onClick={()=>void submitVote()}>{savingVotes[category]?'Guardando…':'Guardar selección'}</button><p className="text-xs text-neutral-500 mt-4">Elige de {dailyArtistLimits.min} a {dailyArtistLimits.max} artistas por categoría, en orden y sin dejar espacios.</p>
           </>}
 
