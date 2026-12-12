@@ -3,7 +3,7 @@ export type ActingCountry = keyof typeof actingCountries;
 export type ActingCategory = 'male' | 'female';
 export type ActingBallot = 'daily' | 'weekly' | 'monthly' | 'opening' | 'birthday';
 export type ActingActivity = 'country-discovery' | 'prediction';
-export type ActingKind = ActingBallot | 'watch' | 'dice' | 'match-pass' | 'duels' | ActingActivity;
+export type ActingKind = ActingBallot | 'watch' | 'dice' | 'match-pass' | 'duels' | 'bingo' | ActingActivity;
 export const actingActivityPoints = { 'country-discovery': 25, prediction: 20 } as const;
 export type ActingActivityStatus = {
   week: string;

@@ -12,6 +12,8 @@ const { runActingTests } = await import('../services/actingLeague.test');
 await runActingTests();
 const { runWeeklyGameTests } = await import('../services/weeklyGames.test');
 await runWeeklyGameTests();
+const { runBingoTests } = await import('../services/bingo.test');
+await runBingoTests();
 const { runCompetitorProfileTests } = await import('../services/competitorProfiles.test');
 await runCompetitorProfileTests();
 const { runWeeklyAndDraftTests } = await import('../services/weeklyHighlights.test');

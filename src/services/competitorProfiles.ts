@@ -8,6 +8,7 @@ import type { PointSource, CompetitorProfile, ProfileParticipation, ProfileSeaso
 import type { Artist, Category, Season } from '../types';
 import { actingPeriods, actingProfileData, actingRoster } from './actingLeague';
 import { rankIdols } from './idolService';
+import type { BingoAward } from '../types/bingo';
 
 const actingPeople = actingCatalog as ActingPerson[];
 const idByActing = new Map(actingPeople.map(person => [person.id, person]));
@@ -109,17 +110,19 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
   return { league: 'artist', current, history: [...history.values()], ...series, breakdown: snapshot(first).sources };
 }
 
-export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string) {
+export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string, bingo: BingoAward[]) {
   return rankIdols(store.idolSubmissions.filter(row => row.competitionDate <= through), season.id, false,
     store.periodicSubmissions.filter(row => row.submittedDate <= through), store.dailyLuckRolls.filter(row => row.date <= through),
-    store.getEventPoints(season, 'idol', now, through), store.getWeeklyGamePoints(season.id, 'idols', through));
+    store.getEventPoints(season, 'idol', now, through), store.getIdolGamePoints(season.id, bingo, through));
 }
 
-function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: Date): ProfileParticipation {
+async function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: Date): Promise<ProfileParticipation> {
   const season = store.getActiveSeason();
+  const date = actingPeriods(now).date;
+  const bingo = season ? await store.getIdolBingoAwards(season, date) : [];
   const read = (through: string) => season && through >= season.startDate
-    ? currentIdolRankingsThrough(store, season, now, through)[idol.category].find(row => row.id === idol.id) : undefined;
-  const row = read(actingPeriods(now).date);
+    ? currentIdolRankingsThrough(store, season, now, through, bingo)[idol.category].find(row => row.id === idol.id) : undefined;
+  const row = read(date);
   const places = (rank: number) => [{ label: categoryLabel(idol.category), rank }];
   const current = row && season ? { id: season.id, name: season.name, points: row.points, places: places(row.rank) } : null;
   const history = [...store.archivedSeasons.values()].sort((a, b) => b.season.startDate.localeCompare(a.season.startDate))
@@ -141,7 +144,7 @@ function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: 
 }
 
 const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
-  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', duels: 'Duelos', watch: 'Vistos', celebration: 'Cumpleaños' };
+  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', duels: 'Duelos', bingo: 'Bingo', watch: 'Vistos', celebration: 'Cumpleaños' };
 
 async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {
   try {

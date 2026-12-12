@@ -4,7 +4,7 @@ import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
 import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Heart, Pause, Play, Swords, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Grid3X3, Heart, Pause, Play, Swords, Trophy, Users } from 'lucide-react';
 import { GameNavigation } from './GameNavigation';
 import { ErrorNotice, toUserError } from './ErrorNotice';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -15,14 +15,16 @@ import './acting.css';
 
 const ActingSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.ActingSeasonGala })));
 const WeeklyGame = lazy(() => import('./WeeklyGame'));
+const Bingo = lazy(() => import('./Bingo'));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', duels: 'Duelos', dice: 'Suerte diaria' } as const;
-type Section = keyof typeof sections | 'new-opening';
+type Section = keyof typeof sections | 'new-opening' | 'bingo';
 const actingGames = [
   { id: 'match', label: sections.match, icon: Heart },
   { id: 'duels', label: sections.duels, icon: Swords },
   { id: 'activities', label: sections.activities, icon: Globe2 },
+  { id: 'bingo', label: 'Bingo de Actuación', icon: Grid3X3 },
 ] as const;
 const actingNavigation = ['home', 'ranking', 'daily', 'periodic', 'watch', 'match', 'dice'] as const;
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
@@ -435,7 +437,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     return actingVotePoints(ballot, rank, cap - reserve);
   }
 
-  const gamesActive = section === 'match' || section === 'duels' || section === 'activities';
+  const gamesActive = section === 'match' || section === 'duels' || section === 'activities' || section === 'bingo';
   return <div className="acting">
     {navigationHost && createPortal(
       <nav className="site-nav" aria-label="Navegación de Actuación">
@@ -723,6 +725,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       </section>}
       {(section === 'match' || section === 'duels') && <Suspense fallback={<LoadingSkeleton/>}>
         <WeeklyGame key={section} league={section === 'match' ? 'acting' : 'acting-duels'} signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
+      </Suspense>}
+      {section === 'bingo' && <Suspense fallback={<LoadingSkeleton/>}>
+        <Bingo league="acting" signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
       </Suspense>}
       {section === 'watch' && <section className="league-panel acting-section"><h1><Film size={25}/> Vistos</h1>
         <p>Registra películas y temporadas completas. Cuenta el estreno de la película o del último episodio, del 1 de octubre de 2026 al 31 de octubre de 2027.</p>

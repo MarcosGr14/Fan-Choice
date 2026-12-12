@@ -4,7 +4,7 @@ import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords } from 'lucide-react';
+import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords, Grid3X3 } from 'lucide-react';
 import { GameNavigation } from './GameNavigation';
 import type { GameLeague } from './types/weeklyGames';
 import { apiClient, ApiRequestError, type ApiResponse } from './services/apiClient';
@@ -48,6 +48,7 @@ const musicGames = [
   { id: 'idols', label: 'Match o Pass', icon: Heart },
   { id: 'idol-duels', label: 'Duelos de Idols', icon: Swords },
   { id: 'groups', label: 'Duelos de grupos', icon: Trophy },
+  { id: 'bingo', label: 'Bingo de Idols', icon: Grid3X3 },
 ] as const;
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
@@ -57,6 +58,7 @@ const ActingLeague = lazy(() => import('./ActingLeague'));
 const ActingCatalogForm = lazy(() => import('./ActingCatalogForm'));
 const IdolLeague = lazy(() => import('./IdolLeague'));
 const WeeklyGame = lazy(() => import('./WeeklyGame'));
+const Bingo = lazy(() => import('./Bingo'));
 const DailyLuck = lazy(() => import('./DailyLuck'));
 const PeriodicVoting = lazy(() => import('./PeriodicVoting'));
 const LifetimeHistory = lazy(() => import('./LifetimeHistory').then(module => ({ default: module.LifetimeHistory })));
@@ -140,7 +142,7 @@ export function App() {
   });
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('fan-choice-theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0e0e12':'#f4f2ec');},[theme]);
   const [tab,setTab] = useState(() => window.location.pathname === '/actuacion' ? 'acting' : 'rankings');
-  const [musicGame, setMusicGame] = useState<GameLeague>('idols');
+  const [musicGame, setMusicGame] = useState<GameLeague | 'bingo'>('idols');
   const [heroSlide,setHeroSlide] = useState(0);
   const [user,setUser] = useState<Participant | null>(null);
   // Memory-only history cache; discard it whenever the signed-in participant changes.
@@ -336,7 +338,8 @@ export function App() {
       {tab==='games' && <>
         <GameNavigation options={musicGames} active={musicGame} onChange={setMusicGame}/>
         <Suspense fallback={<LoadingSkeleton/>}>
-          <WeeklyGame key={`${musicGame}:${user?.id || 'public'}`} league={musicGame} signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
+          {musicGame === 'bingo' ? <Bingo key={user?.id || 'public'} league="idols" signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
+            : <WeeklyGame key={`${musicGame}:${user?.id || 'public'}`} league={musicGame} signedIn={!!user} onLogin={()=>setShowLogin(true)}/>}
         </Suspense>
       </>}
       {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} account={user?.id} onLogin={()=>setShowLogin(true)}/></Suspense>}

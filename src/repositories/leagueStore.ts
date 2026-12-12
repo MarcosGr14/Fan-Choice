@@ -9,6 +9,7 @@ import { intakeGroups } from '../data/musicIntake';
 import { today } from '../services/dates';
 import { musicOpeningPoints, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
+import { bingoSeasonOn, type BingoAward } from '../types/bingo';
 // ==============================================================================
 // K-POP / J-POP RANKINGS LEAGUE: PERSISTENT STATE REPOSITORY STORE
 // ==============================================================================
@@ -286,6 +287,24 @@ export class LeagueStore {
       totals.set(award.cardId, (totals.get(award.cardId) ?? 0) + award.points);
     }
     return totals;
+  }
+
+  idolBingoSeasonOn(day: string) {
+    return bingoSeasonOn(day, this.getAllSeasons().filter(season => season.status !== 'draft')
+      .map(season => ({ ...season, startedAt: season.startDate + 'T00:00:00-05:00' })));
+  }
+
+  async getIdolBingoAwards(season: Season, through = today()): Promise<BingoAward[]> {
+    const awards = await this.withActing(false, session => session.bingoAwards('idols', season.startDate, through));
+    return awards.filter(award => this.idolBingoSeasonOn(award.day) === season.id);
+  }
+
+  getIdolGamePoints(seasonId: string, bingo: BingoAward[], through?: string) {
+    const points = this.getWeeklyGamePoints(seasonId, 'idols', through);
+    for (const award of bingo) {
+      if (!through || award.day <= through) points.set(award.id, (points.get(award.id) ?? 0) + award.points);
+    }
+    return points;
   }
 
   async saveSpecialEvent(entry: SpecialEventEntry): Promise<boolean> {

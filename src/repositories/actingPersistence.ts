@@ -1,4 +1,5 @@
 import type { GameLeague, GameRound, GameVote } from '../types/weeklyGames';
+import { bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
 import type { Pool, PoolClient } from 'pg';
 import type { ActingAward, ActingDice, ActingFrozenAward, ActingKind, ActingPerson, ActingSeason, ActingWork } from '../types/acting';
 
@@ -12,10 +13,14 @@ export type ActingEntry = {
 export type ActingSession = {
   load(participantId?: string, since?: string, seasonId?: string): Promise<{ seasons: ActingSeason[]; entries: ActingEntry[]; frozenRanking: ActingFrozenAward[] | null }>;
   activeSeasonId(now: Date): Promise<string | undefined>;
+  actingBingoSeasonId(day: string): Promise<string | undefined>;
   gameRound(league: GameLeague, seasonId: string, week: string): Promise<GameRound | undefined>;
   saveGameRound(round: GameRound): Promise<void>;
   gameVotes(league: GameLeague, seasonId: string, week: string, participant?: string): Promise<GameVote[]>;
   saveGameVote(vote: GameVote): Promise<void>;
+  bingoBoards(league: BingoLeague, day: string): Promise<BingoBoard[]>;
+  saveBingoBoard(board: BingoBoard): Promise<void>;
+  bingoAwards(league: BingoLeague, from: string, through: string): Promise<BingoAward[]>;
   participants(): Promise<ActingCatalogPerson[]>;
   addParticipant(person: ActingCatalogPerson): Promise<void>;
   works(): Promise<ActingWork[]>;
@@ -27,9 +32,18 @@ export type ActingSession = {
 
 type Connection = Pick<PoolClient, 'query'>;
 
+function bingoEntries(awards: BingoAward[], seasons: ActingSeason[], selected?: string | null): ActingEntry[] {
+  return awards.flatMap(({ day, id, points }) => {
+    const seasonId = bingoSeasonOn(day, seasons);
+    return seasonId && seasonId === selected
+      ? [{ day, seasonId, kind: 'bingo', key: `bingo:${day}:${id}`, participantId: '', awards: [{ id, points }], dice: null }]
+      : [];
+  });
+}
+
 const catalogTableChecks = new WeakMap<Pool, { present: boolean; checkedAt: number }>();
 
-function postgresSession(db: Connection, pool: Pool): ActingSession {
+function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): ActingSession {
   return {
     async load(participantId, since, seasonId) {
       const { rows: seasons } = await db.query<ActingSeason>(`SELECT id, name, started_at::text AS "startedAt",
@@ -42,11 +56,21 @@ function postgresSession(db: Connection, pool: Pool): ActingSession {
       const frozenRanking = seasonId && seasons.some(season => season.id === seasonId && season.closedAt) ?
         (await db.query<{ ranking: ActingFrozenAward[] | null }>('SELECT frozen_ranking AS ranking FROM public.acting_seasons WHERE id=$1', [seasonId])).rows[0]?.ranking ?? null :
         null;
-      return { seasons, entries, frozenRanking };
+      const season = seasons.find(item => item.id === selected);
+      const from = season && new Date(Date.parse(season.startedAt) - 5 * 3_600_000).toISOString().slice(0, 10);
+      const bingo = from && !frozenRanking ? bingoEntries(await this.bingoAwards('acting', from, '9999-12-31'), seasons, selected) : [];
+      return { seasons, entries: [...entries, ...bingo], frozenRanking };
     },
     async activeSeasonId(now) {
       const { rows } = await db.query<{ id: string }>(
         'SELECT id FROM public.acting_seasons WHERE closed_at IS NULL AND started_at <= $1', [now]);
+      return rows[0]?.id;
+    },
+    async actingBingoSeasonId(day) {
+      const { rows } = await db.query<{ id: string }>(`SELECT id FROM public.acting_seasons
+        WHERE started_at < $1::timestamptz + interval '24 hours'
+        AND (closed_at IS NULL OR closed_at > $1::timestamptz) ORDER BY started_at LIMIT 1`,
+        [day + 'T00:00:00-05:00']);
       return rows[0]?.id;
     },
     async gameRound(league, seasonId, week) {
@@ -69,6 +93,24 @@ function postgresSession(db: Connection, pool: Pool): ActingSession {
         (league,season_id,week,participant_id,day,category,position,card_id,decision,points)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [vote.league, vote.seasonId, vote.week, vote.participantId, vote.day,
           vote.category, vote.position, vote.cardId, vote.decision, vote.points]);
+    },
+    async bingoBoards(league, day) {
+      const { rows } = await db.query<BingoBoard>(`SELECT league, day::text, participant_id AS "participantId", questions, answers
+        FROM public.bingo_boards WHERE league=$1 AND day=$2`, [league, day]);
+      return rows;
+    },
+    async saveBingoBoard(board) {
+      await db.query(`INSERT INTO public.bingo_boards (league, day, participant_id, questions, answers)
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (league, day, participant_id) DO UPDATE SET answers=EXCLUDED.answers`,
+        [board.league, board.day, board.participantId, board.questions, board.answers]);
+    },
+    async bingoAwards(league, from, through) {
+      if (!bingoAvailable) return [];
+      const { rows } = await db.query<BingoAward>(`SELECT board.day::text, id, count(*)::int * $4::int AS points
+        FROM public.bingo_boards board CROSS JOIN LATERAL unnest(board.answers) AS answer(id)
+        WHERE league=$1 AND board.day BETWEEN $2 AND $3 AND id IS NOT NULL GROUP BY board.day, id`,
+        [league, from, through, bingoPoints]);
+      return rows;
     },
     async participants() {
       let table = catalogTableChecks.get(pool);
@@ -115,6 +157,8 @@ function postgresSession(db: Connection, pool: Pool): ActingSession {
   };
 }
 
+const poolsWithBingo = new WeakSet<Pool>();
+
 export async function withActingPostgres<T>(pool: Pool, write: boolean, work: (session: ActingSession) => Promise<T>) {
   const client = await pool.connect();
   try {
@@ -123,7 +167,14 @@ export async function withActingPostgres<T>(pool: Pool, write: boolean, work: (s
       await client.query("SET LOCAL lock_timeout = '5s'");
       await client.query('SELECT pg_advisory_xact_lock(726482)');
     }
-    const result = await work(postgresSession(client, pool));
+    let bingoAvailable = poolsWithBingo.has(pool);
+    if (!bingoAvailable) {
+      const { rows: [row] } = await client.query<{ present: boolean }>(
+        "SELECT to_regclass('public.bingo_boards') IS NOT NULL AS present");
+      bingoAvailable = row.present;
+      if (bingoAvailable) poolsWithBingo.add(pool);
+    }
+    const result = await work(postgresSession(client, pool, bingoAvailable));
     await client.query('COMMIT');
     return result;
   } catch (error) {
@@ -141,17 +192,20 @@ export function createActingDemo(now = new Date()): ActingSession {
   const participants: ActingCatalogPerson[] = [];
   const gameRounds: GameRound[] = [];
   const gameVotes: GameVote[] = [];
+  const bingoBoards = new Map<string, BingoBoard>();
   const history = new Map<string, ActingFrozenAward[]>();
   const key = (entry: ActingEntry) => `${entry.participantId}/${entry.key}`;
   return {
     async load(participantId, since, seasonId) {
       const selected = seasonId ?? seasons.find(season => !season.closedAt)?.id;
+      const bingo = bingoEntries(await this.bingoAwards('acting', '0001-01-01', '9999-12-31'), seasons, selected);
       return structuredClone({ seasons, frozenRanking: selected ? history.get(selected) ?? null : null, entries: [...entries.values()].filter(entry =>
-        entry.seasonId === selected || (since && entry.day >= since) || (entry.participantId === participantId && entry.kind === 'watch')) });
+        entry.seasonId === selected || (since && entry.day >= since) || (entry.participantId === participantId && entry.kind === 'watch')).concat(bingo) });
     },
     async activeSeasonId(now) {
       return seasons.find(season => !season.closedAt && Date.parse(season.startedAt) <= +now)?.id;
     },
+    async actingBingoSeasonId(day) { return bingoSeasonOn(day, seasons); },
     async gameRound(league, seasonId, week) {
       return structuredClone(gameRounds.find(round => round.league === league && round.seasonId === seasonId && round.week === week));
     },
@@ -165,6 +219,14 @@ export function createActingDemo(now = new Date()): ActingSession {
         vote.week === week && (!participant || vote.participantId === participant)));
     },
     async saveGameVote(vote) { gameVotes.push(structuredClone(vote)); },
+    async bingoBoards(league, day) {
+      return structuredClone([...bingoBoards.values()].filter(board => board.league === league && board.day === day));
+    },
+    async saveBingoBoard(board) { bingoBoards.set(`${board.league}/${board.day}/${board.participantId}`, structuredClone(board)); },
+    async bingoAwards(league, from, through) {
+      return [...bingoBoards.values()].filter(board => board.league === league && board.day >= from && board.day <= through)
+        .flatMap(board => board.answers.flatMap(id => id ? [{ day: board.day, id, points: bingoPoints }] : []));
+    },
     async participants() { return structuredClone(participants); },
     async addParticipant(person) { participants.push(structuredClone(person)); },
     async works() { return structuredClone(works); },

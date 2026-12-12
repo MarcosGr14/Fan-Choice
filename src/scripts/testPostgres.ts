@@ -292,6 +292,45 @@ try {
       } finally { await reader.close(); }
     }
   }
+  const bingoMigration = await readFile('db/migrations/021_wednesday_bingo.sql', 'utf8');
+  await pool.query(bingoMigration);
+  await pool.query(bingoMigration);
+  check((await request('/bingo/acting', 'POST', {})).status === 401, 'Bingo requires authentication');
+  const { wednesdayBingo } = await import('../services/bingo');
+  const bingoDay = new Date('2026-12-16T16:00:00Z');
+  const bingoPlayer = member.data.user.id;
+  const openBingo = (account: string, payload = {}) => leagueStore.withActing(true, session =>
+    wednesdayBingo(session, 'acting', account, bingoDay, payload));
+  const [bingo, otherBingo] = await Promise.all([openBingo(bingoPlayer), openBingo(admin.data.user.id)]);
+  check(bingo.cells.length === 9 && otherBingo.cells.every(cell => !bingo.cells.some(other => other.question === cell.question)),
+    'Concurrent account openings receive separate bingo draws');
+  const bingoPick = bingo.people![0].id;
+  const { actingOverview } = await import('../services/actingLeague');
+  const actingScore = () => leagueStore.withActing(false, async session =>
+    (await actingOverview(session, bingoDay)).ranking.find(row => row.id === bingoPick)!.points);
+  const beforeBingo = await actingScore();
+  await openBingo(bingoPlayer, { day: bingo.day, cell: 0, personId: bingoPick });
+  await openBingo(bingoPlayer, { day: bingo.day, cell: 0, personId: bingoPick });
+  check((await openBingo(bingoPlayer)).cells[0].answer === bingoPick &&
+    (await openBingo(admin.data.user.id)).cells[0].answer === null, 'Bingo restores saved choices privately');
+  check(await actingScore() === beforeBingo + 50, 'Acting Bingo adds exactly 50 points after retry');
+  await openBingo(bingoPlayer, { day: bingo.day, cell: 0, personId: bingo.people!.at(-1)!.id });
+  check(await actingScore() === beforeBingo, 'Changing an Acting Bingo choice removes the previous award');
+  const idolSeason = leagueStore.getActiveSeason()!;
+  const idolBingo = (payload = {}) => leagueStore.withActing(true, session =>
+    wednesdayBingo(session, 'idols', bingoPlayer, bingoDay, payload, day => leagueStore.idolBingoSeasonOn(day) === idolSeason.id));
+  const idolBoard = await idolBingo();
+  const idolPick = idolBoard.people!.at(-1)!.id;
+  const idolGamePoints = async (id: string) => leagueStore.getIdolGamePoints(idolSeason.id,
+    await leagueStore.getIdolBingoAwards(idolSeason, idolBoard.day)).get(id) ?? 0;
+  const beforeIdolBingo = await idolGamePoints(idolPick);
+  await idolBingo({ day: idolBoard.day, cell: 0, personId: idolPick });
+  check(await idolGamePoints(idolPick) === beforeIdolBingo + 50, 'Idol Bingo credits a participant beyond the initial picker page');
+  await idolBingo({ day: idolBoard.day, cell: 0, personId: idolBoard.people![0].id });
+  check(await idolGamePoints(idolPick) === beforeIdolBingo, 'Changing an Idol Bingo choice removes the previous award');
+  const bingoProtection = await pool.query("SELECT relrowsecurity FROM pg_class WHERE relname = 'bingo_boards'");
+  check(bingoProtection.rows[0]?.relrowsecurity, 'Bingo boards have RLS enabled');
+
   const intakeMigration = await readFile('db/migrations/019_a2o_music_intake.sql', 'utf8');
   await pool.query(intakeMigration);
   await pool.query(intakeMigration);

@@ -50,6 +50,7 @@ export async function getWeeklyHighlights(store: LeagueStore, league: ProfileLea
   }
   const season = store.getActiveSeason();
   if (!season || season.startDate > date) return empty;
+  const bingo = league === 'idol' ? await store.getIdolBingoAwards(season, date) : [];
   function rows(through: string): WeeklyRow[] {
     if (through < season!.startDate) return [];
     if (league === 'artist') {
@@ -59,7 +60,7 @@ export async function getWeeklyHighlights(store: LeagueStore, league: ProfileLea
         .map(row => ({ league, id: row.artist.id, name: row.artist.displayName,
           portrait: row.artist.imageUrl || null, category: tag(category), points: row.cumulativePoints, rank: row.currentRank })));
     }
-    const rankings = currentIdolRankingsThrough(store, season!, now, through);
+    const rankings = currentIdolRankingsThrough(store, season!, now, through, bingo);
     return groups.flatMap(category => rankings[category].map(row => ({ league, id: row.id, name: row.name,
       portrait: '/images/idols/' + row.id + '.webp', category: tag(category), points: row.points, rank: row.rank })));
   }

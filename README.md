@@ -121,6 +121,10 @@ Match o Pass y Duelos se encuentran en **Juegos** en ambas ligas. En Actuación,
 
 El avance se guarda con cada decisión. Match o Pass y Duelos abren rondas nuevas los lunes y jueves a las 00:00, hora de Panamá. La ronda del lunes se puede jugar hasta el miércoles a las 23:59 y la del jueves hasta el domingo a las 23:59.
 
+## Bingo del miércoles
+
+Actuación e Idols tienen tableros independientes de nueve casillas en **Juegos**. Cada miércoles, de 00:00 a 23:59 en Panamá, cada cuenta recibe una selección propia de preguntas de la liga. Cada casilla da 50 puntos a la persona elegida en el catálogo completo de su liga. Su foto se guarda en el tablero y las filas, columnas y diagonales completas se resaltan.
+
 ## Resumen y borradores
 
 Inicio muestra la mayor subida, el participante con más puntos nuevos y una entrada al Top 10 de la semana. Los borradores de las papeletas de Música, Idols y Actuación conservan la selección y su orden en el navegador para la misma cuenta, temporada y periodo.

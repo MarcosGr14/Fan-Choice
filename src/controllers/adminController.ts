@@ -100,13 +100,14 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
       totalStreamsLogged: [...new Map([...standings.maleStats, ...standings.femaleStats].map(s=>[s.artist.id,s.cumulativeStreams])).values()].reduce((total, streams)=>total+streams,0),
     });
 
+    const bingo = await leagueStore.getIdolBingoAwards(season, actingPeriods(now).date);
     closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false,
-      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now), leagueStore.getWeeklyGamePoints(season.id, 'idols'));
+      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now), leagueStore.getIdolGamePoints(season.id, bingo));
 
     const previousDay = actingPeriods(new Date(+now - 7 * 86_400_000)).date;
     const earlier = previousDay >= season.startDate ? musicGalaRanks(
       leagueStore.computeCumulativeStandings(previousDay, now),
-      currentIdolRankingsThrough(leagueStore, season, now, previousDay),
+      currentIdolRankingsThrough(leagueStore, season, now, previousDay, bingo),
     ) : [];
     closure.archivedRecord.closingClimb = greatestClosingClimb(musicGalaRanks(standings, closure.archivedRecord.idolRankings), earlier);
 

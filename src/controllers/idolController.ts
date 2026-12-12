@@ -7,14 +7,15 @@ import { today } from '../services/dates';
 import { pendingMusicOpenings } from '../services/musicOpening';
 import { rankIdols } from '../services/idolService';
 
-export function overview(req: Request, res: Response) {
+export async function overview(req: Request, res: Response) {
   const season = req.query.seasonId ? leagueStore.seasons.get(String(req.query.seasonId)) : leagueStore.getActiveSeason();
   if (req.query.seasonId && (!season || season.status === 'draft')) return res.status(404).json({error:'Temporada no encontrada.'});
   const frozen = season ? leagueStore.archivedSeasons.get(season.id)?.idolRankings : undefined;
   res.setHeader('Cache-Control','no-store');
   const rankings = frozen || rankIdols(leagueStore.idolSubmissions, season?.id || '',
     season?.status === 'archived', leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls,
-    leagueStore.getEventPoints(season, 'idol'), leagueStore.getWeeklyGamePoints(season?.id ?? '', 'idols'));
+    leagueStore.getEventPoints(season, 'idol'), leagueStore.getIdolGamePoints(season?.id ?? '',
+      season ? await leagueStore.getIdolBingoAwards(season) : []));
   if (req.query.view === 'leaders') {
     return res.json({ rankings: { male: rankings.male.slice(0, 1), female: rankings.female.slice(0, 1) } });
   }
