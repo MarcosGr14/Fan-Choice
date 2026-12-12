@@ -323,7 +323,7 @@
 .idol-champions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem; }
 .idol-champions strong { font-family:'Unbounded',sans-serif;font-size:2.5rem; }
 .idol-champions small { font-size:.9rem;color:#a1a1aa; }
-.idol-ranking { display:grid;gap:12px; }
+.idol-ranking { display:grid;grid-template-columns:minmax(0,1fr);gap:12px; }
 .idol-ranking li { display:flex;align-items:center;gap:14px;padding:18px 14px;background:#17171e;border:1px solid #292932;content-visibility:auto;contain-intrinsic-size:auto 110px; }
 .idol-ranking h3 { font-size:1.6rem;overflow-wrap:anywhere; }
 .idol-ranking p,.idol-ranking small { color:#a1a1aa; }
@@ -370,7 +370,7 @@
 .idol-portrait-large { flex-basis:112px;width:112px;height:112px; }
 .idol-picker button>span:not(.idol-portrait) { min-width:0;overflow-wrap:anywhere; }
 @media(min-width:768px) { .idol-ranking .idol-portrait { flex-basis:88px;width:88px;height:88px; } }
-@media(max-width:520px) { .idol-ranking .rank-position { min-width:24px;font-size:1.25rem; } .idol-ranking h3 { font-size:1.25rem; } .idol-ranking .idol-total strong { font-size:2rem; } .idol-ranking small { font-size:.7rem; } .idol-leader-identity { flex-wrap:wrap; } }
+@media(max-width:520px) { .idol-ranking li p { overflow-wrap:anywhere; } .idol-ranking .rank-position { flex:0 0 3ch; font-size:1rem; font-variant-numeric:tabular-nums; } .idol-ranking h3 { font-size:1.25rem; } .idol-ranking .idol-total strong { font-size:2rem; } .idol-ranking small { font-size:.7rem; } .idol-leader-identity { flex-wrap:wrap; } }
 @media(prefers-reduced-motion:reduce) { .idol-portrait::after { transition:none; } }
 
 /* Premium editorial direction for the season landing page. */
