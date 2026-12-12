@@ -1,4 +1,4 @@
-import { withActingPostgres, type ActingSession } from './actingPersistence';
+import { readActiveActing, type ActingRead, withActingPostgres, type ActingSession } from './actingPersistence';
 import type { GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import type { SpecialEventEntry } from '../types/specialEvents';
@@ -55,10 +55,14 @@ export class PostgresPersistence {
   private pool: pg.Pool;
 
   constructor(connectionString: string) {
-    this.pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
+    this.pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 10000, statement_timeout: 30000, idleTimeoutMillis: 60_000, keepAlive: true });
     this.pool.on('error', (err) => {
       console.error('[PostgresPersistence] Error inesperado en el pool:', err.message);
     });
+  }
+
+  readActiveActing(options: ActingRead) {
+    return readActiveActing(this.pool, options);
   }
 
   withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {
@@ -68,9 +72,7 @@ export class PostgresPersistence {
   async withLock<T>(work: () => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
-      await client.query("SET LOCAL lock_timeout = '30s'");
-      await client.query('SELECT pg_advisory_xact_lock(726481)');
+      await client.query("BEGIN; SET LOCAL lock_timeout = '30s'; SELECT pg_advisory_xact_lock(726481)");
       const result = await work();
       await client.query('COMMIT');
       return result;

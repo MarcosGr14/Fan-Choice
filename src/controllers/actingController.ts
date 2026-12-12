@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { leagueStore } from '../repositories/leagueStore';
 import type { AuthenticatedRequest } from '../middleware/auth';
-import { addActingParticipant, addActingWork, actingClosure, actingOverview, actingStatus, ActingError, submitActing } from '../services/actingLeague';
+import { addActingParticipant, addActingWork, actingClosure, actingPeriods, overviewFromSnapshot, statusFromSnapshot, ActingError, submitActing } from '../services/actingLeague';
 
 function respondError(res: Response, error: unknown, overview = false) {
   if (error instanceof ActingError) return res.status(error.status).json({ errorCode: error.code, error: error.message });
@@ -20,7 +20,7 @@ export async function overview(req: Request, res: Response) {
   }
   try {
     res.set('Cache-Control', 'no-store');
-    const data = await leagueStore.withActing(false, session => actingOverview(session, new Date(), season));
+    const data = overviewFromSnapshot(await leagueStore.readActing({}, season), new Date(), season);
     if (season && !data.season) return res.status(404).json({ errorCode: 'ACTING_SEASON', error: 'Temporada desconocida.' });
     res.json(data);
   } catch (error) { return respondError(res, error, true); }
@@ -29,8 +29,9 @@ export async function overview(req: Request, res: Response) {
 export async function status(req: AuthenticatedRequest, res: Response) {
   const participant = req.user!.id;
   try {
-    res.json(await leagueStore.withActing(false, session =>
-      actingStatus(session, participant, leagueStore.specialEventBirthdays[participant], new Date())));
+    const now = new Date();
+    const snapshot = await leagueStore.readActing({ participantId: participant, since: actingPeriods(now).cutoff });
+    res.json(statusFromSnapshot(snapshot, participant, leagueStore.specialEventBirthdays[participant], now));
   } catch (error) { return respondError(res, error); }
 }
 

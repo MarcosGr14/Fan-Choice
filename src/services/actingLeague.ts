@@ -3,7 +3,7 @@ import { greatestClosingClimb } from './seasonGala';
 import { createHash, randomInt } from 'node:crypto';
 import catalog from '../data/actingCatalog.json' with { type: 'json' };
 import works from '../data/actingWorks.json' with { type: 'json' };
-import type { ActingCatalogPerson, ActingEntry, ActingSession } from '../repositories/actingPersistence';
+import { readActingSession, type ActingSnapshot, type ActingCatalogPerson, type ActingEntry, type ActingSession } from '../repositories/actingPersistence';
 import { actingActivityPoints, actingVotePoints, actingCap, actingCountries, actingCountryDate, actingWatchInWindow, actingWatchPoints, actingDicePool, actingDiceScopes, discoveryCap, type ActingAward, type ActingFrozenAward, type ActingCategory, type ActingCountry, type ActingDice, type ActingDiceScope,
   type ActingOverview, type ActingPerson, type ActingSeason, type ActingStatus, type ActingWork } from '../types/acting';
 
@@ -251,8 +251,12 @@ export async function actingProfileData(session: ActingSession, id: string, now:
 }
 
 export async function actingOverview(session: ActingSession, now: Date, seasonId?: string): Promise<ActingOverview> {
-  const people = await actingRoster(session);
-  const { seasons, entries, frozenRanking } = await session.load(undefined, undefined, seasonId);
+  return overviewFromSnapshot(await readActingSession(session, {}, seasonId), now, seasonId);
+}
+
+export function overviewFromSnapshot(snapshot: ActingSnapshot, now: Date, seasonId?: string): ActingOverview {
+  const people = [...builtInPeople, ...snapshot.participants];
+  const { seasons, entries, frozenRanking } = snapshot;
   const season = (seasonId ? seasons.find(candidate => candidate.id === seasonId) : seasons.find(candidate => !candidate.closedAt)) ?? null;
   const ranking = frozenRanking ?? (season ? actingRanking(people, entries, season, now) : []);
   // The home page already has the entries for both snapshots in this transaction.
@@ -272,7 +276,7 @@ export async function actingOverview(session: ActingSession, now: Date, seasonId
   }) : [];
   return { available: true, season, seasons, weekly, people: people.filter(person => admittedBy(person, now))
     .map(({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry }) =>
-      ({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry })), ranking, closingClimb: frozenRanking?.[0]?.gala?.closingClimb, celebrations, works: [...workList, ...await session.works()].sort((a, b) => a.title.localeCompare(b.title, 'es')) };
+      ({ id, name, country, category, portrait, portraitSource, joinedAt, originCountry })), ranking, closingClimb: frozenRanking?.[0]?.gala?.closingClimb, celebrations, works: [...workList, ...snapshot.works].sort((a, b) => a.title.localeCompare(b.title, 'es')) };
 }
 
 type Periods = ReturnType<typeof actingPeriods>;
@@ -309,9 +313,14 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
 }
 
 export async function actingStatus(session: ActingSession, participant: string, birthday: string | undefined, now: Date) {
+  const snapshot = await readActingSession(session, { participantId: participant, since: actingPeriods(now).cutoff });
+  return statusFromSnapshot(snapshot, participant, birthday, now);
+}
+
+export function statusFromSnapshot(snapshot: ActingSnapshot, participant: string, birthday: string | undefined, now: Date) {
   const periods = actingPeriods(now);
-  const people = await actingRoster(session);
-  const { seasons, entries } = await session.load(participant, periods.cutoff);
+  const people = [...builtInPeople, ...snapshot.participants];
+  const { seasons, entries } = snapshot;
   return currentStatus(people, seasons.find(season => !season.closedAt), entries, participant, birthday, periods, now);
 }
 

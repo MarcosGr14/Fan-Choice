@@ -41,13 +41,62 @@ function bingoEntries(awards: BingoAward[], seasons: ActingSeason[], selected?: 
   });
 }
 
+const seasonsSql = `SELECT id, name, started_at::text AS "startedAt",
+        closed_at::text AS "closedAt" FROM public.acting_seasons ORDER BY started_at DESC`;
+const participantsSql = `SELECT id, name, country, category, birthday::text, portrait,
+        portrait_source AS "portraitSource", joined_at AS "joinedAt" FROM public.acting_participants ORDER BY joined_at,id`;
+const worksSql = `SELECT id,title,year,country,season,cast_ids AS "cast",source,
+        to_jsonb(work)->>'counted_on' AS "countedOn" FROM public.acting_works AS work ORDER BY title,id`;
+
+export type ActingRead = { participantId: string; since: string } | { participantId?: never; since?: never };
+export type ActingSnapshot = Awaited<ReturnType<ActingSession['load']>> & {
+  participants: ActingCatalogPerson[];
+  works: ActingWork[];
+};
+
+export async function readActingSession(session: ActingSession, options: ActingRead, seasonId?: string): Promise<ActingSnapshot> {
+  const data = await session.load(options.participantId, options.since, seasonId);
+  return { ...data, participants: await session.participants(), works: options.participantId ? [] : await session.works() };
+}
+
+// One statement gives the active standings and personal status a consistent MVCC
+// snapshot without holding a connection while Node calculates the rankings.
+export async function readActiveActing(pool: Pool, options: ActingRead): Promise<ActingSnapshot> {
+  const personal = Boolean(options.participantId);
+  type Row = Omit<ActingSnapshot, 'frozenRanking'> & { bingo: BingoAward[] };
+  const { rows: [row] } = await pool.query<Row>(`
+    WITH active AS (SELECT id, started_at FROM public.acting_seasons WHERE closed_at IS NULL)
+    SELECT
+      (SELECT coalesce(json_agg(s), '[]'::json) FROM (${seasonsSql}) s) AS seasons,
+      (SELECT coalesce(json_agg(p), '[]'::json) FROM (${participantsSql}) p) AS participants,
+      ${personal ? "'[]'::json" : `(SELECT coalesce(json_agg(w), '[]'::json) FROM (${worksSql}) w)`} AS works,
+      (SELECT coalesce(json_agg(e), '[]'::json) FROM (
+        SELECT participant_id AS "participantId", entry_key AS key, season_id AS "seasonId",
+               kind, day::text, awards, ${personal ? "CASE WHEN participant_id=$2 THEN dice END" : "NULL"} AS dice
+        FROM public.acting_entries
+        WHERE season_id = (SELECT id FROM active)
+          ${personal ? "OR day >= $3 OR (participant_id=$2 AND kind='watch')" : ""}
+      ) e) AS entries,
+      (SELECT coalesce(json_agg(b), '[]'::json) FROM (
+        SELECT board.day::text, id, count(*)::int * $1::int AS points
+        FROM public.bingo_boards board CROSS JOIN LATERAL unnest(board.answers) AS answer(id)
+        WHERE league='acting' AND board.day >=
+          (SELECT (started_at AT TIME ZONE 'America/Panama')::date - 6 FROM active)
+          AND id IS NOT NULL GROUP BY board.day, id
+      ) b) AS bingo`, personal ? [bingoPoints, options.participantId, options.since] : [bingoPoints]);
+  const { seasons, participants, works, entries, bingo } = row;
+  for (const person of participants) person.joinedAt = new Date(person.joinedAt!).toISOString();
+  const selected = seasons.find(season => !season.closedAt)?.id;
+  return { seasons, participants, works, frozenRanking: null,
+    entries: entries.concat(bingoEntries(bingo, seasons, selected)) };
+}
+
 const catalogTableChecks = new WeakMap<Pool, { present: boolean; checkedAt: number }>();
 
 function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): ActingSession {
   return {
     async load(participantId, since, seasonId) {
-      const { rows: seasons } = await db.query<ActingSeason>(`SELECT id, name, started_at::text AS "startedAt",
-        closed_at::text AS "closedAt" FROM public.acting_seasons ORDER BY started_at DESC`);
+      const { rows: seasons } = await db.query<ActingSeason>(seasonsSql);
       const selected = seasonId ?? seasons.find(season => !season.closedAt)?.id ?? null;
       const { rows: entries } = await db.query<ActingEntry>(`SELECT participant_id AS "participantId", entry_key AS key,
         season_id AS "seasonId", kind, day::text, awards, dice FROM public.acting_entries
@@ -121,8 +170,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
         catalogTableChecks.set(pool, table);
       }
       if (!table.present) return [];
-      const { rows } = await db.query<ActingCatalogPerson>(`SELECT id, name, country, category, birthday::text, portrait,
-        portrait_source AS "portraitSource", joined_at AS "joinedAt" FROM public.acting_participants ORDER BY joined_at,id`);
+      const { rows } = await db.query<ActingCatalogPerson>(participantsSql);
       return rows.map(row => ({ ...row, joinedAt: new Date(row.joinedAt!).toISOString() }));
     },
     async addParticipant(person) {
@@ -132,8 +180,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
       catalogTableChecks.delete(pool);
     },
     async works() {
-      const { rows } = await db.query<ActingWork>(`SELECT id,title,year,country,season,cast_ids AS "cast",source,
-        to_jsonb(work)->>'counted_on' AS "countedOn" FROM public.acting_works AS work ORDER BY title,id`);
+      const { rows } = await db.query<ActingWork>(worksSql);
       return rows;
     },
     async addWork(work) {
@@ -162,11 +209,9 @@ const poolsWithBingo = new WeakSet<Pool>();
 export async function withActingPostgres<T>(pool: Pool, write: boolean, work: (session: ActingSession) => Promise<T>) {
   const client = await pool.connect();
   try {
-    await client.query(write ? 'BEGIN' : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    if (write) {
-      await client.query("SET LOCAL lock_timeout = '5s'");
-      await client.query('SELECT pg_advisory_xact_lock(726482)');
-    }
+    await client.query(write
+      ? "BEGIN; SET LOCAL lock_timeout = '5s'; SELECT pg_advisory_xact_lock(726482)"
+      : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     let bingoAvailable = poolsWithBingo.has(pool);
     if (!bingoAvailable) {
       const { rows: [row] } = await client.query<{ present: boolean }>(

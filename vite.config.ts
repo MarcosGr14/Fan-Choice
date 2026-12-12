@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
+import { tsImport } from 'tsx/esm/api';
 import type { Request, Response } from 'express';
 import {defineConfig, loadEnv} from 'vite';
 
@@ -19,11 +19,9 @@ export default defineConfig(({ command, mode }) => {
       apply: 'serve',
       async configureServer(server) {
         // Do not import server configuration or database code during a frontend build.
-        const [{ app }, { startAutoSync }, { leagueStore }] = await Promise.all([
-          import('./src/server'),
-          import('./src/services/autoSync'),
-          import('./src/repositories/leagueStore'),
-        ]);
+        // Load the API through the same TypeScript runtime as Railway, with one shared store.
+        const { app, startAutoSync, leagueStore }: typeof import('./src/server.ts') =
+          await tsImport('./src/server.ts', import.meta.url);
         await leagueStore.initFromDatabase();
         const stopSync = startAutoSync();
         server.middlewares.use((req, res, next) => {
@@ -37,7 +35,7 @@ export default defineConfig(({ command, mode }) => {
     }],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': import.meta.dirname,
       },
     },
     server: {

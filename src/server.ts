@@ -13,6 +13,7 @@ import apiRouter from './routes/api';
 import { startAutoSync } from './services/autoSync';
 import { leagueStore } from './repositories/leagueStore';
 
+export { startAutoSync, leagueStore };
 export const app = express();
 app.disable('x-powered-by');
 

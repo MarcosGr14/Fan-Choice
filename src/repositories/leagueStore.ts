@@ -1,4 +1,4 @@
-import { createActingDemo, type ActingSession } from './actingPersistence';
+import { createActingDemo, readActingSession, type ActingRead, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
 import { isActingGame, type GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
@@ -83,6 +83,18 @@ export class LeagueStore {
         return row ? [{ seasonId: season.id, name: season.name, category,
           rank: row.currentRank, points: row.cumulativePoints }] : [];
       }));
+  }
+
+  async readActing(options: ActingRead, seasonId?: string) {
+    if (this.persistence && !seasonId) {
+      try {
+        return await this.persistence.readActiveActing(options);
+      } catch (error) {
+        // Older installations may still lack the participant or bingo tables.
+        if ((error as { code?: string })?.code !== '42P01') throw error;
+      }
+    }
+    return this.withActing(false, session => readActingSession(session, options, seasonId));
   }
 
   withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {

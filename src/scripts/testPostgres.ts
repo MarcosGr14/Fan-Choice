@@ -305,7 +305,7 @@ try {
   check(bingo.cells.length === 9 && otherBingo.cells.every(cell => !bingo.cells.some(other => other.question === cell.question)),
     'Concurrent account openings receive separate bingo draws');
   const bingoPick = bingo.people![0].id;
-  const { actingOverview } = await import('../services/actingLeague');
+  const { actingOverview, actingStatus, actingPeriods, overviewFromSnapshot, statusFromSnapshot } = await import('../services/actingLeague');
   const actingScore = () => leagueStore.withActing(false, async session =>
     (await actingOverview(session, bingoDay)).ranking.find(row => row.id === bingoPick)!.points);
   const beforeBingo = await actingScore();
@@ -314,6 +314,18 @@ try {
   check((await openBingo(bingoPlayer)).cells[0].answer === bingoPick &&
     (await openBingo(admin.data.user.id)).cells[0].answer === null, 'Bingo restores saved choices privately');
   check(await actingScore() === beforeBingo + 50, 'Acting Bingo adds exactly 50 points after retry');
+  const { isDeepStrictEqual } = await import('node:util');
+  const { readActiveActing } = await import('../repositories/actingPersistence');
+  const actingSnapshot = await readActiveActing(pool, {});
+  check(isDeepStrictEqual(overviewFromSnapshot(actingSnapshot, bingoDay),
+    await leagueStore.withActing(false, session => actingOverview(session, bingoDay))),
+    'Single-query acting overview matches the full transaction including bingo and works');
+  for (const participantId of [bingoPlayer, admin.data.user.id]) {
+    const personal = await readActiveActing(pool, { participantId, since: actingPeriods(bingoDay).cutoff });
+    check(isDeepStrictEqual(statusFromSnapshot(personal, participantId, undefined, bingoDay),
+      await leagueStore.withActing(false, session => actingStatus(session, participantId, undefined, bingoDay))),
+      'Single-query status matches the private transaction for each account');
+  }
   await openBingo(bingoPlayer, { day: bingo.day, cell: 0, personId: bingo.people!.at(-1)!.id });
   check(await actingScore() === beforeBingo, 'Changing an Acting Bingo choice removes the previous award');
   const idolSeason = leagueStore.getActiveSeason()!;
