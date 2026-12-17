@@ -16,6 +16,11 @@ export function validDay(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
+export function releaseDay(value: string) {
+  const iso = value.replace(/^(\d{2})\/?(\d{2})\/?(\d{4})$/, '$3-$2-$1');
+  return validDay(iso) && iso >= '1888-01-01' && iso <= '2200-12-31' ? iso : '';
+}
+
 export function watchBlock(work: ActingWork, day: string, latest: string, mode: WatchMode) {
   if (!validDay(day) || !actingWatchInWindow(day)) return 'Elige una fecha de finalización dentro de la temporada.';
   if (day > latest) return 'La fecha no puede superar el día de registro.';

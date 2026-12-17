@@ -1,3 +1,4 @@
+import { releaseDay } from '../types/watch';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
@@ -196,6 +197,10 @@ export async function runActingTests() {
   assert.deepEqual((await actingStatus(session, 'one', undefined, afterJapanIntake)).openingRounds, []);
   assert.equal((await actingStatus(session, 'two', undefined, afterJapanIntake)).openingRounds.length, 1);
 
+  assert.equal(releaseDay('05/03/2018'), '2018-03-05');
+  assert.equal(releaseDay('05032018'), '2018-03-05');
+  assert.equal(releaseDay('2018-03-05'), '2018-03-05');
+  assert.equal(releaseDay('29/02/2018'), '');
   const movie = { title: 'Obra de prueba', countedOn: '2026-10-01', country: 'KR', season: null,
     cast: korea.slice(0, 4), source: 'https://example.test/cast' };
   for (const countedOn of ['1887-09-30', '2201-11-01', '2027-02-30', '2026-2-01']) {

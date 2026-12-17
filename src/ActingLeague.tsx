@@ -1,5 +1,5 @@
 import { WatchPanel } from './WatchPanel';
-import { modes } from './types/watch';
+import { modes, releaseDay } from './types/watch';
 import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
 import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
@@ -149,6 +149,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [localSelection, setLocalSelection] = useState<string[]>([]);
   const [discover, setDiscover] = useState(false);
   const [workId, setWorkId] = useState('');
+  const [manualRelease, setManualRelease] = useState(false);
   const [workForm, setWorkForm] = useState({ title: '', countedOn: '', country: 'KR', season: '', source: '', weeklyRelease: false });
   const [castQuery, setCastQuery] = useState('');
   const [castIds, setCastIds] = useState<string[]>([]);
@@ -283,7 +284,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setBusy(true); setError(undefined);
     try {
       const result = await request<{ id: string }>('/acting/works', {
-        ...workForm, weeklyRelease: !!workForm.season && workForm.weeklyRelease, season: workForm.season ? Number(workForm.season) : null, cast: castIds,
+        ...workForm, countedOn: releaseDay(workForm.countedOn), weeklyRelease: !!workForm.season && workForm.weeklyRelease, season: workForm.season ? Number(workForm.season) : null, cast: castIds,
       });
       setWorkForm({ title: '', countedOn: '', country: 'KR', season: '', source: '', weeklyRelease: false });
       setCastIds([]); setCastQuery(''); setQuery(''); setWorkId(result.id); setLocalSelection([]);
@@ -731,7 +732,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         <Bingo league="acting" signedIn={!!user} onLogin={onLogin} onAward={() => { matchRankingDirty.current = true; }}/>
       </Suspense>}
       {section === 'watch' && <section className="league-panel acting-section"><h1><Film size={25}/> Vistos</h1>
-        <p>Registra películas y temporadas completas. Cuenta cuándo las terminaste, del 1 de octubre de 2026 al 31 de octubre de 2027. El estreno o final debe estar en ese período para recibir un bonus.</p>
+        <p>Puedes agregar películas y series de cualquier año. Para sumar puntos debes haberlas terminado entre el 1 de octubre de 2026 y el 31 de octubre de 2027.</p>
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para registrar</button> : mine && <>
           <Field label="Buscar título o participante"><input className="league-field" type="search" value={query} onChange={event => setQuery(event.target.value)} /></Field>
           <Field label="Obra"><select className="league-field" value={workId} disabled={busy} onChange={event => { setWorkId(event.target.value); setSelected([]); }}>
@@ -757,12 +758,26 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         </>}
         {user && <details><summary>Agregar una obra al catálogo</summary>
           <form onSubmit={event => { event.preventDefault(); void addWork(); }}>
+            <p>Escribe la fecha original de estreno o del episodio final, aunque sea de 2018. Después de guardar la obra podrás indicar cuándo la terminaste.</p>
             <div className="acting-filters">
               <Field label="Título"><input className="league-field" required maxLength={120} value={workForm.title} onChange={e => setWorkForm({ ...workForm, title: e.target.value })} /></Field>
-              <Field label={workForm.season ? 'Fecha del episodio final' : 'Fecha de estreno de la película'}>
-                <input className="league-field" required type="date" min="1888-01-01" max="2200-12-31"
-                  value={workForm.countedOn} onChange={e => setWorkForm({ ...workForm, countedOn: e.target.value })} />
-              </Field>
+              <div className="release-date">
+                <Field label={workForm.season ? 'Fecha del episodio final' : 'Fecha de estreno de la película'}>
+                  {manualRelease
+                    ? <input className="league-field" required type="text" inputMode="numeric" placeholder="DD/MM/AAAA"
+                        maxLength={10} value={workForm.countedOn} onChange={e => setWorkForm({ ...workForm, countedOn: e.target.value })} />
+                    : <input className="league-field" required type="date" min="1888-01-01" max="2200-12-31"
+                        value={workForm.countedOn} onChange={e => setWorkForm({ ...workForm, countedOn: e.target.value })} />}
+                </Field>
+                <button type="button" onClick={() => {
+                  const iso = releaseDay(workForm.countedOn);
+                  setWorkForm({ ...workForm, countedOn: manualRelease ? iso : iso.split('-').reverse().join('/') });
+                  setManualRelease(!manualRelease);
+                }}>{manualRelease ? 'Usar calendario' : 'Escribir fecha'}</button>
+                {manualRelease && <small aria-live="polite">{releaseDay(workForm.countedOn)
+                  ? releaseDay(workForm.countedOn).split('-').reverse().join('/')
+                  : 'Introduce una fecha válida, por ejemplo 05032018 o 05/03/2018.'}</small>}
+              </div>
               <Field label="País de la obra"><select className="league-field" value={workForm.country} onChange={e => setWorkForm({ ...workForm, country: e.target.value })}>
                 {countries.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
               <Field label="Temporada de la serie (vacío para películas)"><input className="league-field" type="number" min={1} max={99} value={workForm.season} onChange={e => setWorkForm({ ...workForm, season: e.target.value })} /></Field>
@@ -773,7 +788,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             <Field label="Busca y agrega a todos los integrantes que compiten"><input className="league-field" type="search" value={castQuery} onChange={e => setCastQuery(e.target.value)} /></Field>
             {picks(castQuery.trim() ? overview.people.filter(person => entered(person.name).includes(entered(castQuery.trim()))) :
               overview.people.filter(person => castIds.includes(person.id)), castIds, overview.people.length, setCastIds)}
-            <button className={actionButton} disabled={busy || !castIds.length}>Guardar obra</button>
+            <button className={actionButton} disabled={busy || !castIds.length || !releaseDay(workForm.countedOn)}>Guardar obra</button>
           </form>
         </details>}
       </section>}

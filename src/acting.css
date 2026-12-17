@@ -409,3 +409,8 @@
 .watch-line b { color:var(--green); font-size:.86rem; }
 button.watch-line { width:100%; text-align:left; }
 button.watch-line:hover { text-decoration:underline; }
+.acting-filters:has(.release-date) { align-items:start; }
+.release-date { min-width:0; display:grid; }
+.release-date button { justify-self:start; min-height:44px; font-size:.9rem; color:var(--green); text-decoration:underline; }
+.release-date small { color:var(--muted); overflow-wrap:anywhere; }
+@container (max-width:520px) { .acting-filters:has(.release-date) { grid-template-columns:minmax(0,1fr); } }

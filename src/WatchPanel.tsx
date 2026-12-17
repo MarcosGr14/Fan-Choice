@@ -27,7 +27,7 @@ export function WatchPanel({ work, record, today, busy, people, save }: Props) {
       <a href={work.source} target="_blank" rel="noopener noreferrer">Consultar ficha y reparto</a></div>
     {locked ? <p>Registrada · {record.watchedOn ?? record.registered} · {record.mode ? modes[record.mode].label : 'Archivo'}</p> : <>
       {record && <p>Completa este registro una sola vez. Conservamos el reparto y el favorito originales. Solo se sumará la diferencia.</p>}
-      <label className="acting-field">¿Cuándo terminaste de verla?
+      <label className="acting-field">¿Cuándo terminaste de verla? · Fecha de visualización
         <input type="date" className="league-field" min={actingWatchWindow.start} max={latest} value={day}
           onChange={e => { setDay(e.target.value); setMode('catalog'); setConfirmed(false); }} /></label>
       <div role="radiogroup" aria-label="Modalidad de visualización" className="watch-modes">
