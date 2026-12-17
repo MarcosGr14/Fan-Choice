@@ -99,6 +99,8 @@ Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cup
 | Mega Voto semanal | 65 | 9 |
 | Favorito mensual | 70 | 30 |
 
+**Ultimate Voto** ofrece dos listas globales cada semana, una para actores y otra para actrices. Cada cuenta puede ordenar hasta diez personas por lista sin cupos por país. De lunes a domingo, hora de Panamá, se admite un envío por categoría. Del primer al décimo puesto se reparten 250, 233, 217, 200, 183, 167, 150, 133, 117 y 100 puntos. Dejar plazas libres conserva el valor de cada puesto.
+
 En un cupo de una sola plaza se dan los puntos del primer puesto. Las posiciones intermedias se reparten con valores enteros según el cupo. La escala se aplica a los votos nuevos. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
 
 **Vistos** permite agregar películas y temporadas de cualquier año al catálogo compartido. Cada cuenta confirma cuándo terminó la obra, una sola vez por película o temporada. En esta edición cuentan las visualizaciones terminadas entre el 1 de octubre de 2026 y el 31 de octubre de 2027, ambos incluidos. Si hay varios intérpretes en competición, puedes elegir un favorito.

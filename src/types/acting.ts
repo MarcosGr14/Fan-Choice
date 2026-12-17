@@ -1,7 +1,7 @@
 export const actingCountries = { KR: 'Corea del Sur', CN: 'China', TH: 'Tailandia', JP: 'Japón' } as const;
 export type ActingCountry = keyof typeof actingCountries;
 export type ActingCategory = 'male' | 'female';
-export type ActingBallot = 'daily' | 'weekly' | 'monthly' | 'opening' | 'birthday';
+export type ActingBallot = 'daily' | 'weekly' | 'ultimate' | 'monthly' | 'opening' | 'birthday';
 export type ActingActivity = 'country-discovery' | 'prediction';
 export type ActingKind = ActingBallot | 'watch' | 'dice' | 'match-pass' | 'duels' | 'bingo' | ActingActivity;
 export const actingActivityPoints = { 'country-discovery': 25, prediction: 20 } as const;
@@ -20,6 +20,7 @@ export const actingCaps = {
 
 const actingPointRanges = {
   daily: { first: 45, last: 3 },
+  ultimate: { first: 250, last: 100 },
   weekly: { first: 65, last: 9 },
   monthly: { first: 70, last: 30 },
 } as const;
@@ -37,6 +38,7 @@ export function actingVotePoints(kind: ActingBallot, rank: number, orderedCap: n
 }
 
 export function actingCap(country: ActingCountry, category: ActingCategory, kind: ActingBallot) {
+  if (kind === 'ultimate') return 10;
   if (kind === 'opening') return Infinity;
   return actingCaps[country][kind === 'birthday' ? 'monthly' : kind][category === 'male' ? 0 : 1];
 }
@@ -102,8 +104,9 @@ export type ActingStatus = {
   activities: ActingActivityStatus | null;
 };
 export type ActingAction = {
-  kind: ActingBallot; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
-} | { kind: ActingActivity; id: string; week: string }
+  kind: Exclude<ActingBallot, 'ultimate'>; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
+} | { kind: 'ultimate'; category: ActingCategory; ids: string[] }
+  | { kind: ActingActivity; id: string; week: string }
   | { kind: 'new-opening'; batch: string; ids: string[] }
   | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }

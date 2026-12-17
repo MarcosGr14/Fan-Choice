@@ -29,7 +29,7 @@ const actingGames = [
   { id: 'bingo', label: 'Bingo de Actuación', icon: Grid3X3 },
 ] as const;
 const actingNavigation = ['home', 'ranking', 'daily', 'periodic', 'watch', 'match', 'dice'] as const;
-const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', monthly: 'Fav Mensual',
+const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', ultimate: 'Ultimate Voto', monthly: 'Fav Mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
 const activityNames = { 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal' } as const;
 const genders = { male: 'Actores', female: 'Actrices', all: 'Todos' };
@@ -96,18 +96,18 @@ function Field({ label, children }: { label: string; children: ReactElement<{ id
   return <div className="acting-field"><label htmlFor={id}>{label}</label>{cloneElement(children, { id })}</div>;
 }
 
-function ActingPeriod({ monthly, week, month, cap, reserve }: { monthly: boolean; week: string; month: string; cap: number; reserve: number }) {
+function ActingPeriod({ kind, week, month, cap, reserve }: { kind: 'weekly' | 'ultimate' | 'monthly'; week: string; month: string; cap: number; reserve: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+  const monthly = kind === 'monthly';
   const [year, number] = month.split('-').map(Number);
   const closesAt = monthly ? Date.UTC(year, number, 1, 5) : Date.parse(`${week}T00:00:00-05:00`) + 7 * 86_400_000;
   const seconds = Math.max(0, Math.floor((closesAt - now) / 1000));
   const date = new Date(`${monthly ? month + '-01' : week}T12:00:00Z`).toLocaleDateString('es-PA',
     { day: monthly ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const kind = monthly ? 'monthly' : 'weekly';
   const main = cap - reserve;
   return <div className="periodic-banner league-panel acting-period">
     <div><p className="eyebrow">{monthly ? 'Cada día 1' : 'Cada lunes'} · hora de Panamá</p><h2>{date}</h2>
@@ -244,7 +244,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setError(undefined);
     try {
       const status = await request<ActingStatus>('/acting', { ...body, expected: `${mine?.seasonId}:${mine?.date}` });
-      if ('country' in body && status.submitted.includes(ballotKey)) {
+      if (('country' in body || body.kind === 'ultimate') && status.submitted.includes(ballotKey)) {
         mainDraft.set([]);
         discoveryDraft.set([]);
       }
@@ -316,17 +316,19 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   }
 
   const activeSeason = overview?.seasons.find(season => !season.closedAt);
-  const pool = overview?.people.filter(person => person.country === country && person.category === category &&
+  const globalVote = ballot === 'ultimate';
+  const ballotScope = globalVote ? 'global' : country;
+  const pool = overview?.people.filter(person => (globalVote || person.country === country) && person.category === category &&
     (ballot !== 'opening' || !person.joinedAt || (activeSeason && Date.parse(person.joinedAt) <= Date.parse(activeSeason.startedAt)))) ?? [];
   const entered = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
   const matches = (value: string) => entered(value).includes(entered(query.trim()));
   const cap = Math.min(pool.length, actingCap(country, category, ballot));
   const reserve = ballot === 'weekly' ? discoveryCap(cap) : 0;
-  const period = ballot === 'daily' || ballot === 'birthday' ? mine?.date : ballot === 'weekly' ? mine?.week : ballot === 'monthly' ? mine?.month : 'season';
-  const ballotKey = `${mine?.seasonId}:${ballot}:${period}:${country}:${category}`;
+  const period = ballot === 'daily' || ballot === 'birthday' ? mine?.date : ballot === 'weekly' || globalVote ? mine?.week : ballot === 'monthly' ? mine?.month : 'season';
+  const ballotKey = `${mine?.seasonId}:${ballot}:${period}:${ballotScope}:${category}`;
   const inBallot = section === 'daily' || section === 'periodic';
   const draftKey = (slot: string) => inBallot
-    ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', ballot, period, country, category, slot) : null;
+    ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', ballot, period, ballotScope, category, slot) : null;
   const mainDraft = useBallotDraft(draftKey('main'));
   const discoveryDraft = useBallotDraft(draftKey('discovery'));
   const diceDraft = useBallotDraft(section === 'dice' && mine?.dice?.pending
@@ -381,7 +383,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const seasonLinks = [
     ...(mine?.opening ? [{ title: labels.opening, text: 'Elige a tus favoritos de la temporada.', icon: Heart, open: () => navigate('daily', 'opening') }] : []),
     ...(mine?.birthday ? [{ title: labels.birthday, text: 'Reparte tus puntos de cumpleaños.', icon: Cake, open: () => navigate('daily', 'birthday') }] : []),
-    { title: sections.periodic, text: 'Votación semanal y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
+    { title: sections.periodic, text: 'Mega Voto, Ultimate Voto y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
     { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
     { title: sections.activities, text: 'Apoya a un intérprete y pronostica quién subirá más puestos.', icon: Globe2, open: () => navigate('activities') },
     { title: sections.match, text: 'Descubre el sorteo y apoya a tus intérpretes.', icon: Heart, open: () => navigate('match') },
@@ -399,7 +401,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       const rank = selection.indexOf(person.id);
       return <button key={person.id} type="button" className="acting-choice" aria-pressed={rank >= 0} disabled={busy || (rank < 0 && selection.length >= limit)}
         onClick={() => setSelection(rank >= 0 ? selection.filter(id => id !== person.id) : [...selection, person.id])}>
-        {portrait(person)}<span>{person.name}{person.originCountry && <small> · Taiwán</small>}</span>{rank >= 0 && <strong>#{rank + 1}</strong>}</button>;
+        {portrait(person)}<span>{person.name}{globalVote ? <small> · {actingOriginLabel(person)}</small> : person.originCountry && <small> · Taiwán</small>}</span>{rank >= 0 && <strong>#{rank + 1}</strong>}</button>;
     })}</div> : <p>No hay coincidencias.</p>;
     if (!ballotControls) return <>{selectedPeople}{candidates}</>;
     return <div className="acting-ballot-layout">
@@ -417,10 +419,11 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         className={`category-tab${category === gender ? ' is-active' : ''}`} aria-pressed={category === gender} disabled={busy}
         onClick={() => { if (category !== gender) { resetSelection(); setCategory(gender); } }}>{gender === 'male' ? 'Hombres' : 'Mujeres'}</button>)}
     </div>
+    {globalVote ? <p>Top 10 global · Elige hasta 10 personas por categoría, sin cupos por país.</p> :
     <div className="acting-country-tabs" role="group" aria-label="País">
       {countries.map(([id, name]) => <button type="button" key={id} className={otherButton} aria-pressed={country === id}
         disabled={busy} onClick={() => { if (country !== id) { resetSelection(); setCountry(id); } }}>{name}</button>)}
-    </div>
+    </div>}
   </div>;
   function awardsList(awards: { id: string; points: number }[]) {
     return <ol className="periodic-selected acting-awards">{awards.map(({ id, points }, index) =>
@@ -599,15 +602,15 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       </>}
       {section === 'periodic' && <section className="acting-periodic" aria-labelledby="acting-periodic-title">
         <header className="section-heading"><div><p className="eyebrow">Actuación · Votaciones especiales</p>
-          <h1 id="acting-periodic-title">Mega Voto y Favorito Mensual</h1></div>{overview.season && <span>{overview.season.name}</span>}</header>
+          <h1 id="acting-periodic-title">Votaciones especiales</h1></div>{overview.season && <span>{overview.season.name}</span>}</header>
         <div className="periodic-mode-tabs acting-period-modes" role="group" aria-label="Votaciones especiales">
-          {(['weekly', 'monthly'] as const).map(kind => <button type="button" key={kind} className={ballot === kind ? 'selected' : ''}
+          {(['weekly', 'ultimate', 'monthly'] as const).map(kind => <button type="button" key={kind} className={ballot === kind ? 'selected' : ''}
             aria-pressed={ballot === kind} disabled={busy} onClick={() => { resetSelection(); setBallot(kind); }}>
-            <strong>{kind === 'weekly' ? labels.weekly : 'Favorito Mensual'}</strong>
-            <span>{kind === 'weekly' ? 'Cada lunes' : 'Cada día 1'}</span>
+            <strong>{kind === 'monthly' ? 'Favorito Mensual' : labels[kind]}</strong>
+            <span>{kind === 'monthly' ? 'Cada día 1' : kind === 'ultimate' ? 'Global · Cada lunes' : 'Por país · Cada lunes'}</span>
           </button>)}
         </div>
-        {mine && <ActingPeriod monthly={ballot === 'monthly'} week={mine.week} month={mine.month} cap={cap} reserve={reserve}/>}
+        {mine && <ActingPeriod kind={ballot === 'monthly' || ballot === 'ultimate' ? ballot : 'weekly'} week={mine.week} month={mine.month} cap={cap} reserve={reserve}/>}
       </section>}
       {(section === 'daily' || section === 'periodic') && <section className="league-panel acting-section acting-vote-panel">
         {section === 'daily' && <h1>{labels[ballot]}</h1>}
@@ -634,7 +637,8 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
               discover ? extra : selected, discover ? reserve : cap - reserve, discover ? setExtra : setSelected,
               discover ? () => 20 : votePoints,
               <button type="button" className={actionButton} disabled={busy || loading || !selected.length && !extra.length}
-                onClick={() => void save({ kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
+                onClick={() => void save(ballot === 'ultimate' ? { kind: ballot, category, ids: selected } :
+                  { kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
                 {busy ? 'Guardando…' : 'Guardar selección'}
               </button>)}
           </>}

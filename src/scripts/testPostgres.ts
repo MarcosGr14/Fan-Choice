@@ -405,6 +405,15 @@ try {
   check(a2oProfile.members.length === 9 && a2oProfile.description.includes('NEON'), 'A2O LITE profile lists its nine members and debut single');
   const a2oSoulProfile = (await request('/profiles/artist/' + intake.groups[1].id)).data;
   check(a2oSoulProfile.members.length === 15 && a2oSoulProfile.description.includes('SUPERSTAR'), 'A2O SOUL profile lists its fifteen members and first single');
+  const ultimateMigration = await readFile('db/migrations/023_acting_ultimate.sql', 'utf8');
+  await pool.query(ultimateMigration);
+  await pool.query(ultimateMigration);
+  const globalTop = { kind: 'ultimate', category: 'male', ids: ['kr-m-001', 'jp-m-001'] };
+  const sameWeek = await Promise.all([1, 2].map(() => request('/acting', 'POST', globalTop, actingAuth)));
+  check(sameWeek.map(r => r.status).sort().join() === '200,409', 'Only one simultaneous Ultimate vote is accepted');
+  const privateStatus: ActingStatus = (await request('/acting/me', 'GET', undefined, actingAuth)).data;
+  const globalKey = privateStatus.submitted.find(key => key.endsWith(':global:male'));
+  check(globalKey && privateStatus.ballots[globalKey][1].points === 233, 'Global ballot and partial vote scale persist');
   const archiveId = actingCatalog.season.id;
   check((await request('/acting/season', 'POST', { name: 'Segunda temporada', expected: archiveId }, admin.data.token)).status === 200, 'Open independent acting season');
   const savedActing: ActingOverview = (await request('/acting?season=' + archiveId)).data;

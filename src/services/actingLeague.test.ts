@@ -42,6 +42,26 @@ export async function runActingTests() {
   assert.equal(actingPeriods(new Date('2026-12-07T04:59:59Z')).week, '2026-11-30');
   assert.equal(actingPeriods(date).week, '2026-12-07');
   const korea = overview.people.filter(person => person.country === 'KR' && person.category === 'male').map(person => person.id);
+  const globalSession = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+  const foreign = overview.people.find(person => person.category === 'male' && person.country === 'JP')!.id;
+  const actress = overview.people.find(person => person.category === 'female')!.id;
+  const top = [foreign, ...korea.slice(0, 9)];
+  const ultimate = { kind: 'ultimate', category: 'male', ids: top };
+  for (const ids of [[], [actress], [foreign, foreign], [...top, korea[9]]]) {
+    await assert.rejects(submitActing(globalSession, 'one', undefined, date, { ...ultimate, ids }), { code: 'ACTING_SELECTION' });
+  }
+  const first = await submitActing(globalSession, 'one', undefined, date, ultimate);
+  assert.deepEqual(first.ballots['demo:ultimate:2026-12-07:global:male'].map(a => a.points),
+    [250, 233, 217, 200, 183, 167, 150, 133, 117, 100]);
+  const ultimateSunday = new Date('2026-12-14T04:59:59Z');
+  await assert.rejects(submitActing(globalSession, 'one', undefined, ultimateSunday, { ...ultimate, country: 'JP' }),
+    { code: 'ACTING_DUPLICATE' });
+  await submitActing(globalSession, 'one', undefined, date, { ...ultimate, category: 'female', ids: [actress] });
+  await submitActing(globalSession, 'two', undefined, date, { ...ultimate, ids: [foreign, korea[0]] });
+  assert.equal((await actingProfileData(globalSession, foreign, date)).breakdownThrough('2026-12-07').get('ultimate'), 500);
+  const next = await submitActing(globalSession, 'one', undefined, new Date('2026-12-14T05:00:00Z'), ultimate);
+  assert.deepEqual(Object.keys(next.ballots), ['demo:ultimate:2026-12-14:global:male']);
+
   const daily = { kind: 'daily', country: 'KR', category: 'male', ids: korea.slice(0, 43) };
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...daily, ids: korea.slice(0, 44) }), { code: 'ACTING_SELECTION' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...daily, expected: 'demo:2026-12-06' }), { code: 'ACTING_PERIOD_CHANGED' });

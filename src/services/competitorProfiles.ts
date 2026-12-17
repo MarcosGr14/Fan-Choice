@@ -143,7 +143,7 @@ async function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number],
     breakdown: snapshot(row).sources };
 }
 
-const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', monthly: 'Favorito mensual',
+const actingLabels: Record<string, string> = { daily: 'Voto diario', weekly: 'Mega Voto', ultimate: 'Ultimate Voto', monthly: 'Favorito mensual',
   opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños', dice: 'Suerte diaria', 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal', 'match-pass': 'Match o Pass', duels: 'Duelos', bingo: 'Bingo', watch: 'Vistos', celebration: 'Cumpleaños' };
 
 async function actingParticipation(store: LeagueStore, actor: ActingPerson, now: Date): Promise<ProfileParticipation> {

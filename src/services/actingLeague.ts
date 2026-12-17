@@ -323,7 +323,7 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
   const start = season ? calendarDate(new Date(season.startedAt), panamaOffset) : '';
   const ballots = own.filter(entry => entry.seasonId === season?.id &&
     ((entry.kind === 'opening' && !entry.key.startsWith(`${season?.id}:opening-new:`)) || (entry.kind === 'monthly' && entry.key.includes(`:monthly:${month}:`)) ||
-      (entry.kind === 'weekly' && entry.day >= week) || ((entry.kind === 'birthday' || entry.kind === 'daily') && entry.day === date)));
+      ((entry.kind === 'weekly' || entry.kind === 'ultimate') && entry.day >= week) || ((entry.kind === 'birthday' || entry.kind === 'daily') && entry.day === date)));
   return { date, week, month, seasonId: season?.id ?? null,
     opening: Boolean(season && date >= start && Date.parse(date) < Date.parse(start) + 7 * dayMs),
     birthday: Boolean(season && accountBirthday?.slice(5) === date.slice(5)),
@@ -378,7 +378,7 @@ export async function submitActing(session: ActingSession, participantId: string
   const scope = country as ActingCountry;
   const gender = category as ActingCategory;
   const activePeople = people.filter(person => admittedBy(person, now));
-  const pool = activePeople.filter(person => person.country === scope && person.category === gender &&
+  const pool = activePeople.filter(person => (kind === 'ultimate' || person.country === scope) && person.category === gender &&
     (kind !== 'opening' || admittedBy(person, new Date(season.startedAt)))).map(person => person.id);
   const dailyDiceKey = `dice:${date}`;
 
@@ -474,16 +474,16 @@ export async function submitActing(session: ActingSession, participantId: string
     await session.claim(claimed);
     return currentStatus(people, season, entries.map(old => old === previous ? claimed : old), participantId, birthday, periods, now);
   } else {
-    if (kind !== 'daily' && kind !== 'weekly' && kind !== 'monthly' && kind !== 'opening' && kind !== 'birthday') {
+    if (kind !== 'daily' && kind !== 'weekly' && kind !== 'ultimate' && kind !== 'monthly' && kind !== 'opening' && kind !== 'birthday') {
       throw new ActingError('ACTING_ACTION', 'Tipo de voto desconocido.');
     }
     if (!pool.length) throw new ActingError('ACTING_CATEGORY', 'Elige un país y una categoría.');
     if ((kind === 'opening' && !status.opening) || (kind === 'birthday' && !status.birthday)) {
       throw new ActingError('ACTING_CLOSED', 'La votación especial no está activa.', 409);
     }
-    const period = kind === 'daily' || kind === 'birthday' ? date : kind === 'weekly' ? week : kind === 'monthly' ? month : 'season';
+    const period = kind === 'daily' || kind === 'birthday' ? date : kind === 'weekly' || kind === 'ultimate' ? week : kind === 'monthly' ? month : 'season';
     entry.kind = kind;
-    entry.key = `${season.id}:${kind}:${period}:${scope}:${gender}`;
+    entry.key = `${season.id}:${kind}:${period}:${kind === 'ultimate' ? 'global' : scope}:${gender}`;
     if (status.submitted.includes(entry.key)) throw new ActingError('ACTING_DUPLICATE', 'Ya guardaste tu selección para esta categoría.', 409);
     const cap = Math.min(pool.length, actingCap(scope, gender, kind));
     const reserve = kind === 'weekly' ? discoveryCap(cap) : 0;

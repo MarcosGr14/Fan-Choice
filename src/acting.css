@@ -286,7 +286,11 @@
 .acting-gender-tabs .category-tab { min-height:48px; padding-inline:8px; font-size:clamp(.96rem,3.55cqw,1.6rem); }
 .acting-country-tabs .acting-secondary { border-radius:10px; padding-inline:11px; }
 .acting-periodic { display:grid; gap:15px; }
-.acting .acting-period-modes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.acting .acting-period-modes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@container (max-width:560px) {
+  .acting .acting-period-modes { grid-template-columns:1fr; }
+  .acting .acting-period-modes button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:48px; padding:10px 12px; }
+}
 .acting .acting-period h2 { margin:6px 0; }
 .acting .acting-period .periodic-clock { flex-wrap:wrap; justify-content:flex-start; gap:10px; }
 .acting-period .periodic-clock>span { white-space:nowrap; font-size:inherit; }
