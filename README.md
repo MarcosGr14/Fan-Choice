@@ -101,7 +101,15 @@ Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cup
 
 En un cupo de una sola plaza se dan los puntos del primer puesto. Las posiciones intermedias se reparten con valores enteros según el cupo. La escala se aplica a los votos nuevos. El Mega Voto reserva plazas de Descubrimiento para intérpretes con menos votos. Los favoritos de apertura pueden elegirse sin límite durante los primeros siete días. Una tirada de dado diaria cubre los cuatro países. Dos actores y dos actrices por país reciben 15 puntos cada uno, por elección o por sorteo según el resultado. Los cumpleaños suman 50 puntos automáticos, según la hora local del país.
 
-**Vistos** permite a ambas cuentas agregar obras al catálogo compartido y registrar cada película o temporada terminada una vez por cuenta. Para esta edición cuentan los estrenos de películas y los episodios finales del 1 de octubre de 2026 al 31 de octubre de 2027. Cada intérprete inscrito del reparto recibe 50 puntos. Si compite más de uno, puedes dar 25 puntos extra a tu favorito, para un total de 75. Esta escala también se aplica a las obras ya registradas en la temporada activa.
+**Vistos** permite agregar películas y temporadas de cualquier año al catálogo compartido. Cada cuenta confirma cuándo terminó la obra, una sola vez por película o temporada. En esta edición cuentan las visualizaciones terminadas entre el 1 de octubre de 2026 y el 31 de octubre de 2027, ambos incluidos. Si hay varios intérpretes en competición, puedes elegir un favorito.
+
+| Modalidad | Por intérprete | Total del favorito |
+|---|---:|---:|
+| Normal, de cualquier año | 50 | 75 |
+| Estreno reciente, hasta 30 días después del estreno o episodio final | 70 | 105 |
+| En emisión, con seguimiento semanal y hasta 7 días después del final | 80 | 120 |
+
+Las bonificaciones son excluyentes y requieren que el estreno de la película o el último episodio esté dentro de la temporada. Cada cuenta puede completar una vez los registros anteriores de la temporada activa desde **Mi historial**. Se conserva el favorito y se acredita solo la diferencia el día del ajuste. Los perfiles de Actuación resumen obras distintas, visualizaciones, favoritos, estrenos recientes, emisiones y puntos de ambas cuentas.
 
 ### Actividades semanales de Actuación
 

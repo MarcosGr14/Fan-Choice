@@ -167,7 +167,7 @@ async function actingParticipation(store: LeagueStore, actor: ActingPerson, now:
       const sources = [...data.breakdownThrough(date)].map(([kind, points]) => ({ label: actingLabels[kind], points }));
       return { points: sources.reduce((total, item) => total + item.points, 0), sources };
     };
-    return { league: 'acting', current: data.active ? makeSeason(data.active, data.ranking) : null,
+    return { league: 'acting', watchStats: data.watchStats, current: data.active ? makeSeason(data.active, data.ranking) : null,
       history: data.archived.flatMap(({ season, ranking }) => makeSeason(season, ranking) ?? []),
       ...(data.active ? weeklyProfile(now, actingPeriods(new Date(data.active.startedAt)).date, snapshot) : emptyWeekly),
       breakdown: snapshot(actingPeriods(now).date).sources };

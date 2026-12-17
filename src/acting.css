@@ -394,3 +394,18 @@
 }
 @keyframes acting-reel-in { from { opacity:.4; transform:translateX(10px); } to { opacity:1; transform:translateX(0); } }
 @keyframes acting-reel-sparks { from { opacity:.8; transform:translateY(6px); } to { opacity:0; transform:translateY(-7px); } }
+
+/* Vistos */
+.watch-panel,.watch-modes { display:grid; gap:14px; width:100%; min-width:0; }
+.watch-panel { border-block:1px solid var(--line); padding-block:20px; overflow-wrap:anywhere; }
+.watch-panel button { justify-self:start; }
+.watch-modes { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.watch-modes label { display:grid; align-content:start; gap:6px; border:1px solid var(--line); padding:14px; border-radius:14px; cursor:pointer; font-weight:650; }
+.watch-modes label:has(:checked) { border-color:var(--green); background:color-mix(in srgb,var(--volt) 10%,var(--panel)); }
+.watch-modes label[aria-disabled=true],.watch-modes small { color:var(--muted); font-weight:450; }
+.watch-modes label[aria-disabled=true] { cursor:default; }
+.watch-panel input { accent-color:var(--green); }
+.watch-line { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--line); }
+.watch-line b { color:var(--green); font-size:.86rem; }
+button.watch-line { width:100%; text-align:left; }
+button.watch-line:hover { text-decoration:underline; }

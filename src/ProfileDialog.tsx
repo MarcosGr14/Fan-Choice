@@ -29,6 +29,17 @@ function Participation({ section }: { section: ProfileParticipation }) {
         )}</dl>}
       </> : <p>{section.unavailable ? 'Las estadísticas de esta liga todavía no están disponibles.' : 'Sin resultado en la temporada activa.'}</p>}
     </section>
+    {section.watchStats && current && <section aria-label="Vistos">
+      <h3>Vistos · Temporada actual</h3>
+      <dl className="profile-week-sources">
+        <div><dt>Obras distintas</dt><dd>{section.watchStats.works}</dd></div>
+        <div><dt>Visualizaciones de ambas cuentas</dt><dd>{section.watchStats.views}</dd></div>
+        <div><dt>Veces elegido como favorito</dt><dd>{section.watchStats.favorites}</dd></div>
+        <div><dt>En emisión</dt><dd>{section.watchStats.air}</dd></div>
+        <div><dt>Estrenos recientes</dt><dd>{section.watchStats.fresh}</dd></div>
+        <div><dt>Puntos por Vistos</dt><dd>{number.format(section.watchStats.points)}</dd></div>
+      </dl>
+    </section>}
     {!!weeks.length && <section aria-label="Evolución semanal">
       <h3>Evolución semanal</h3>
       {comparison && <p>{delta === 0 ? `Igual que hace dos semanas: ${number.format(comparison.points)} puntos.` :

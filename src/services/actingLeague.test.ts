@@ -198,7 +198,7 @@ export async function runActingTests() {
 
   const movie = { title: 'Obra de prueba', countedOn: '2026-10-01', country: 'KR', season: null,
     cast: korea.slice(0, 4), source: 'https://example.test/cast' };
-  for (const countedOn of ['2026-09-30', '2027-11-01', '2027-02-30', '2026-2-01']) {
+  for (const countedOn of ['1887-09-30', '2201-11-01', '2027-02-30', '2026-2-01']) {
     await assert.rejects(addActingWork(session, { ...movie, countedOn }), { code: 'ACTING_WATCH_WINDOW' });
   }
   const { id } = await addActingWork(session, movie);
@@ -208,10 +208,16 @@ export async function runActingTests() {
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, completed: false }), { code: 'ACTING_WATCH_INCOMPLETE' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, favoriteId: korea[4] }), { code: 'ACTING_WATCH_FAVORITE' });
   await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, workId: upcoming.id }), { code: 'ACTING_WATCH_NOT_RELEASED' });
-  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, workId: 'hidden-love-s1' }), { code: 'ACTING_WATCH_WINDOW' });
+  const older = await addActingWork(session, { ...movie, title: 'Clásico', countedOn: '1997-03-06' });
+  for (const watchedOn of ['2026-09-30', '2026-12-08', '2026-11-31', '2027-11-01']) {
+    await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, watchedOn, workId: older.id }), { code: 'ACTING_WATCH_WINDOW' });
+  }
+  await assert.rejects(submitActing(session, 'one', undefined, date, { ...watch, mode: 'fresh', workId: older.id }), { code: 'ACTING_WATCH_WINDOW' });
+  await submitActing(session, 'archive', undefined, date, { ...watch, workId: older.id, watchedOn: '2026-10-01' });
+  await submitActing(session, 'archive', undefined, date, { ...watch, favoriteId: undefined, workId: 'hidden-love-s1' });
   const savedWatch = await submitActing(session, 'one', undefined, date, watch);
   assert(savedWatch.watched.includes(id));
-  assert.deepEqual((await session.load()).entries.find(entry => entry.kind === 'watch')?.awards,
+  assert.deepEqual((await session.load()).entries.find(entry => entry.key === 'watch:' + id)?.awards,
     movie.cast.map(personId => ({ id: personId, points: personId === korea[1] ? 75 : 50 })));
   await submitActing(session, 'two', undefined, date, { ...watch, favoriteId: undefined });
   await assert.rejects(submitActing(session, 'one', undefined, date, watch), { code: 'ACTING_DUPLICATE' });
@@ -235,6 +241,30 @@ export async function runActingTests() {
   const legacyClosure = await actingClosure(legacyWatch, date, 'demo');
   await legacyWatch.advance('Segunda temporada', date, legacyClosure);
   assert.equal((await actingOverview(legacyWatch, date, 'demo')).ranking.find(award => award.id === korea[1])?.points, 75);
+
+  const views = createActingDemo(new Date('2026-12-01T05:00:00Z'));
+  const weeklySeries = await addActingWork(views, { ...movie, season: 1, weeklyRelease: true, countedOn: '2026-11-01' });
+  const batch = await addActingWork(views, { ...movie, season: 2, weeklyRelease: false, countedOn: '2026-11-01' });
+  const air = { ...watch, workId: weeklySeries.id, mode: 'air', watchedOn: '2026-11-08', followedWeekly: true };
+  for (const change of [{ watchedOn: '2026-11-09' }, { watchedOn: '2026-10-31' }, { mode: 'fake' },
+    { workId: batch.id }, { followedWeekly: false }, { mode: 'fresh', watchedOn: '2026-12-02' }]) {
+    await assert.rejects(submitActing(views, 'two', undefined, date, { ...air, ...change }));
+  }
+  await views.save({ participantId: 'one', key: 'watch:' + weeklySeries.id, seasonId: 'demo', day: '2026-12-06',
+    kind: 'watch', dice: null, awards: [{ id: korea[0], points: 3 }, { id: korea[1], points: 7 }] });
+  const upgrade = { ...air, kind: 'watch-update', favoriteId: undefined };
+  await assert.rejects(submitActing(views, 'two', undefined, date, upgrade));
+  await assert.rejects(submitActing(views, 'one', undefined, date, { ...upgrade, favoriteId: korea[0] }));
+  const updated = await submitActing(views, 'one', undefined, date, upgrade);
+  assert.equal(updated.views.length, 1);
+  assert.equal(updated.views[0].editable, false);
+  await assert.rejects(submitActing(views, 'one', undefined, date, upgrade), { code: 'ACTING_DUPLICATE' });
+  await submitActing(views, 'two', undefined, date, { ...air, mode: 'fresh', watchedOn: '2026-12-01' });
+  const stats = await actingProfileData(views, korea[1], date);
+  assert.deepEqual(stats.watchStats, { works: 1, views: 2, favorites: 2, fresh: 1, air: 1, points: 225 });
+  assert.equal(stats.breakdownThrough('2026-12-06').get('watch'), 75);
+  assert.equal((await actingProfileData(views, korea[0], date)).watchStats.points, 150);
+  assert.equal((await actingProfileData(views, korea[2], date)).watchStats.points, 70);
 
   const gamesSession = createActingDemo(new Date('2026-12-01T05:00:00Z'));
   const gameDay = new Date('2026-12-14T12:00:00Z');

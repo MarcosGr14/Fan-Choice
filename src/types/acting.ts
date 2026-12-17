@@ -70,7 +70,7 @@ export function actingWatchInWindow(date: string | null): date is string {
 
 export type ActingWork = {
   id: string; title: string; year: number; country: ActingCountry;
-  season: number | null; cast: string[]; source: string; countedOn: string | null;
+  season: number | null; cast: string[]; source: string; weeklyRelease?: boolean | null; countedOn: string | null;
 };
 export type ActingSeason = { id: string; name: string; startedAt: string; closedAt: string | null };
 export type ActingAward = { id: string; points: number };
@@ -97,7 +97,7 @@ export type ActingOverview = {
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
   openingRounds: { id: string; ids: string[] }[];
-  submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; dice: ActingDice | null;
+  submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; views: import('./watch').WatchRecord[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
   activities: ActingActivityStatus | null;
 };
@@ -107,4 +107,4 @@ export type ActingAction = {
   | { kind: 'new-opening'; batch: string; ids: string[] }
   | { kind: 'roll' }
   | { kind: 'claim'; ids: string[] }
-  | { kind: 'watch'; workId: string; completed: true; favoriteId?: string };
+  | { kind: 'watch' | 'watch-update'; watchedOn: string; mode: import('./watch').WatchMode; followedWeekly?: boolean; workId: string; completed: true; favoriteId?: string };

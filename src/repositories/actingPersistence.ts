@@ -7,6 +7,7 @@ export type ActingCatalogPerson = ActingPerson & { birthday: string };
 
 export type ActingEntry = {
   participantId: string; key: string; seasonId: string; kind: ActingKind;
+  watchedOn?: string | null; mode?: import('../types/watch').WatchMode | null;
   day: string; awards: ActingAward[]; dice: ActingDice | null;
 };
 
@@ -49,7 +50,7 @@ const seasonsSql = `SELECT id, name, started_at::text AS "startedAt",
         closed_at::text AS "closedAt" FROM public.acting_seasons ORDER BY started_at DESC`;
 const participantsSql = `SELECT id, name, country, category, birthday::text, portrait,
         portrait_source AS "portraitSource", joined_at AS "joinedAt" FROM public.acting_participants ORDER BY joined_at,id`;
-const worksSql = `SELECT id,title,year,country,season,cast_ids AS "cast",source,
+const worksSql = `SELECT id,title,year,country,season,weekly_release AS "weeklyRelease",cast_ids AS "cast",source,
         to_jsonb(work)->>'counted_on' AS "countedOn" FROM public.acting_works AS work ORDER BY title,id`;
 
 export type ActingRead = { participantId: string; since: string } | { participantId?: never; since?: never };
@@ -76,7 +77,7 @@ export async function readActiveActing(pool: Pool, options: ActingRead): Promise
       ${personal ? "'[]'::json" : `(SELECT coalesce(json_agg(w), '[]'::json) FROM (${worksSql}) w)`} AS works,
       (SELECT coalesce(json_agg(e), '[]'::json) FROM (
         SELECT participant_id AS "participantId", entry_key AS key, season_id AS "seasonId",
-               kind, day::text, awards, ${personal ? "CASE WHEN participant_id=$2 THEN dice END" : "NULL"} AS dice
+               kind, day::text, watched_on::text AS "watchedOn", watch_mode AS mode, awards, ${personal ? "CASE WHEN participant_id=$2 THEN dice END" : "NULL"} AS dice
         FROM public.acting_entries
         WHERE season_id = (SELECT id FROM active)
           ${personal ? "OR day >= $3 OR (participant_id=$2 AND kind='watch')" : ""}
@@ -103,7 +104,7 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
       const { rows: seasons } = await db.query<ActingSeason>(seasonsSql);
       const selected = seasonId ?? seasons.find(season => !season.closedAt)?.id ?? null;
       const { rows: entries } = await db.query<ActingEntry>(`SELECT participant_id AS "participantId", entry_key AS key,
-        season_id AS "seasonId", kind, day::text, awards, dice FROM public.acting_entries
+        season_id AS "seasonId", kind, day::text, watched_on::text AS "watchedOn", watch_mode AS mode, awards, dice FROM public.acting_entries
         WHERE season_id = $1 OR day >= $2 OR (participant_id = $3 AND kind = 'watch')`,
         [selected, since ?? null, participantId ?? null]);
       const frozenRanking = seasonId && seasons.some(season => season.id === seasonId && season.closedAt) ?
@@ -188,13 +189,13 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
       return rows;
     },
     async addWork(work) {
-      await db.query(`INSERT INTO public.acting_works (id,title,year,country,season,cast_ids,source,counted_on)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [work.id,work.title,work.year,work.country,work.season,work.cast,work.source,work.countedOn]);
+      await db.query(`INSERT INTO public.acting_works (id,title,year,country,season,cast_ids,source,counted_on,weekly_release)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [work.id,work.title,work.year,work.country,work.season,work.cast,work.source,work.countedOn,work.weeklyRelease]);
     },
     async save(entry) {
       await db.query(`INSERT INTO public.acting_entries
-        (participant_id, entry_key, season_id, kind, day, awards, dice) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [entry.participantId, entry.key, entry.seasonId, entry.kind, entry.day, JSON.stringify(entry.awards), entry.dice]);
+        (participant_id, entry_key, season_id, kind, day, awards, dice, watched_on, watch_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [entry.participantId, entry.key, entry.seasonId, entry.kind, entry.day, JSON.stringify(entry.awards), entry.dice, entry.watchedOn, entry.mode]);
     },
     async claim(entry) {
       await db.query(`UPDATE public.acting_entries SET awards=$3, dice=$4

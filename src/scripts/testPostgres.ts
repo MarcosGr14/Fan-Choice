@@ -70,6 +70,9 @@ try {
   check((await request('/acting')).data.available === false, 'Acting safe pending state before migration');
   await pool.query(actingMigration);
   await pool.query(actingMigration);
+  const modesMigration = await readFile('db/migrations/022_acting_watch_modes.sql', 'utf8');
+  await pool.query(modesMigration);
+  await pool.query(modesMigration);
   check((await pool.query('SELECT count(*)::int AS count FROM acting_seasons')).rows[0].count === 1, 'Idempotent acting migration');
   check((await request('/acting')).data.available === true, 'Acting overview works before the Vistos migration');
   const watchMigration = await readFile('db/migrations/015_acting_watch_dates.sql', 'utf8');
@@ -122,7 +125,7 @@ try {
   } else {
     check(roll?.awards.length === 16, 'Acting dice stores all randomized recipients');
   }
-  const movie = { title: 'Local Acting Test', countedOn: '2026-10-01', country: 'KR', season: null, cast: ['kr-m-001', 'kr-m-002'], source: 'https://example.test/credits' };
+  const movie = { title: 'Local Acting Test', countedOn: today(), country: 'KR', season: null, cast: ['kr-m-001', 'kr-m-002'], source: 'https://example.test/credits' };
   check((await request('/acting/works', 'POST', movie)).status === 401, 'Adding a work requires a session');
   const added = await request('/acting/works', 'POST', movie, actingAuth);
   check(added.status === 201, 'A participant can add a work');
@@ -144,6 +147,14 @@ try {
     beforeLegacy.ranking.find(award => award.id === id)!.points;
   check(legacyDelta('kr-m-001') === 50 && legacyDelta('kr-m-002') === 75, 'Existing Vistos entries use the new scale once');
   check((await request('/acting', 'POST', watched, admin.data.token)).status === 409, 'An existing Vistos record still blocks a duplicate');
+  const updateWatch = { ...watched, kind: 'watch-update', favoriteId: undefined, mode: 'fresh', watchedOn: today() };
+  const adjustments = await Promise.all([1, 2].map(() => request('/acting', 'POST', updateWatch, admin.data.token)));
+  check(adjustments.map(r => r.status).sort().join() === '200,409', 'A legacy view can be completed exactly once');
+  const extra = await pool.query("SELECT awards,watch_mode FROM acting_entries WHERE entry_key LIKE 'watch-extra:%'");
+  check(extra.rowCount === 1 && extra.rows[0].watch_mode === 'fresh' && extra.rows[0].awards[1].points === 30,
+    'Legacy favorite receives the difference only');
+  const watchStats = (await request('/profiles/acting/kr-m-002')).data.participations.find((p: any) => p.league === 'acting').watchStats;
+  check(watchStats.views === 2 && watchStats.favorites === 2 && watchStats.works === 1 && watchStats.points === 180, 'Profile totals combine views and adjustment');
   const candidate = { name: 'Intérprete de prueba', birthday: '1990-05-01', country: 'JP', category: 'female' };
   check((await request('/admin/acting/participants', 'POST', candidate, admin.data.token)).status === 503,
     'The acting catalog works before the optional admin migration');
@@ -266,7 +277,8 @@ try {
   const newGamesMigration = await readFile('db/migrations/020_duels_for_idols_and_acting.sql', 'utf8');
   await pool.query(newGamesMigration);
   await pool.query(newGamesMigration);
-  const doubleRoundDate = new Date('2026-12-14T16:00:00Z');
+  // The temporary music season starts yesterday, even on later test runs.
+  const doubleRoundDate = new Date(Math.max(Date.now(), Date.parse('2026-12-14T16:00:00Z')));
   const { weeklyGame } = await import('../services/weeklyGames');
   for (const league of ['acting-duels', 'idol-duels'] as const) {
     const account = member.data.user.id;
@@ -297,7 +309,7 @@ try {
   await pool.query(bingoMigration);
   check((await request('/bingo/acting', 'POST', {})).status === 401, 'Bingo requires authentication');
   const { wednesdayBingo } = await import('../services/bingo');
-  const bingoDay = new Date('2026-12-16T16:00:00Z');
+  const bingoDay = new Date(Math.max(Date.now(), Date.parse('2026-12-16T16:00:00Z')));
   const bingoPlayer = member.data.user.id;
   const openBingo = (account: string, payload = {}) => leagueStore.withActing(true, session =>
     wednesdayBingo(session, 'acting', account, bingoDay, payload));

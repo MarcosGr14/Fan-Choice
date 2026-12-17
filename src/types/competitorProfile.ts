@@ -8,6 +8,7 @@ export type ProfileWeek = { from: string; through: string; points: number; sourc
 
 export type ProfileParticipation = {
   league: ProfileLeague;
+  watchStats?: { works: number; views: number; favorites: number; air: number; fresh: number; points: number };
   current: ProfileSeason | null;
   breakdown: PointSource[];
   history: ProfileSeason[];
