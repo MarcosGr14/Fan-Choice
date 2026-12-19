@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { createActingDemo } from '../repositories/actingPersistence';
 import { actingCaps, actingDiceScopes, actingVotePoints, discoveryCap, type ActingAward } from '../types/acting';
 import { selectWeeklyHighlights } from './highlightSelection';
-import { actingProfilePeriods, actingClosure, actingOverview, actingPeriods, actingProfileData, actingStatus, addActingWork, submitActing } from './actingLeague';
+import { actingRoster, addActingParticipant, actingProfilePeriods, actingClosure, actingOverview, actingPeriods, actingProfileData, actingStatus, addActingWork, submitActing } from './actingLeague';
 
 export async function runActingTests() {
   const date = new Date('2026-12-07T05:30:00Z');
@@ -14,6 +14,18 @@ export async function runActingTests() {
   assert.equal(new Set(overview.people.map(person => person.id)).size, 230);
   assert.equal(new Set(overview.people.map(person => person.portrait)).size, 230);
   assert(overview.people.every(person => person.portrait && existsSync('public' + person.portrait)));
+  const addedCatalog = createActingDemo(date);
+  const { id: sakumaId } = await addActingParticipant(addedCatalog, {
+    name: 'Daisuke Sakuma', country: 'JP', category: 'male', birthday: '1992-07-05',
+  }, date);
+  const addedOverview = await actingOverview(addedCatalog, date);
+  for (const roster of [addedOverview.people, await actingRoster(addedCatalog)]) {
+    const matches = roster.filter(person => person.id === sakumaId);
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].portrait, '/acting/portraits/daisuke-sakuma.webp');
+    assert(existsSync('public' + matches[0].portrait));
+    assert(matches[0].portraitSource?.includes('1002078'));
+  }
   const leeJooMyung = overview.people.find(person => person.id === 'kr-m-026');
   assert.deepEqual(leeJooMyung && { name: leeJooMyung.name, category: leeJooMyung.category },
     { name: 'Lee Joo-myung', category: 'female' });

@@ -10,8 +10,16 @@ import { actingActivityPoints, actingVotePoints, actingCap, actingCountries, act
 
 const builtInPeople = catalog as ActingCatalogPerson[];
 
+function rosterWithPortraits(additions: ActingCatalogPerson[]) {
+  return [...builtInPeople, ...additions.map(person => {
+    if (person.id !== 'actor-ca00e100512cfe1e8d1f4919' || person.portrait) return person;
+    return { ...person, portrait: '/acting/portraits/daisuke-sakuma.webp',
+      portraitSource: 'https://mentrecording.jp/snowman/profile/detail.php?id=1002078' };
+  })];
+}
+
 export async function actingRoster(session: ActingSession) {
-  return [...builtInPeople, ...await session.participants()];
+  return rosterWithPortraits(await session.participants());
 }
 
 function admittedBy(person: ActingPerson, instant: Date) {
@@ -280,7 +288,7 @@ export async function actingOverview(session: ActingSession, now: Date, seasonId
 }
 
 export function overviewFromSnapshot(snapshot: ActingSnapshot, now: Date, seasonId?: string): ActingOverview {
-  const people = [...builtInPeople, ...snapshot.participants];
+  const people = rosterWithPortraits(snapshot.participants);
   const { seasons, entries, frozenRanking } = snapshot;
   const season = (seasonId ? seasons.find(candidate => candidate.id === seasonId) : seasons.find(candidate => !candidate.closedAt)) ?? null;
   const ranking = frozenRanking ?? (season ? actingRanking(people, entries, season, now) : []);
@@ -344,7 +352,7 @@ export async function actingStatus(session: ActingSession, participant: string, 
 
 export function statusFromSnapshot(snapshot: ActingSnapshot, participant: string, birthday: string | undefined, now: Date) {
   const periods = actingPeriods(now);
-  const people = [...builtInPeople, ...snapshot.participants];
+  const people = rosterWithPortraits(snapshot.participants);
   const { seasons, entries } = snapshot;
   return currentStatus(people, seasons.find(season => !season.closedAt), entries, participant, birthday, periods, now);
 }
