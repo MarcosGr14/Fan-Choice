@@ -30,7 +30,7 @@ const actingGames = [
 ] as const;
 const actingNavigation = ['home', 'ranking', 'daily', 'periodic', 'watch', 'match', 'dice'] as const;
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', ultimate: 'Ultimate Voto', monthly: 'Fav Mensual',
-  opening: 'Favoritos de apertura', birthday: 'Voto de cumpleaños' };
+  opening: 'Favoritos de apertura', holiday: 'Regalo festivo', birthday: 'Voto de cumpleaños' };
 const activityNames = { 'country-discovery': 'Descubrimiento por país', prediction: 'Predicción semanal' } as const;
 const genders = { male: 'Actores', female: 'Actrices', all: 'Todos' };
 const rankViews = { split: 'Por categoría', male: 'Actores', female: 'Actrices', all: 'Mixto' } as const;
@@ -136,6 +136,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const mutating = useRef(false);
   const [country, setCountry] = useState<ActingCountry>('KR');
   const [category, setCategory] = useState<ActingCategory>('male');
+  const [holidayRollDate, setHolidayRollDate] = useState('');
   const [diceScopeIndex, setDiceScopeIndex] = useState(0);
   const [animateDice, setAnimateDice] = useState(false);
   const [expandedRank, setExpandedRank] = useState<Partial<Record<ActingCategory | 'all', boolean>>>({});
@@ -222,7 +223,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   function resetSelection() {
     setLocalSelection([]); setQuery(''); setDiscover(false); setNotice(''); setError(undefined);
   }
-  function navigate(next: Section, kind?: ActingBallot) {
+  function navigate(next: Section, kind?: ActingBallot, festiveRoll = false) {
     if (busy) return;
     resetSelection();
     if (matchRankingDirty.current) {
@@ -230,6 +231,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       setReload(value => value + 1);
     }
     setSection(next);
+    setHolidayRollDate(festiveRoll && mine ? mine.date : '');
     setArchive('');
     setDiceScopeIndex(0);
     setAnimateDice(false);
@@ -244,7 +246,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     setError(undefined);
     try {
       const status = await request<ActingStatus>('/acting', { ...body, expected: `${mine?.seasonId}:${mine?.date}` });
-      if (('country' in body || body.kind === 'ultimate') && status.submitted.includes(ballotKey)) {
+      if (('country' in body || body.kind === 'ultimate' || body.kind === 'holiday') && status.submitted.includes(ballotKey)) {
         mainDraft.set([]);
         discoveryDraft.set([]);
       }
@@ -254,7 +256,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       }
       if (body.kind === 'claim') diceDraft.set([]);
       setMine(status);
-      if (body.kind === 'roll' && status.dice) setAnimateDice(true);
+      if (body.kind === 'roll' && (body.festive ? status.holidayDice : status.dice)) setAnimateDice(true);
       resetSelection();
       setNotice(success);
       setReload(value => value + 1);
@@ -316,23 +318,27 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   }
 
   const activeSeason = overview?.seasons.find(season => !season.closedAt);
-  const globalVote = ballot === 'ultimate';
+  const holiday = mine?.holiday;
+  const gift = holiday?.kind === 'gift';
+  const festive = holiday?.kind === 'roll' && holidayRollDate === mine?.date;
+  const dice = festive ? mine?.holidayDice : mine?.dice;
+  const globalVote = ballot === 'ultimate' || ballot === 'holiday';
   const ballotScope = globalVote ? 'global' : country;
   const pool = overview?.people.filter(person => (globalVote || person.country === country) && person.category === category &&
     (ballot !== 'opening' || !person.joinedAt || (activeSeason && Date.parse(person.joinedAt) <= Date.parse(activeSeason.startedAt)))) ?? [];
   const entered = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
   const matches = (value: string) => entered(value).includes(entered(query.trim()));
-  const cap = Math.min(pool.length, actingCap(country, category, ballot));
+  const cap = Math.min(pool.length, actingCap(country, category, ballot, holiday));
   const reserve = ballot === 'weekly' ? discoveryCap(cap) : 0;
-  const period = ballot === 'daily' || ballot === 'birthday' ? mine?.date : ballot === 'weekly' || globalVote ? mine?.week : ballot === 'monthly' ? mine?.month : 'season';
+  const period = ballot === 'daily' || ballot === 'birthday' || ballot === 'holiday' ? mine?.date : ballot === 'weekly' || globalVote ? mine?.week : ballot === 'monthly' ? mine?.month : 'season';
   const ballotKey = `${mine?.seasonId}:${ballot}:${period}:${ballotScope}:${category}`;
   const inBallot = section === 'daily' || section === 'periodic';
   const draftKey = (slot: string) => inBallot
     ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', ballot, period, ballotScope, category, slot) : null;
   const mainDraft = useBallotDraft(draftKey('main'));
   const discoveryDraft = useBallotDraft(draftKey('discovery'));
-  const diceDraft = useBallotDraft(section === 'dice' && mine?.dice?.pending
-    ? ballotDraftKey(user?.id, mine.seasonId, 'acting-luck', mine.date) : null);
+  const diceDraft = useBallotDraft(section === 'dice' && mine && dice?.pending
+    ? ballotDraftKey(user?.id, mine.seasonId, festive ? 'acting-holiday-luck' : 'acting-luck', mine.date) : null);
   const openingRound = user && !archive ? mine?.openingRounds?.[0] : undefined;
   const intakeDraft = useBallotDraft(openingRound
     ? ballotDraftKey(user?.id, mine?.seasonId, 'acting', 'new-opening', openingRound.id) : null);
@@ -346,14 +352,13 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const setSelected = inBallot ? mainDraft.set : section === 'dice' ? diceDraft.set : setLocalSelection;
   const setExtra = discoveryDraft.set;
   const saved = mine?.submitted.includes(ballotKey);
-  const voteOpen = mine && (ballot !== 'opening' || mine.opening) && (ballot !== 'birthday' || mine.birthday);
-  const dice = mine?.dice;
+  const voteOpen = mine && (ballot !== 'opening' || mine.opening) && (ballot !== 'birthday' || mine.birthday) && (ballot !== 'holiday' || gift);
   const diceScopes = dice ? actingDiceScopes(dice) : [];
   const diceScope = diceScopes[diceScopeIndex] ?? diceScopes[0];
   const belongsTo = (id: string, scope: { country: ActingCountry; category: ActingCategory }) =>
     people.get(id)?.country === scope.country && people.get(id)?.category === scope.category;
   const diceSelected = diceScope ? selected.filter(id => belongsTo(id, diceScope)) : [];
-  const dicePool = diceScope && dice && mine ? actingDicePool(overview?.people ?? [], diceScope, mine.diceExcluded, 'scopes' in dice) : [];
+  const dicePool = diceScope && dice && mine ? actingDicePool(overview?.people ?? [], diceScope, festive ? [] : mine.diceExcluded, 'scopes' in dice) : [];
   const archivedSeasons = overview?.seasons.filter(season => season.closedAt) ?? [];
   const seasonNumber = activeSeason ? String(archivedSeasons.length + 1).padStart(2, '0') : '';
   const diceQuota = diceScopes.reduce((sum, scope) => sum + scope.quota, 0);
@@ -382,7 +387,6 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const otherButton = 'acting-secondary';
   const seasonLinks = [
     ...(mine?.opening ? [{ title: labels.opening, text: 'Elige a tus favoritos de la temporada.', icon: Heart, open: () => navigate('daily', 'opening') }] : []),
-    ...(mine?.birthday ? [{ title: labels.birthday, text: 'Reparte tus puntos de cumpleaños.', icon: Cake, open: () => navigate('daily', 'birthday') }] : []),
     { title: sections.periodic, text: 'Mega Voto, Ultimate Voto y favorito del mes.', icon: Trophy, open: () => navigate('periodic') },
     { title: sections.dice, text: 'Una tirada para repartir puntos.', icon: Dices, open: () => navigate('dice') },
     { title: sections.activities, text: 'Apoya a un intérprete y pronostica quién subirá más puestos.', icon: Globe2, open: () => navigate('activities') },
@@ -419,7 +423,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         className={`category-tab${category === gender ? ' is-active' : ''}`} aria-pressed={category === gender} disabled={busy}
         onClick={() => { if (category !== gender) { resetSelection(); setCategory(gender); } }}>{gender === 'male' ? 'Hombres' : 'Mujeres'}</button>)}
     </div>
-    {globalVote ? <p>Top 10 global · Elige hasta 10 personas por categoría, sin cupos por país.</p> :
+    {ballot === 'holiday' ? null : globalVote ? <p>Top 10 global · Elige hasta 10 personas por categoría, sin cupos por país.</p> :
     <div className="acting-country-tabs" role="group" aria-label="País">
       {countries.map(([id, name]) => <button type="button" key={id} className={otherButton} aria-pressed={country === id}
         disabled={busy} onClick={() => { if (country !== id) { resetSelection(); setCountry(id); } }}>{name}</button>)}
@@ -439,7 +443,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   }
   const searchPeople = <Field label="Buscar por nombre"><input className="league-field" type="search" value={query} onChange={event => setQuery(event.target.value)} /></Field>;
   function votePoints(rank: number) {
-    return actingVotePoints(ballot, rank, cap - reserve);
+    return actingVotePoints(ballot, rank, cap - reserve, holiday);
   }
 
   const gamesActive = section === 'match' || section === 'duels' || section === 'activities' || section === 'bingo';
@@ -458,6 +462,22 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     {loading && !overview && <LoadingSkeleton />}
     {overview?.available === false && <section className="league-panel acting-section"><h1>Actuación</h1><p>La liga está pendiente de activación.</p></section>}
     {overview?.available && <>
+      {section === 'home' && user && mine && !archive && <>
+        {holiday && <section className="league-panel special-event-card">
+          <div className="event-heading"><h2>{holiday.title}</h2><strong>+{holiday.points} pts por persona</strong></div>
+          <p>{gift ? holiday.maxPerCategory ? 'Elige hasta 10 actores y 10 actrices de cualquier país.' : 'Elige tantos actores y actrices como quieras.' :
+            'Una tirada extra para dos actores y dos actrices por país.'} Hasta las 23:59 de Panamá.</p>
+          <button type="button" className={actionButton} disabled={busy}
+            onClick={() => gift ? navigate('daily', 'holiday') : navigate('dice', undefined, true)}>
+            {gift ? 'Ver regalo' : 'Ver tirada especial'}
+          </button>
+        </section>}
+        {mine.birthday && <section className="league-panel special-event-card">
+          <div className="event-heading"><h2>¡Feliz cumpleaños!</h2><strong>+50 pts por persona</strong></div>
+          <p>Hoy puedes apoyar a tantas personas como quieras en cada país hasta las 23:59 de Panamá.</p>
+          <button type="button" className={actionButton} disabled={busy} onClick={() => navigate('daily', 'birthday')}>{labels.birthday}</button>
+        </section>}
+      </>}
       {celebrations.length > 0 && <details className="league-panel event-celebrations">
         <summary><Cake size={19} aria-hidden="true"/> Celebraciones de hoy <span>{celebrations.length}</span></summary>
         {celebrationList(celebrations)}
@@ -613,18 +633,18 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         {mine && <ActingPeriod kind={ballot === 'monthly' || ballot === 'ultimate' ? ballot : 'weekly'} week={mine.week} month={mine.month} cap={cap} reserve={reserve}/>}
       </section>}
       {(section === 'daily' || section === 'periodic') && <section className="league-panel acting-section acting-vote-panel">
-        {section === 'daily' && <h1>{labels[ballot]}</h1>}
-        {section === 'daily' && (mine?.opening || mine?.birthday) && <div className="acting-actions">
-          {(['daily', ...(mine.opening ? ['opening'] : []), ...(mine.birthday ? ['birthday'] : [])] as ActingBallot[])
+        {section === 'daily' && <h1>{ballot === 'holiday' && gift ? holiday.title : labels[ballot]}</h1>}
+        {section === 'daily' && mine && (mine.opening || mine.birthday || gift) && <div className="acting-actions">
+          {(['daily', ...(gift ? ['holiday'] : []), ...(mine.opening ? ['opening'] : []), ...(mine.birthday ? ['birthday'] : [])] as ActingBallot[])
             .map(kind => <button key={kind} type="button" className={ballot === kind ? actionButton : otherButton}
-              disabled={busy} aria-pressed={ballot === kind} onClick={() => { resetSelection(); setBallot(kind); }}>{labels[kind]}</button>)}
+              disabled={busy} aria-pressed={ballot === kind} onClick={() => { resetSelection(); setBallot(kind); }}>{kind === 'holiday' ? holiday?.title : labels[kind]}</button>)}
         </div>}
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para votar</button> : mine && <>
           {scopes}
           {!voteOpen ? <p>Esta votación especial está cerrada.</p> : saved ? <div className="acting-saved"><h2>Voto registrado</h2><p role="status">Ya guardaste tu selección en esta categoría.</p>{awardsList(mine.ballots?.[ballotKey] ?? [])}</div> : <>
             {section === 'daily' && <p>{ballot === 'opening' ? 'Elige a todas las personas que quieras. Cada una recibe 5 puntos.' :
               `Hasta ${cap} ${cap === 1 ? 'persona' : 'personas'}.`}
-              {ballot === 'birthday' && ' Cada persona recibe 30 puntos.'}
+              {(ballot === 'birthday' || ballot === 'holiday') && ` Cada persona recibe ${votePoints(0)} puntos. Guarda una vez por categoría${ballot === 'birthday' ? ' y país' : ', sin distinción de país'}. Hasta las 23:59 de Panamá.`}
               {ballot === 'daily' && ` ${votePoints(0)} pts para el primer puesto${cap > 1 ? ` y ${votePoints(cap - 1)} para el puesto ${cap}. Cada puesto vale menos que el anterior` : ''}.`}</p>}
             <DraftNote present={Boolean(selected.length || extra.length)}
               stored={(!selected.length || mainDraft.stored) && (!extra.length || discoveryDraft.stored)}/>
@@ -637,7 +657,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
               discover ? extra : selected, discover ? reserve : cap - reserve, discover ? setExtra : setSelected,
               discover ? () => 20 : votePoints,
               <button type="button" className={actionButton} disabled={busy || loading || !selected.length && !extra.length}
-                onClick={() => void save(ballot === 'ultimate' ? { kind: ballot, category, ids: selected } :
+                onClick={() => void save(ballot === 'ultimate' || ballot === 'holiday' ? { kind: ballot, category, ids: selected } :
                   { kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
                 {busy ? 'Guardando…' : 'Guardar selección'}
               </button>)}
@@ -645,14 +665,18 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         </>}
       </section>}
       {section === 'dice' && <>
+        {holiday?.kind === 'roll' && <div className="acting-actions">
+          <button type="button" className={festive ? otherButton : actionButton} aria-pressed={!festive} disabled={busy} onClick={() => navigate('dice')}>Suerte diaria</button>
+          <button type="button" className={festive ? actionButton : otherButton} aria-pressed={festive} disabled={busy} onClick={() => navigate('dice', undefined, true)}>{holiday.title}</button>
+        </div>}
         <section className="league-panel daily-luck-intro">
-          <div><h1>Suerte diaria</h1>
+          <div><h1>{festive ? holiday.title : 'Suerte diaria'}</h1>
             <p>Con 4, 5 o 6 eliges a quién apoyar. Con 1, 2 o 3 los puntos se reparten por sorteo.</p>
-            <p>Dos actores y dos actrices por país reciben <strong>15 puntos cada uno</strong>.</p>
-            <p>Los puntos del dado priorizan participantes que tu cuenta aún no premió desde el lunes.</p>
+            <p>Dos actores y dos actrices por país reciben <strong>{festive ? holiday.points : 15} puntos cada uno</strong>.</p>
+            {festive ? <p>Esta tirada extra es independiente de la diaria. Úsala antes de medianoche en Panamá.</p> : <p>Los puntos del dado priorizan participantes que tu cuenta aún no premió desde el lunes.</p>}
             {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para tirar</button> :
               mine?.seasonId && !dice && <button type="button" className={actionButton} disabled={busy || loading}
-                onClick={() => void save({ kind: 'roll' }, 'Tu tirada quedó registrada.')}>Tirar el dado</button>}
+                onClick={() => void save({ kind: 'roll', festive }, 'Tu tirada quedó registrada.')}>Tirar el dado</button>}
           </div>
           <LuckDie face={dice?.face} animate={animateDice}/>
         </section>
@@ -670,7 +694,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             ids => setSelected(current => [...current.filter(id => !belongsTo(id, diceScope)), ...ids]))}
           <DraftNote present={selected.length > 0} stored={diceDraft.stored}/>
           <button type="button" className={actionButton} disabled={busy || loading || selected.length !== diceQuota}
-            onClick={() => void save({ kind: 'claim', ids: selected }, 'Puntos del dado guardados.')}>Confirmar puntos</button>
+            onClick={() => void save({ kind: 'claim', festive, ids: selected }, 'Puntos del dado guardados.')}>Confirmar puntos</button>
         </section>}
         {dice && !dice.pending && <section className="league-panel acting-section">
           <h2>{dice.face < 4 ? 'El sorteo repartió tus puntos' : 'Tus puntos están repartidos'}</h2>

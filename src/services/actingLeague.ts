@@ -1,3 +1,4 @@
+import { personalEvents } from './specialEvents';
 import { modes, validDay, watchBlock, watchPoints, type WatchMode, type WatchRecord } from '../types/watch';
 import { selectWeeklyHighlights } from './highlightSelection';
 import { greatestClosingClimb } from './seasonGala';
@@ -262,7 +263,8 @@ export async function actingProfileData(session: ActingSession, id: string, now:
     for (const entry of entries) {
       if (entry.seasonId !== active.id || entry.day > through) continue;
       const points = entry.awards.find(award => award.id === id)?.points ?? 0;
-      if (points) totals.set(entry.kind, (totals.get(entry.kind) ?? 0) + actingAwardPoints(entry.kind, points, active));
+      const source = entry.key.startsWith('holiday-dice:') || entry.key.includes(':holiday:') ? 'holiday' : entry.kind;
+      if (points) totals.set(source, (totals.get(source) ?? 0) + actingAwardPoints(entry.kind, points, active));
     }
     const predictionPoints = predictions.filter(result => result.won && result.id === id && result.closesAt <= +end).length * actingActivityPoints.prediction;
     if (predictionPoints) totals.set('prediction', predictionPoints);
@@ -317,7 +319,9 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
   const { date, week, month, cutoff } = periods;
   const own = entries.filter(entry => entry.participantId === participant);
   const views = watchRecords(own, season);
-  const dice = own.filter(entry => entry.kind === 'dice' && entry.day >= week && entry.day <= date);
+  const events = season ? personalEvents(date, accountBirthday) : [];
+  const holiday = events.find(event => event.id.startsWith('holiday:')) ?? null;
+  const dice = own.filter(entry => entry.kind === 'dice' && !entry.key.startsWith('holiday-dice:') && entry.day >= week && entry.day <= date);
   const counts = new Map<string, number>();
   for (const entry of entries) {
     if (!['daily', 'weekly', 'monthly'].includes(entry.kind) || entry.day < cutoff || entry.day >= week) continue;
@@ -334,7 +338,8 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
       ((entry.kind === 'weekly' || entry.kind === 'ultimate') && entry.day >= week) || ((entry.kind === 'birthday' || entry.kind === 'daily') && entry.day === date)));
   return { date, week, month, seasonId: season?.id ?? null,
     opening: Boolean(season && date >= start && Date.parse(date) < Date.parse(start) + 7 * dayMs),
-    birthday: Boolean(season && accountBirthday?.slice(5) === date.slice(5)),
+    birthday: events.some(event => event.id.startsWith('birthday:')),
+    holiday, holidayDice: own.find(entry => entry.key === `holiday-dice:${date}`)?.dice ?? null,
     openingRounds: season ? openingRounds(people, season, now).filter(round =>
       !own.some(entry => entry.seasonId === season.id && entry.key === openingRoundKey(season.id, round.id))) : [],
     submitted: own.filter(entry => entry.seasonId === season?.id).map(entry => entry.key),
@@ -386,9 +391,16 @@ export async function submitActing(session: ActingSession, participantId: string
   const scope = country as ActingCountry;
   const gender = category as ActingCategory;
   const activePeople = people.filter(person => admittedBy(person, now));
-  const pool = activePeople.filter(person => (kind === 'ultimate' || person.country === scope) && person.category === gender &&
+  const pool = activePeople.filter(person => (kind === 'ultimate' || kind === 'holiday' || person.country === scope) && person.category === gender &&
     (kind !== 'opening' || admittedBy(person, new Date(season.startedAt)))).map(person => person.id);
-  const dailyDiceKey = `dice:${date}`;
+  const festive = (body as Record<string, unknown>).festive === true;
+  if (festive && status.holiday?.kind !== 'roll') {
+    throw new ActingError('ACTING_CLOSED', 'La tirada festiva no está activa.', 409);
+  }
+  const diceKey = festive ? `holiday-dice:${date}` : `dice:${date}`;
+  const activeDice = festive ? status.holidayDice : status.dice;
+  const excluded = festive ? [] : status.diceExcluded;
+  const dicePoints = festive ? status.holiday!.points : 15;
 
   if (kind === 'new-opening') {
     const round = openingRounds(people, season, now).find(item => item.id === batch);
@@ -443,28 +455,28 @@ export async function submitActing(session: ActingSession, participantId: string
       return { id, points: watchPoints(base, chosen) - (previous ? base : 0) };
     }).filter(award => award.points > 0);
   } else if (kind === 'roll') {
-    if (status.dice) return status;
+    if (activeDice) return status;
     const scopes: ActingDiceScope[] = (Object.keys(actingCountries) as ActingCountry[]).flatMap(country =>
       categories.map(category => ({ country, category, quota: 2 })));
     const face = roll();
     if (face < 4) {
       const counts = new Map<string, number>();
       for (const old of entries) {
-        if (old.kind !== 'dice' || old.seasonId !== season.id) continue;
+        if (old.kind !== 'dice' || old.key.startsWith('holiday-dice:') !== festive || old.seasonId !== season.id) continue;
         for (const { id } of old.awards) counts.set(id, (counts.get(id) ?? 0) + 1);
       }
-      const previouslyAwarded = new Set(status.diceExcluded);
-      entry.awards = scopes.flatMap(scope => actingDicePool(activePeople, scope, status.diceExcluded, true)
+      const previouslyAwarded = new Set(excluded);
+      entry.awards = scopes.flatMap(scope => actingDicePool(activePeople, scope, excluded, true)
         .map(({ id }) => ({ id, repeat: Number(previouslyAwarded.has(id)), count: counts.get(id) ?? 0, random: randomInt(1_000_000) }))
         .sort((a, b) => a.repeat - b.repeat || a.count - b.count || a.random - b.random).slice(0, scope.quota)
-        .map(({ id }) => ({ id, points: 15 })));
+        .map(({ id }) => ({ id, points: dicePoints })));
     }
-    entry.key = dailyDiceKey;
+    entry.key = diceKey;
     entry.dice = { scopes, face, awards: entry.awards, pending: face >= 4 };
   } else if (kind === 'claim') {
-    const pending = status.dice;
+    const pending = activeDice;
     if (!pending?.pending) throw new ActingError('ACTING_DICE', 'No hay una tirada pendiente de elegir.', 409);
-    const previous = entries.find(old => old.participantId === participantId && old.key === dailyDiceKey)!;
+    const previous = entries.find(old => old.participantId === participantId && old.key === diceKey)!;
     const scopes = actingDiceScopes(pending);
     const quota = scopes.reduce((sum, scope) => sum + scope.quota, 0);
     const byId = new Map(activePeople.map(person => [person.id, person]));
@@ -474,31 +486,33 @@ export async function submitActing(session: ActingSession, participantId: string
         const person = byId.get(id)!;
         return person.country === scope.country && person.category === scope.category;
       });
-      const eligible = actingDicePool(activePeople, scope, status.diceExcluded, 'scopes' in pending).map(person => person.id);
-      return validateIds(ids, eligible, scope.quota, scope.quota).map(id => ({ id, points: 15 }));
+      const eligible = actingDicePool(activePeople, scope, excluded, 'scopes' in pending).map(person => person.id);
+      return validateIds(ids, eligible, scope.quota, scope.quota).map(id => ({ id, points: dicePoints }));
     });
     const dice: ActingDice = { ...pending, pending: false, awards };
     const claimed = { ...previous, awards, dice };
     await session.claim(claimed);
     return currentStatus(people, season, entries.map(old => old === previous ? claimed : old), participantId, birthday, periods, now);
   } else {
-    if (kind !== 'daily' && kind !== 'weekly' && kind !== 'ultimate' && kind !== 'monthly' && kind !== 'opening' && kind !== 'birthday') {
+    if (kind !== 'daily' && kind !== 'weekly' && kind !== 'ultimate' && kind !== 'monthly' && kind !== 'opening' && kind !== 'birthday' && kind !== 'holiday') {
       throw new ActingError('ACTING_ACTION', 'Tipo de voto desconocido.');
     }
     if (!pool.length) throw new ActingError('ACTING_CATEGORY', 'Elige un país y una categoría.');
-    if ((kind === 'opening' && !status.opening) || (kind === 'birthday' && !status.birthday)) {
+    if ((kind === 'opening' && !status.opening) || (kind === 'birthday' && !status.birthday) ||
+        (kind === 'holiday' && status.holiday?.kind !== 'gift')) {
       throw new ActingError('ACTING_CLOSED', 'La votación especial no está activa.', 409);
     }
-    const period = kind === 'daily' || kind === 'birthday' ? date : kind === 'weekly' || kind === 'ultimate' ? week : kind === 'monthly' ? month : 'season';
-    entry.kind = kind;
-    entry.key = `${season.id}:${kind}:${period}:${kind === 'ultimate' ? 'global' : scope}:${gender}`;
+    const period = kind === 'daily' || kind === 'birthday' || kind === 'holiday' ? date : kind === 'weekly' || kind === 'ultimate' ? week : kind === 'monthly' ? month : 'season';
+    // The existing birthday ledger stores personal gifts. Distinct keys separate holidays and preserve past awards.
+    entry.kind = kind === 'holiday' ? 'birthday' : kind;
+    entry.key = `${season.id}:${kind}:${period}:${kind === 'ultimate' || kind === 'holiday' ? 'global' : scope}:${gender}`;
     if (status.submitted.includes(entry.key)) throw new ActingError('ACTING_DUPLICATE', 'Ya guardaste tu selección para esta categoría.', 409);
-    const cap = Math.min(pool.length, actingCap(scope, gender, kind));
+    const cap = Math.min(pool.length, actingCap(scope, gender, kind, status.holiday));
     const reserve = kind === 'weekly' ? discoveryCap(cap) : 0;
     const main = validateIds(ids, pool, cap - reserve, 0);
     const extra = validateIds(discovery ?? [], pool.filter(id => status.discovery.includes(id) && !main.includes(id)), reserve, 0);
     if (!main.length && !extra.length) throw new ActingError('ACTING_SELECTION', 'Elige al menos una persona.');
-    entry.awards = main.map((id, rank) => ({ id, points: actingVotePoints(kind, rank, cap - reserve) }));
+    entry.awards = main.map((id, rank) => ({ id, points: actingVotePoints(kind, rank, cap - reserve, status.holiday) }));
     entry.awards.push(...extra.map(id => ({ id, points: 20 })));
   }
   await session.save(entry);

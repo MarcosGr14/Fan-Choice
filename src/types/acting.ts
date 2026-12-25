@@ -1,9 +1,10 @@
 export const actingCountries = { KR: 'Corea del Sur', CN: 'China', TH: 'Tailandia', JP: 'Japón' } as const;
 export type ActingCountry = keyof typeof actingCountries;
 export type ActingCategory = 'male' | 'female';
-export type ActingBallot = 'daily' | 'weekly' | 'ultimate' | 'monthly' | 'opening' | 'birthday';
+export type ActingBallot = 'daily' | 'weekly' | 'ultimate' | 'monthly' | 'opening' | 'birthday' | 'holiday';
+export type ActingHoliday = Pick<import('./specialEvents').SpecialEvent, 'title' | 'kind' | 'points' | 'maxPerCategory'>;
 export type ActingActivity = 'country-discovery' | 'prediction';
-export type ActingKind = ActingBallot | 'watch' | 'dice' | 'match-pass' | 'duels' | 'bingo' | ActingActivity;
+export type ActingKind = Exclude<ActingBallot, 'holiday'> | 'watch' | 'dice' | 'match-pass' | 'duels' | 'bingo' | ActingActivity;
 export const actingActivityPoints = { 'country-discovery': 25, prediction: 20 } as const;
 export type ActingActivityStatus = {
   week: string;
@@ -25,9 +26,10 @@ const actingPointRanges = {
   monthly: { first: 70, last: 30 },
 } as const;
 
-export function actingVotePoints(kind: ActingBallot, rank: number, orderedCap: number) {
+export function actingVotePoints(kind: ActingBallot, rank: number, orderedCap: number, holiday?: ActingHoliday | null) {
   if (kind === 'opening') return 5;
-  if (kind === 'birthday') return 30;
+  if (kind === 'birthday') return 50;
+  if (kind === 'holiday') return holiday?.points ?? 0;
 
   const { first, last } = actingPointRanges[kind];
   if (orderedCap <= 1) return first;
@@ -37,10 +39,11 @@ export function actingVotePoints(kind: ActingBallot, rank: number, orderedCap: n
   return highest - Math.round(rank * (highest - last) / (orderedCap - 1));
 }
 
-export function actingCap(country: ActingCountry, category: ActingCategory, kind: ActingBallot) {
+export function actingCap(country: ActingCountry, category: ActingCategory, kind: ActingBallot, holiday?: ActingHoliday | null) {
   if (kind === 'ultimate') return 10;
-  if (kind === 'opening') return Infinity;
-  return actingCaps[country][kind === 'birthday' ? 'monthly' : kind][category === 'male' ? 0 : 1];
+  if (kind === 'opening' || kind === 'birthday') return Infinity;
+  if (kind === 'holiday') return holiday?.kind === 'gift' ? holiday.maxPerCategory ?? Infinity : 0;
+  return actingCaps[country][kind][category === 'male' ? 0 : 1];
 }
 
 export function discoveryCap(cap: number) {
@@ -98,16 +101,17 @@ export type ActingOverview = {
 };
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
+  holiday: ActingHoliday | null; holidayDice: ActingDice | null;
   openingRounds: { id: string; ids: string[] }[];
   submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; views: import('./watch').WatchRecord[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];
   activities: ActingActivityStatus | null;
 };
 export type ActingAction = {
-  kind: Exclude<ActingBallot, 'ultimate'>; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
-} | { kind: 'ultimate'; category: ActingCategory; ids: string[] }
+  kind: Exclude<ActingBallot, 'ultimate' | 'holiday'>; country: ActingCountry; category: ActingCategory; ids: string[]; discovery?: string[];
+} | { kind: 'ultimate' | 'holiday'; category: ActingCategory; ids: string[] }
   | { kind: ActingActivity; id: string; week: string }
   | { kind: 'new-opening'; batch: string; ids: string[] }
-  | { kind: 'roll' }
-  | { kind: 'claim'; ids: string[] }
+  | { kind: 'roll'; festive?: boolean }
+  | { kind: 'claim'; festive?: boolean; ids: string[] }
   | { kind: 'watch' | 'watch-update'; watchedOn: string; mode: import('./watch').WatchMode; followedWeekly?: boolean; workId: string; completed: true; favoriteId?: string };

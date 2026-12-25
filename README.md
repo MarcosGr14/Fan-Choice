@@ -89,7 +89,11 @@ Los cupos se expresan como actores / actrices.
 | Tailandia | 17 / 6 | 23 / 8 | 8 / 2 |
 | Japón | 10 / 7 | 14 / 10 | 6 / 3 |
 
-El voto de cumpleaños de cada cuenta usa el cupo mensual y otorga 30 puntos por persona elegida.
+Actuación comparte el calendario festivo de Música en horario de Panamá, con puntos y selecciones independientes. Los eventos aparecen en Inicio y se pueden completar hasta las 23:59.
+
+- El 24 y el 31 de diciembre hay una tirada adicional en Suerte diaria de 80 puntos por persona, para dos actores y dos actrices por país.
+- El 25 de diciembre cada selección suma 100 puntos sin límite de personas. El 1 de enero se pueden elegir hasta 10 actores y 10 actrices a nivel global por 100 puntos cada uno.
+- En tu cumpleaños puedes dar 50 puntos por persona sin límite de selecciones en cada país y categoría. Los votos anteriores conservan su valor original.
 
 Los puntos del voto diario, semanal y mensual bajan en cada puesto según el cupo del país y la categoría. Se usa la misma escala aunque la papeleta se envíe con plazas libres.
 

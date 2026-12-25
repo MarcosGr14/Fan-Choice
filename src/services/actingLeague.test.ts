@@ -104,6 +104,57 @@ export async function runActingTests() {
   assert(scopes.every(scope => scope.quota === 2));
   const dicePicks = scopes.flatMap(scope => overview.people
     .filter(person => person.country === scope.country && person.category === scope.category).slice(0, 2).map(person => person.id));
+  // Panama midnight, separate accounts and independent holiday/daily rolls.
+  const events = createActingDemo(date);
+  const eve = new Date('2026-12-24T05:00Z');
+  const christmas = new Date('2026-12-25T05:00Z');
+  const newYear = new Date('2027-01-01T05:00Z');
+  const specialRoll = { kind: 'roll', festive: true };
+  const holidayGift = { kind: 'holiday', category: 'male', ids: korea };
+  await assert.rejects(submitActing(events, 'one', undefined, new Date(+eve - 1), specialRoll), { code: 'ACTING_CLOSED' });
+  await assert.rejects(submitActing(events, 'one', undefined, eve, holidayGift), { code: 'ACTING_CLOSED' });
+  await submitActing(events, 'one', undefined, eve, { kind: 'roll' }, () => 6);
+  await submitActing(events, 'one', undefined, eve, specialRoll, () => 5);
+  const both = await submitActing(events, 'one', undefined, new Date(+christmas - 1), specialRoll, () => 1);
+  assert.equal(both.dice?.face, 6);
+  assert.equal(both.holidayDice?.face, 5);
+  const claim = { kind: 'claim', festive: true, ids: dicePicks };
+  const festiveResult = await submitActing(events, 'one', undefined, eve, claim);
+  assert.equal(festiveResult.holidayDice?.awards.length, 16);
+  assert(festiveResult.holidayDice.awards.every(a => a.points === 80));
+  assert(festiveResult.dice?.pending);
+  assert.deepEqual(festiveResult.diceExcluded, []);
+  await assert.rejects(submitActing(events, 'one', undefined, eve, claim), { code: 'ACTING_DICE' });
+  const normal = await submitActing(events, 'one', undefined, eve, { ...claim, festive: false });
+  assert(normal.dice?.awards.every(a => a.points === 15));
+  await assert.rejects(submitActing(events, 'one', undefined, christmas, specialRoll), { code: 'ACTING_CLOSED' });
+  const gifts = await submitActing(events, 'one', undefined, christmas, holidayGift);
+  assert.equal(gifts.holidayDice, null);
+  assert.equal(gifts.ballots['demo:holiday:2026-12-25:global:male'].length, korea.length);
+  assert(gifts.ballots['demo:holiday:2026-12-25:global:male'].every(a => a.points === 100));
+  await assert.rejects(submitActing(events, 'one', undefined, christmas, { ...holidayGift, country: 'JP' }), { code: 'ACTING_DUPLICATE' });
+  const profile = await actingProfileData(events, dicePicks[0], christmas);
+  assert.equal(profile.breakdownThrough('2026-12-25').get('holiday'), 180);
+  assert.equal(profile.breakdownThrough('2026-12-25').get('dice'), 15);
+  await submitActing(events, 'two', undefined, christmas, holidayGift);
+  const automatic = await submitActing(events, 'one', undefined, new Date(+newYear - 1), specialRoll, () => 2);
+  assert.equal(automatic.holidayDice?.awards.length, 16);
+  assert(automatic.holidayDice.awards.every(a => a.points === 80));
+  await assert.rejects(submitActing(events, 'one', undefined, newYear, { ...holidayGift, ids: korea.slice(0, 11) }), { code: 'ACTING_SELECTION' });
+  for (const category of ['male', 'female']) {
+    const ids = overview.people.filter(person => person.category === category).slice(-10).map(p => p.id);
+    const result = await submitActing(events, 'one', undefined, newYear, { ...holidayGift, category, ids });
+    assert.equal(result.ballots['demo:holiday:2027-01-01:global:' + category].length, 10);
+  }
+  await assert.rejects(submitActing(events, 'one', undefined, new Date('2027-01-02T05:00Z'), holidayGift), { code: 'ACTING_CLOSED' });
+  for (const day of ['01', '14']) {
+    const today = new Date('2027-02-' + day + 'T05:00Z');
+    const birthdayVote = { ...daily, kind: 'birthday', ids: korea };
+    const result = await submitActing(events, day, '2000-02-' + day, today, birthdayVote);
+    assert(Object.values(result.ballots).flat().every(a => a.points === 50));
+    await assert.rejects(submitActing(events, 'other', '2000-02-02', today, birthdayVote), { code: 'ACTING_CLOSED' });
+  }
+
   const replay = await submitActing(session, 'one', undefined, date, { kind: 'roll' }, () => 1);
   assert.equal(replay.dice?.face, 6);
   await assert.rejects(submitActing(session, 'one', undefined, date, { kind: 'claim', ids: [...dicePicks.slice(0, -1), korea[3]] }), { code: 'ACTING_SELECTION' });
