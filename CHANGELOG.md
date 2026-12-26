@@ -17,6 +17,7 @@ Cambios notables recientes. Las entradas anteriores están identificadas por com
 
 - 137 pruebas locales, TypeScript y compilación de producción pasaron.
 - Navegación y rutas principales revisadas a 390, 768 y 1366 píxeles. No se detectó desbordamiento horizontal y el botón atrás restauró la posición previa.
+- Railway sirve el bundle 1.3.0. El chequeo de salud devolvió 200 y los endpoints personales devolvieron 401 sin sesión.
 - Sin cambios de esquema de base de datos.
 
 

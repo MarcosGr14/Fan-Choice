@@ -76,7 +76,7 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 
 La navegación conserva rutas directas y filtros de liga. Los botones atrás y adelante recuperan la vista y posición previas. La portada muestra el panel **Mi jornada** en Música y Actuación, con avance, próximos cierres y accesos a tareas pendientes. El panel consulta progreso ya guardado y mantiene privadas sus respuestas. Los votos de artistas y Actuación presentan una revisión con puntos antes de guardar. El resumen del inicio de Actuación y el estado de cuenta comparten una consulta de servidor. No requiere migración de base de datos ni variables nuevas.
 
-La suite local registró 137 pruebas exitosas. TypeScript y la compilación de producción pasaron. Una revisión de navegador comprobó rutas de Música y Actuación en 390, 768 y 1366 píxeles, sin desbordamiento horizontal, con recuperación de 700 px al volver atrás. El despliegue de producción queda sujeto a la confirmación del servicio tras recibir el push. No hay migraciones pendientes para esta versión.
+La suite local registró 137 pruebas exitosas. TypeScript y la compilación de producción pasaron. Una revisión de navegador comprobó rutas de Música y Actuación en 390, 768 y 1366 píxeles, sin desbordamiento horizontal, con recuperación de 700 px al volver atrás. Railway ya sirve el bundle 1.3.0. El chequeo de salud devolvió 200 y las rutas personales devolvieron 401 sin sesión, como corresponde. Los flujos autenticados se verificaron localmente. No hay migraciones pendientes para esta versión.
 
 ## Versión 1.1.0 · Equilibrio en pantalla
 
