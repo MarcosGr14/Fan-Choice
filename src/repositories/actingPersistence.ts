@@ -53,7 +53,7 @@ const participantsSql = `SELECT id, name, country, category, birthday::text, por
 const worksSql = `SELECT id,title,year,country,season,weekly_release AS "weeklyRelease",cast_ids AS "cast",source,
         to_jsonb(work)->>'counted_on' AS "countedOn" FROM public.acting_works AS work ORDER BY title,id`;
 
-export type ActingRead = { participantId: string; since: string } | { participantId?: never; since?: never };
+export type ActingRead = { participantId: string; since: string; includeWorks?: boolean } | { participantId?: never; since?: never; includeWorks?: never };
 export type ActingSnapshot = Awaited<ReturnType<ActingSession['load']>> & {
   participants: ActingCatalogPerson[];
   works: ActingWork[];
@@ -61,7 +61,7 @@ export type ActingSnapshot = Awaited<ReturnType<ActingSession['load']>> & {
 
 export async function readActingSession(session: ActingSession, options: ActingRead, seasonId?: string): Promise<ActingSnapshot> {
   const data = await session.load(options.participantId, options.since, seasonId);
-  return { ...data, participants: await session.participants(), works: options.participantId ? [] : await session.works() };
+  return { ...data, participants: await session.participants(), works: options.participantId && !options.includeWorks ? [] : await session.works() };
 }
 
 // One statement gives the active standings and personal status a consistent MVCC
@@ -74,7 +74,7 @@ export async function readActiveActing(pool: Pool, options: ActingRead): Promise
     SELECT
       (SELECT coalesce(json_agg(s), '[]'::json) FROM (${seasonsSql}) s) AS seasons,
       (SELECT coalesce(json_agg(p), '[]'::json) FROM (${participantsSql}) p) AS participants,
-      ${personal ? "'[]'::json" : `(SELECT coalesce(json_agg(w), '[]'::json) FROM (${worksSql}) w)`} AS works,
+      ${personal && !options.includeWorks ? "'[]'::json" : `(SELECT coalesce(json_agg(w), '[]'::json) FROM (${worksSql}) w)`} AS works,
       (SELECT coalesce(json_agg(e), '[]'::json) FROM (
         SELECT participant_id AS "participantId", entry_key AS key, season_id AS "seasonId",
                kind, day::text, watched_on::text AS "watchedOn", watch_mode AS mode, awards, ${personal ? "CASE WHEN participant_id=$2 THEN dice END" : "NULL"} AS dice

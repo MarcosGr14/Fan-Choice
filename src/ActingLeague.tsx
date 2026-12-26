@@ -5,6 +5,9 @@ import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
 import { createPortal } from 'react-dom';
 import { LuckDie } from './LuckDie';
+import { filter as setParam, gender, query as param, visit, useNavEdges } from './navigation';
+import { JourneyPanel, panamaDay } from './Journey';
+import { Review } from './Review';
 import { cloneElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Cake, ChevronDown, Clapperboard, Dices, Film, Globe2, Grid3X3, Heart, Pause, Play, Swords, Trophy, Users } from 'lucide-react';
 import { GameNavigation } from './GameNavigation';
@@ -22,6 +25,19 @@ const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 
 const sections = { home: 'Inicio', ranking: 'Ranking', daily: 'Votar', periodic: 'Mega Voto', watch: 'Vistos', activities: 'Actividades', match: 'Match o Pass', duels: 'Duelos', dice: 'Suerte diaria' } as const;
 type Section = keyof typeof sections | 'new-opening' | 'bingo';
+const paths: Record<Section,string> = {
+  home:'', ranking:'/ranking', daily:'/votar', periodic:'/mega-voto', dice:'/suerte', watch:'/vistos',
+  activities:'/juegos/actividades', match:'/juegos/match', duels:'/juegos/duelos', bingo:'/juegos/bingo', 'new-opening':'/incorporaciones'
+};
+function routeSection() {
+  const path = location.pathname.slice('/actuacion'.length);
+  return (Object.keys(paths) as Section[]).find(key => paths[key] && (path===paths[key] || path.startsWith(paths[key]+'/'))) ?? 'home';
+}
+function routeBallot():ActingBallot {
+  const suffix = location.pathname.split('/')[3];
+  if (routeSection()==='periodic') return suffix==='monthly'||suffix==='ultimate' ? suffix : 'weekly';
+  return suffix==='opening'||suffix==='birthday'||suffix==='holiday' ? suffix : 'daily';
+}
 const actingGames = [
   { id: 'match', label: sections.match, icon: Heart },
   { id: 'duels', label: sections.duels, icon: Swords },
@@ -126,7 +142,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   navigationHost: HTMLDivElement | null;
   user: { id: string; role: string } | null; onLogin: () => void; onExit: () => void;
 }) {
-  const [section, setSection] = useState<Section>('home');
+  const [section, setSection] = useState<Section>(routeSection);
+  useNavEdges(section);
+  const [review, setReview] = useState('');
   const [overview, setOverview] = useState<ActingOverview>();
   const [mine, setMine] = useState<ActingStatus>();
   const [error, setError] = useState<unknown>();
@@ -134,18 +152,18 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const mutating = useRef(false);
-  const [country, setCountry] = useState<ActingCountry>('KR');
-  const [category, setCategory] = useState<ActingCategory>('male');
-  const [holidayRollDate, setHolidayRollDate] = useState('');
+  const [country, setCountry] = useState<ActingCountry>(()=>countries.find(([id])=>id===param('pais'))?.[0] ?? 'KR');
+  const [category, setCategory] = useState<ActingCategory>(gender);
+  const [holidayRollDate, setHolidayRollDate] = useState(()=>location.pathname.endsWith('/extra') ? panamaDay() : '');
   const [diceScopeIndex, setDiceScopeIndex] = useState(0);
   const [animateDice, setAnimateDice] = useState(false);
   const [expandedRank, setExpandedRank] = useState<Partial<Record<ActingCategory | 'all', boolean>>>({});
   const [rankCountry, setRankCountry] = useState<ActingCountry | 'all'>('all');
   const [rankCategory, setRankCategory] = useState<keyof typeof rankViews>('split');
   const [archive, setArchive] = useState('');
-  const [ballot, setBallot] = useState<ActingBallot>('daily');
+  const [ballot, setBallot] = useState<ActingBallot>(routeBallot);
   const [query, setQuery] = useState('');
-  const [activity, setActivity] = useState<ActingActivity>('country-discovery');
+  const [activity, setActivity] = useState<ActingActivity>(()=>param('prediccion')==='1'?'prediction':'country-discovery');
   const [activityCountry, setActivityCountry] = useState<ActingCountry>('KR');
   const [localSelection, setLocalSelection] = useState<string[]>([]);
   const [discover, setDiscover] = useState(false);
@@ -167,23 +185,22 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     let active = true;
     setLoading(true);
     setError(undefined);
-    const overviewRequest = request<ActingOverview>(archive ? '/acting?season=' + encodeURIComponent(archive) : '/acting')
-      .then(data => {
-        if (active) setOverview(data);
-        return data;
-      });
-    const statusRequest = user && !archive ? request<ActingStatus>('/acting/me') : Promise.resolve(null);
-    void Promise.allSettled([overviewRequest, statusRequest]).then(([result, status]) => {
-      if (!active) return;
-      setLoading(false);
-      if (result.status === 'rejected') {
-        setError(result.reason);
-      } else if (result.value.available && status.status === 'rejected') {
-        setError(status.reason);
-      } else if (status.status === 'fulfilled' && status.value) {
-        setMine(status.value);
+    const combined = user && !archive;
+    const load = async () => {
+      if (combined) {
+        try {
+          const data = await request<{overview:ActingOverview;mine:ActingStatus}>('/acting/dashboard');
+          if (active) { setOverview(data.overview); setMine(data.mine); }
+          return;
+        } catch (reason) {
+          if (!active) return;
+          setError(reason);
+        }
       }
-    });
+      const data = await request<ActingOverview>(archive ? '/acting?season=' + encodeURIComponent(archive) : '/acting');
+      if (active) setOverview(data);
+    };
+    void load().catch(reason=>{if (active) setError(reason);}).finally(()=>{if (active) setLoading(false);});
     return () => { active = false; };
   }, [user?.id, reload, archive]);
   useEffect(() => { setLocalSelection([]); }, [mine?.date, mine?.seasonId]);
@@ -223,12 +240,25 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   function resetSelection() {
     setLocalSelection([]); setQuery(''); setDiscover(false); setNotice(''); setError(undefined);
   }
-  function navigate(next: Section, kind?: ActingBallot, festiveRoll = false) {
+  function openTask(path:string) {
+    visit(path);
+    setCountry(countries.find(([id])=>id===param('pais'))?.[0] ?? 'KR');
+    setCategory(gender());
+    setActivity(param('prediccion')==='1'?'prediction':'country-discovery');
+    navigate(routeSection(),routeBallot(),location.pathname.endsWith('/extra'),true);
+  }
+  function navigate(next: Section, kind?: ActingBallot, festiveRoll = false, fromTask = false) {
     if (busy) return;
     resetSelection();
     if (matchRankingDirty.current) {
       matchRankingDirty.current = false;
       setReload(value => value + 1);
+    }
+    if (!fromTask) {
+      const suffix = festiveRoll ? '/extra' : kind && kind !== 'weekly' && kind !== 'daily' ? '/'+kind : '';
+      const search = next==='daily'||next==='periodic' ? '?pais='+country+'&categoria='+category :
+        next==='activities' && activity==='prediction' ? '?prediccion=1' : '';
+      visit('/actuacion'+paths[next]+suffix+search);
     }
     setSection(next);
     setHolidayRollDate(festiveRoll && mine ? mine.date : '');
@@ -421,12 +451,12 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     <div className="category-tabs acting-gender-tabs" role="group" aria-label="Categoría">
       {(['male', 'female'] as const).map(gender => <button type="button" key={gender}
         className={`category-tab${category === gender ? ' is-active' : ''}`} aria-pressed={category === gender} disabled={busy}
-        onClick={() => { if (category !== gender) { resetSelection(); setCategory(gender); } }}>{gender === 'male' ? 'Hombres' : 'Mujeres'}</button>)}
+        onClick={() => { if (category !== gender) { resetSelection(); setParam('categoria',gender); setCategory(gender); } }}>{gender === 'male' ? 'Hombres' : 'Mujeres'}</button>)}
     </div>
     {ballot === 'holiday' ? null : globalVote ? <p>Top 10 global · Elige hasta 10 personas por categoría, sin cupos por país.</p> :
     <div className="acting-country-tabs" role="group" aria-label="País">
       {countries.map(([id, name]) => <button type="button" key={id} className={otherButton} aria-pressed={country === id}
-        disabled={busy} onClick={() => { if (country !== id) { resetSelection(); setCountry(id); } }}>{name}</button>)}
+        disabled={busy} onClick={() => { if (country !== id) { resetSelection(); setParam('pais',id); setCountry(id); } }}>{name}</button>)}
     </div>}
   </div>;
   function awardsList(awards: { id: string; points: number }[]) {
@@ -459,6 +489,11 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       </nav>, navigationHost)}
     {error !== undefined && <div id="acting-error"><ErrorNotice error={toUserError(error)} onDismiss={() => setError(undefined)} onRetry={() => setReload(value => value + 1)}/></div>}
     {notice && <p className="league-panel" role="status">{notice}</p>}
+    {review === ballotKey && inBallot && !saved && voteOpen && <Review
+      title={[labels[ballot], !globalVote && actingCountries[country], genders[category]].filter(Boolean).join(' · ')}
+      items={[...selected,...extra].map((id,i)=>({name:people.get(id)?.name ?? id,points:i<selected.length?votePoints(i):20}))}
+      close={()=>setReview('')} confirm={()=>void save(ballot === 'ultimate' || ballot === 'holiday' ? { kind: ballot, category, ids: selected } :
+        { kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}/>}
     {loading && !overview && <LoadingSkeleton />}
     {overview?.available === false && <section className="league-panel acting-section"><h1>Actuación</h1><p>La liga está pendiente de activación.</p></section>}
     {overview?.available && <>
@@ -545,6 +580,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             {seasonNumber && <div className="season-seal acting-season-seal"><span>Temporada</span><strong>{seasonNumber}</strong></div>}
           </div>
         </section>
+        {user && mine && activeSeason && <JourneyPanel area="acting" mine={mine} start={panamaDay(activeSeason.startedAt)} open={openTask}/>}
         <section className="acting-season" aria-labelledby="acting-leaders">
           <div className="acting-leader-heading"><h2 id="acting-leaders">Los líderes</h2>
             <button type="button" className={otherButton} onClick={() => navigate('ranking')}>Ver ranking completo <ArrowRight size={16} aria-hidden="true"/></button></div>
@@ -625,7 +661,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           <h1 id="acting-periodic-title">Votaciones especiales</h1></div>{overview.season && <span>{overview.season.name}</span>}</header>
         <div className="periodic-mode-tabs acting-period-modes" role="group" aria-label="Votaciones especiales">
           {(['weekly', 'ultimate', 'monthly'] as const).map(kind => <button type="button" key={kind} className={ballot === kind ? 'selected' : ''}
-            aria-pressed={ballot === kind} disabled={busy} onClick={() => { resetSelection(); setBallot(kind); }}>
+            aria-pressed={ballot === kind} disabled={busy} onClick={() => { navigate(section,kind); }}>
             <strong>{kind === 'monthly' ? 'Favorito Mensual' : labels[kind]}</strong>
             <span>{kind === 'monthly' ? 'Cada día 1' : kind === 'ultimate' ? 'Global · Cada lunes' : 'Por país · Cada lunes'}</span>
           </button>)}
@@ -637,7 +673,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         {section === 'daily' && mine && (mine.opening || mine.birthday || gift) && <div className="acting-actions">
           {(['daily', ...(gift ? ['holiday'] : []), ...(mine.opening ? ['opening'] : []), ...(mine.birthday ? ['birthday'] : [])] as ActingBallot[])
             .map(kind => <button key={kind} type="button" className={ballot === kind ? actionButton : otherButton}
-              disabled={busy} aria-pressed={ballot === kind} onClick={() => { resetSelection(); setBallot(kind); }}>{kind === 'holiday' ? holiday?.title : labels[kind]}</button>)}
+              disabled={busy} aria-pressed={ballot === kind} onClick={() => { navigate(section,kind); }}>{kind === 'holiday' ? holiday?.title : labels[kind]}</button>)}
         </div>}
         {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para votar</button> : mine && <>
           {scopes}
@@ -657,8 +693,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
               discover ? extra : selected, discover ? reserve : cap - reserve, discover ? setExtra : setSelected,
               discover ? () => 20 : votePoints,
               <button type="button" className={actionButton} disabled={busy || loading || !selected.length && !extra.length}
-                onClick={() => void save(ballot === 'ultimate' || ballot === 'holiday' ? { kind: ballot, category, ids: selected } :
-                  { kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}>
+                onClick={() => setReview(ballotKey)}>
                 {busy ? 'Guardando…' : 'Guardar selección'}
               </button>)}
           </>}
@@ -711,7 +746,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         <div className="acting-actions" role="group" aria-label="Actividad semanal">
           {(Object.keys(activityNames) as ActingActivity[]).map(kind =>
             <button key={kind} type="button" className={activity === kind ? actionButton : otherButton} aria-pressed={activity === kind}
-              disabled={busy} onClick={() => { setActivity(kind); resetSelection(); }}>{activityNames[kind]}</button>)}
+              disabled={busy} onClick={() => { setParam('prediccion',kind==='prediction'?'1':'0'); setActivity(kind); resetSelection(); }}>{activityNames[kind]}</button>)}
         </div>
         {activity === 'country-discovery' ? <p>
           Cada semana rota el país. Dale {actingActivityPoints['country-discovery']} puntos a un intérprete fuera de su Top 10 mixto.

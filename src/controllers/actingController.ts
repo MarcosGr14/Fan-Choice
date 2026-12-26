@@ -26,6 +26,18 @@ export async function overview(req: Request, res: Response) {
   } catch (error) { return respondError(res, error, true); }
 }
 
+// Reuse one consistent snapshot for the signed-in UI. Never send raw entries to the client.
+export async function dashboard(req: AuthenticatedRequest, res: Response) {
+  const participant = req.user!.id;
+  const now = new Date();
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const snapshot = await leagueStore.readActing({ participantId: participant, since: actingPeriods(now).cutoff, includeWorks: true });
+    res.json({ overview: overviewFromSnapshot(snapshot, now),
+      mine: statusFromSnapshot(snapshot, participant, leagueStore.specialEventBirthdays[participant], now) });
+  } catch (error) { return respondError(res, error); }
+}
+
 export async function status(req: AuthenticatedRequest, res: Response) {
   const participant = req.user!.id;
   try {

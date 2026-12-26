@@ -1,6 +1,6 @@
 import { createActingDemo, readActingSession, type ActingRead, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
-import { isActingGame, type GameScore } from '../types/weeklyGames';
+import { gameLeagues, isActingGame, type GameScore } from '../types/weeklyGames';
 import type { DailyLuckRoll } from '../types/dailyLuck';
 import { sumLuckPoints } from '../services/dailyLuck';
 import { catalogCelebrations, eventDay, eventEntryPoints } from '../services/specialEvents';
@@ -95,6 +95,16 @@ export class LeagueStore {
       }
     }
     return this.withActing(false, session => readActingSession(session, options, seasonId));
+  }
+
+  async journeyGames(participant: string, league: 'acting' | 'idols', week: string, day: string, now: Date) {
+    const music = this.getActiveSeason()?.id ?? null;
+    if (this.persistence) return this.persistence.journeyGames(participant, league, music, week, day);
+    const season = league === 'acting' ? await this.actingDemo.activeSeasonId(now) : music;
+    const votes = (await Promise.all(gameLeagues.filter(id => isActingGame(id) === (league === 'acting'))
+      .map(id => this.actingDemo.gameVotes(id, season ?? '', week, participant)))).flat();
+    const board = (await this.actingDemo.bingoBoards(league, day)).find(row => row.participantId === participant);
+    return { votes, board };
   }
 
   withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {

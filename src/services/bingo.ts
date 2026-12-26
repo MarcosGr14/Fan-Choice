@@ -39,6 +39,14 @@ function draw(pool: number[]) {
   return pool.slice(0, bingoSize);
 }
 
+export function bingoPeriod(now: Date) {
+  // Shift the Monday-based calendar by two days to anchor each round on Wednesday in Panama.
+  const { week } = actingPeriods(new Date(now.getTime() - 2 * dayMs));
+  const wednesday = Date.parse(week) + 2 * dayMs;
+  const day = dateKey(wednesday);
+  return { day, wednesday, end: dateKey(wednesday + 7 * dayMs) };
+}
+
 export async function wednesdayBingo(session: ActingSession, league: BingoLeague, participantId: string,
   now: Date, payload: unknown, canScoreIdols?: (day: string) => boolean): Promise<BingoState> {
   const input = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
@@ -46,10 +54,7 @@ export async function wednesdayBingo(session: ActingSession, league: BingoLeague
   const ids = personId === undefined ? personIds : [personId];
   const answering = expected !== undefined || cell !== undefined || ids !== undefined;
 
-  // Shift the Monday-based calendar by two days to anchor each round on Wednesday in Panama.
-  const { week } = actingPeriods(new Date(now.getTime() - 2 * dayMs));
-  const wednesday = Date.parse(week) + 2 * dayMs;
-  const day = dateKey(wednesday);
+  const { day, wednesday } = bingoPeriod(now);
   if (answering && (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell >= bingoSize ||
     !Array.isArray(ids) || (personIds !== undefined && personId !== undefined) || typeof expected !== 'string')) {
     throw new ActingError('BINGO_SELECTION', 'Elige una casilla y un participante válidos.');

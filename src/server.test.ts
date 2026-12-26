@@ -138,6 +138,19 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     const myPeriodic=await fetch(`${baseUrl}/api/v1/periodic/me`,{headers:{Authorization:`Bearer ${adminToken}`}});
     assert((await myPeriodic.json()).periods.weekly_artists.submission!==null,'Personal periodic status returns saved selections');
     const weeklyIdolBody={kind:'weekly_idols',seasonId:periodicCatalog.season.id,periodKey:periodicCatalog.periods.weekly_idols,selections:{male:maleIdols,female:femaleIdols}};
+    const journey = async (token: string) => fetch(`${baseUrl}/api/v1/journey/music`, { headers: { Authorization: `Bearer ${token}` } });
+    assert((await fetch(`${baseUrl}/api/v1/journey/music`)).status === 401, 'Journey requires authentication');
+    const myDay = await journey(adminToken);
+    assert(myDay.ok && !!myDay.headers.get('cache-control')?.includes('no-store'), 'Personal journey is private');
+    if (myDay.ok) {
+      const adminDay = await myDay.json();
+      const otherDay = await (await journey(samToken)).json();
+      const mega = (day: {tasks: {path:string; done:number}[]}) => day.tasks.find(task => task.path === '/musica/mega-voto/weekly_artists');
+      assert(mega(adminDay)?.done === 1 && mega(otherDay)?.done === 0, 'Journey reflects saved votes per user');
+      assert(!JSON.stringify(adminDay).includes('cards') && adminDay.tasks.some((task: {total:number;done:number}) => task.total === 50 && !task.done), 'Journey shows new games without cards');
+    }
+    const dashboard = await fetch(`${baseUrl}/api/v1/acting/dashboard`, {headers: {Authorization:`Bearer ${samToken}`}});
+    assert(dashboard.ok && (await dashboard.json()).overview.people.length > 0, 'Acting dashboard contains the roster');
     const validWeeklyIdols=await fetch(`${baseUrl}/api/v1/periodic/votes`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${samToken}`},body:JSON.stringify(weeklyIdolBody)});
     assert(validWeeklyIdols.status===201,'Periodic API records a valid weekly idol ballot');
     const monthlyIdolBody={kind:'monthly_idols',seasonId:periodicCatalog.season.id,periodKey:periodicCatalog.periods.monthly_idols,selections:{male:maleIdols.slice(0,2),female:femaleIdols.slice(0,2)}};

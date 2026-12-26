@@ -1,3 +1,4 @@
+import { visit, tabs, readTab, listenBack, useNavEdges, musicRoute, gamePaths, filter, gender } from './navigation';
 import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
 import { DraftNote } from './DraftNote';
 import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
@@ -7,6 +8,8 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords, Grid3X3 } from 'lucide-react';
 import { GameNavigation } from './GameNavigation';
 import type { GameLeague } from './types/weeklyGames';
+import { Review } from './Review';
+import { JourneyPanel } from './Journey';
 import { apiClient, ApiRequestError, type ApiResponse } from './services/apiClient';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
 import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season } from './types';
@@ -104,7 +107,7 @@ function IdolWinnerCard({category, winner}: {category: Category; winner?: IdolSt
   </article>;
 }
 function CategoryRankings({maleRows, femaleRows}: {maleRows: ArtistCumulativeStats[]; femaleRows: ArtistCumulativeStats[]}) {
-  const [visibleCategory, setVisibleCategory] = useState<Category>('male');
+  const [visibleCategory, setVisibleCategory] = useState<Category>(gender);
   return <div className="category-rankings">
     <div className="category-tabs ranking-category-tabs" role="group" aria-label="Categoría del ranking">
       <button type="button" aria-pressed={visibleCategory==='male'} className={'category-tab '+(visibleCategory==='male'?'is-active':'')} onClick={()=>setVisibleCategory('male')}>Hombres</button>
@@ -141,8 +144,8 @@ export function App() {
     return 'dark';
   });
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('fan-choice-theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0e0e12':'#f4f2ec');},[theme]);
-  const [tab,setTab] = useState(() => window.location.pathname === '/actuacion' ? 'acting' : 'rankings');
-  const [musicGame, setMusicGame] = useState<GameLeague | 'bingo'>('idols');
+  const [tab,setTab] = useState(() => readTab());
+  const [musicGame, setMusicGame] = useState<GameLeague | 'bingo'>(musicRoute);
   const [heroSlide,setHeroSlide] = useState(0);
   const [user,setUser] = useState<Participant | null>(null);
   // Memory-only history cache; discard it whenever the signed-in participant changes.
@@ -156,7 +159,7 @@ export function App() {
   const [archivesLoaded,setArchivesLoaded] = useState(false);
   const [archive,setArchive] = useState<ArchivedSeasonRecord | null>(null);
   const [votes,setVotes] = useState<Votes | null>(null);
-  const [category,setCategory] = useState<Category>('male');
+  const [category,setCategory] = useState<Category>(gender);
   const [error,setError] = useState<UserError | null>(null);
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -179,17 +182,32 @@ export function App() {
   const [voteConfirmation,setVoteConfirmation] = useState<{ category: Category; count: number } | null>(null);
   const retryAction = useRef<(() => Promise<void>) | null>(null);
   const tabRef = useRef(tab);
-  function navigate(nextTab:string) {
-    if (nextTab === 'acting' || window.location.pathname === '/actuacion') {
-      window.history.replaceState(null, '', nextTab === 'acting' ? '/actuacion' : '/');
-    }
-    tabRef.current=nextTab;setTab(nextTab);setError(null);retryAction.current=null;setNotice('');
+  const [routeKey, setRouteKey] = useState(0);
+  const [reviewDate,setReviewDate] = useState('');
+  const [dayKey, setDayKey] = useState(0);
+  useNavEdges(tab);
+  function syncRoute() {
+    setReviewDate('');
+    const next = readTab();
+    tabRef.current = next;
+    setTab(next);
+    setMusicGame(musicRoute());
+    setCategory(gender());
+    setRouteKey(k=>k+1);
+    setError(null);
+    retryAction.current=null;
+    setNotice('');
   }
-  function navigateAndFocus(next: 'games' | 'archive' | 'history' | 'admin') {
-    navigate(next);
-    document.getElementById('league-content')?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  useEffect(()=>listenBack(syncRoute),[]);
+  function openPath(path:string) {
+    visit(path);
+    syncRoute();
   }
+  function navigate(next:string) {
+    if (next === tab) return visit(location.pathname+location.search);
+    openPath(tabs[next]);
+  }
+  const navigateAndFocus = navigate;
   function reportError(cause:unknown,retry?:()=>Promise<void>) { setError(toUserError(cause));retryAction.current=retry||null; }
   async function refresh(includeArtists = false) {
     await Promise.all([
@@ -347,10 +365,11 @@ export function App() {
       {error && !showLogin && <ErrorNotice error={error} onRetry={()=>{const retry=retryAction.current;if(retry)void action(retry);else setError(null);}} onDismiss={()=>{setError(null);retryAction.current=null;}}/>}
       {notice && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 p-4 flex items-center gap-2"><CheckCircle2 size={18}/>{notice}</p>}
       {tab!=='acting' && <CelebrationNotice events={overview?.celebrations} canPrompt={!showLogin && !voteConfirmation}/>}
-      {tab==='acting' && <Suspense fallback={<LoadingSkeleton/>}><ActingLeague key={user?.id || 'public'} navigationHost={headerElement} user={user} onLogin={()=>setShowLogin(true)} onExit={()=>navigate('rankings')}/></Suspense>}
+      {tab==='acting' && <Suspense fallback={<LoadingSkeleton/>}><ActingLeague key={routeKey+':'+user?.id} navigationHost={headerElement} user={user} onLogin={()=>setShowLogin(true)} onExit={()=>navigate('rankings')}/></Suspense>}
       {!overview && tab==='rankings' && !error && <LoadingSkeleton hero/>}
       {tab==='rankings' && overview && <>
       <section className="season-hero season-hero-premium" aria-roledescription="carrusel" aria-label="Destacados de la temporada"><img src={homeSlides[heroSlide].src} srcSet={homeSlides[heroSlide].srcSet} sizes="(max-width: 1390px) calc(100vw - 32px), 1360px" alt="" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="hero-image"/><div className="hero-content"><p className="eyebrow"><Sparkles size={14}/> Fan Choice · Music Awards</p><h1>Fan Choice <span>Awards</span></h1><p className="hero-season-name">{season?.name || 'Entre temporadas'}</p><p className="hero-caption">{homeSlides[heroSlide].artistName} · Foto destacada · K-pop & J-pop</p><div className="hero-actions"><button className={button} onClick={()=>navigate('voting')}>Votar ahora <ArrowRight size={16}/></button><button className="hero-secondary-action" onClick={()=>navigate('idols')}>Explorar idols</button></div></div><div className="hero-side-note"><div className="season-seal"><span>SEASON</span><strong>02</strong><span>{season?.status==='active'?'EN VIVO':'AWARDS'}</span></div><div className="hero-stat"><Users size={17}/><span><strong>{artists.length}</strong> artistas</span></div></div>{homeSlides.length > 1 && <div className="hero-carousel-controls" aria-label="Controles de destacados"><span>{String(heroSlide + 1).padStart(2,'0')} <i/> {String(homeSlides.length).padStart(2,'0')}</span><button type="button" aria-label="Imagen anterior" onClick={()=>setHeroSlide(current=>(current-1+homeSlides.length)%homeSlides.length)}><ArrowLeft size={16}/></button><button type="button" aria-label="Siguiente imagen" onClick={()=>setHeroSlide(current=>(current+1)%homeSlides.length)}><ArrowRight size={16}/></button></div>}<span className="hero-watermark" aria-hidden="true">FC</span><div className="hero-bottomline"><span><i/> {season?.status==='active'?'Temporada activa · en vivo':'Ranking de temporada'}</span><span>Panamá · K-pop · J-pop</span></div></section>
+        {user && <JourneyPanel key={user.id+':'+dayKey} area="music" open={openPath}/>}
         <section className="winner-stage"><div className="home-section-heading winner-section-heading"><div><p className="home-section-kicker">La cima de la temporada</p><h2>Los líderes</h2></div><button className="home-link-button" onClick={()=>navigate('ranking')}>Ver ranking completo <ArrowRight size={15}/></button></div><div className="winner-grid">
           <article className="winner-card winner-overall"><div className="winner-card-art"><span>01</span><div className="winner-orbit"/></div><div className="winner-overall-copy"><p className="winner-card-label"><Trophy size={14}/> Campeón absoluto · Artistas</p><div className="winner-main-identity"><div className="champion-photo"><span className="photo-initials" aria-hidden="true">{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName.split(' ').map(word=>word[0]).slice(0,2).join('') : 'FC'}</span>{season && champion && champion.cumulativePoints>0 && champion.artist.imageUrl && <img src={champion.artist.imageUrl.replace('ab6761610000e5eb','ab6761610000f178')} alt={champion.artist.displayName} loading="eager" decoding="async" width={108} height={108} onError={e=>{if(e.currentTarget.getAttribute('src')!==champion.artist.imageUrl){e.currentTarget.src=champion.artist.imageUrl!;}else{e.currentTarget.style.display='none';}}}/>}</div><div className="champion-info"><h3>{season && champion && champion.cumulativePoints>0 ? champion.artist.displayName : 'Aún sin ganador'}</h3><p className="winner-category">{season && champion?.cumulativePoints ? (champion.artist.artistType==='group'?'Grupo':'Solista')+' · '+(isMixedArtist(champion.artist)?'Mixto':champion.artist.category==='male'?'Categoría hombres':'Categoría mujeres') : 'Los votos definirán al campeón absoluto'}</p></div></div><div className="winner-scoreline"><strong>{season ? champion?.cumulativePoints || 0 : 0}</strong><span>puntos acumulados</span></div></div></article>
           <IdolWinnerCard category="male" winner={(idolLeaders ?? idolOverview?.rankings)?.male[0]}/><IdolWinnerCard category="female" winner={(idolLeaders ?? idolOverview?.rankings)?.female[0]}/>
@@ -358,34 +377,34 @@ export function App() {
         <Suspense fallback={null}><WeeklyHighlights/></Suspense>
       </>}
       {(tab==='rankings' || tab==='luck') && user && <SpecialEventVoting key={user.id} account={user.id}
-        onSaved={()=>{ void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
+        onSaved={()=>{ setDayKey(k=>k+1);void refresh().catch(e=>reportError(e,()=>refresh()));void refreshIdolOverview(); }}/>}
       {tab==='ranking' && overview && <Suspense fallback={<LoadingSkeleton/>}><RankingsPage season={season || null} standings={overview.standings} idols={idolOverview} idolError={idolOverviewError ? `${idolOverviewError.code}: ${idolOverviewError.message}` : null} onRetryIdols={()=>void refreshIdolOverview()}/></Suspense>}
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
-      {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={user?.id || 'public'} user={user} onLogin={()=>setShowLogin(true)}
+      {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={routeKey+':'+user?.id} user={user} onLogin={()=>setShowLogin(true)}
         onOpenGames={()=>{setMusicGame('idols');navigateAndFocus('games');}}/></Suspense>}
       {tab==='games' && <>
-        <GameNavigation options={musicGames} active={musicGame} onChange={setMusicGame}/>
+        <GameNavigation options={musicGames} active={musicGame} onChange={id=>{const path=gamePaths[id as keyof typeof gamePaths];if(path)openPath(tabs.games+'/'+path);}}/>
         <Suspense fallback={<LoadingSkeleton/>}>
           {musicGame === 'bingo' ? <Bingo key={user?.id || 'public'} league="idols" signedIn={!!user} onLogin={()=>setShowLogin(true)}/>
-            : <WeeklyGame key={`${musicGame}:${user?.id || 'public'}`} league={musicGame} signedIn={!!user} onLogin={()=>setShowLogin(true)}/>}
+            : <WeeklyGame key={`${routeKey}:${musicGame}:${user?.id || 'public'}`} league={musicGame} signedIn={!!user} onLogin={()=>setShowLogin(true)}/>}
         </Suspense>
       </>}
       {tab==='luck' && <Suspense fallback={<LoadingSkeleton/>}><DailyLuck key={user?.id||'public'} account={user?.id} onLogin={()=>setShowLogin(true)}/></Suspense>}
-      {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={user?.id||'public'} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
+      {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={routeKey+':'+user?.id} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}
       {tab==='voting' && <section className={card+' music-vote-panel'}><div className="flex justify-between gap-4"><div><p className="text-emerald-300 text-xs uppercase tracking-widest">Votación diaria</p><h1 className="text-3xl font-bold mt-2">Tu voto de artistas</h1><p className="text-neutral-400 mt-2">{date} · Panamá · hasta las 23:59</p></div><Lock className="text-neutral-600"/></div>
         {!user ? <div className="mt-8"><p className="mb-4">Inicia sesión para guardar tu selección.</p><button className={button} onClick={()=>setShowLogin(true)}>Entrar</button></div> : <>
           {!season && <p className="mt-6 text-amber-300">No hay una temporada activa.</p>}
-          <div className="category-tabs">{(['male','female'] as Category[]).map(c=><button key={c} aria-pressed={category===c} onClick={()=>{setCategory(c);setNotice('');}} className={'category-tab '+(category===c?'is-active':'')}>{c==='male'?'Hombres':'Mujeres'}</button>)}</div>
+          <div className="category-tabs">{(['male','female'] as Category[]).map(c=><button key={c} aria-pressed={category===c} onClick={()=>{filter('categoria',c);setCategory(c);setNotice('');}} className={'category-tab '+(category===c?'is-active':'')}>{c==='male'?'Hombres':'Mujeres'}</button>)}</div>
           {!votes || votes.competitionDate!==date ? <p className="text-neutral-400 py-6" role="status">Cargando tu votación de hoy…</p> : votedToday ? <div className="saved-vote">
             <div className="saved-vote-heading"><div className="vote-success-icon"><CheckCircle2 aria-hidden="true"/></div><div><p className="eyebrow">{category==='male'?'Hombres':'Mujeres'} · confirmado</p><h2>Ya votaste hoy</h2><p>Tu selección está guardada. Gracias por participar.</p></div></div>
             {season && <NextVoteClock competitionDate={date}/>}
             <div className="saved-ballot"><h3>Tu selección de hoy</h3><ol>{[...(currentBallot?.items || [])].sort((a,b)=>a.rankPosition-b.rankPosition).map(item=><li key={item.rankPosition}><span className="saved-ballot-rank">{String(item.rankPosition).padStart(2,'0')}</span><strong>{artists.find(artist=>artist.id===item.artistId)?.displayName || 'Artista del catálogo'}</strong><span className="saved-ballot-points">{item.pointsAwarded} pts</span></li>)}</ol></div>
-            {season && !otherVoted && <button type="button" className={button+' other-vote-button'} onClick={()=>setCategory(otherCategory)}>Votar en {otherCategory==='male'?'Hombres':'Mujeres'} <span aria-hidden="true">→</span></button>}
+            {season && !otherVoted && <button type="button" className={button+' other-vote-button'} onClick={()=>{filter('categoria',otherCategory);setCategory(otherCategory);}}>Votar en {otherCategory==='male'?'Hombres':'Mujeres'} <span aria-hidden="true">→</span></button>}
             {otherVoted && <p className="both-votes-done"><CheckCircle2 size={16} aria-hidden="true"/> Ya completaste ambas categorías.</p>}
           </div> : <>
           <DraftNote stored={draft.stored} present={selectedArtistCount > 0}/><div className="artist-ballot-fields">{selection.map((id,i)=><label key={i} className="artist-ballot-field"><span className="text-emerald-300 font-bold text-xl">{i+1}</span><select aria-label={`Artista en posición ${i+1}`} className={field} value={id} disabled={!canVote || savingVotes[category]} onChange={event=>{const id=event.target.value;draft.set(previous=>previous.map((v,j)=>j===i?id:v));}}><option value="">Elige artista</option>{eligible.map(a=><option key={a.id} value={a.id} disabled={selection.includes(a.id)&&id!==a.id}>{a.displayName}{isMixedArtist(a) ? ' · Mixto' : ''}</option>)}</select><span className="text-sm text-neutral-500">{dailyArtistPoints(i + 1)} pts</span></label>)}</div>
-          <button className={button+' mt-7'} disabled={savingVotes[category] || !canVote || !validArtistDraft} onClick={()=>void submitVote()}>{savingVotes[category]?'Guardando…':'Guardar selección'}</button><p className="text-xs text-neutral-500 mt-4">Elige de {dailyArtistLimits.min} a {dailyArtistLimits.max} artistas por categoría, en orden y sin dejar espacios.</p>
+          <button className={button+' mt-7'} disabled={savingVotes[category] || !canVote || !validArtistDraft} onClick={()=>setReviewDate(date)}>{savingVotes[category]?'Guardando…':'Guardar selección'}</button><p className="text-xs text-neutral-500 mt-4">Elige de {dailyArtistLimits.min} a {dailyArtistLimits.max} artistas por categoría, en orden y sin dejar espacios.</p>
           </>}
 
         </>}
@@ -430,6 +449,10 @@ export function App() {
         </div>
       </div>
     </footer>
+    {reviewDate && reviewDate===date && tab==='voting' && canVote && validArtistDraft && <Review
+      title={'Artistas · '+(category==='male'?'Hombres':'Mujeres')}
+      items={selection.slice(0,selectedArtistCount).map((id,i)=>({name:eligible.find(a=>a.id===id)?.displayName ?? id,points:dailyArtistPoints(i+1)}))}
+      close={()=>setReviewDate('')} confirm={()=>void submitVote()}/>}
     {voteConfirmation && <VoteConfirmation category={voteConfirmation.category} topSize={voteConfirmation.count} onClose={()=>setVoteConfirmation(null)}/>}
     {showLogin && <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5"><section role="dialog" aria-modal="true" aria-labelledby="login-title" className={card+' w-full max-w-md bg-neutral-950'}><h2 id="login-title" className="text-2xl font-bold mb-2">Entrar</h2><p className="text-neutral-400 text-sm mb-6">Usa tu usuario y contraseña para votar.</p><form className="space-y-4" onSubmit={e=>{e.preventDefault();void action(async()=>{const d=await unwrap(apiClient.login(username.trim(),password));apiClient.setToken(d.token);setUser(d.user);setPassword('');setShowLogin(false);setNotice(`Bienvenido, ${d.user.displayName}.`);});}}><input autoFocus required autoComplete="username" aria-label="Usuario" className={field} placeholder="Usuario" value={username} onChange={e=>setUsername(e.target.value)}/><input required type="password" autoComplete="current-password" aria-label="Contraseña" className={field} placeholder="Contraseña" value={password} onChange={e=>setPassword(e.target.value)}/>{error && <ErrorNotice compact error={error} onDismiss={()=>setError(null)}/>}<div className="flex justify-between items-center"><button type="button" className="text-neutral-400" disabled={busy} onClick={()=>{setShowLogin(false);setPassword('');setError(null);}}>Cancelar</button><button disabled={busy} className={button}>{busy?'Entrando…':'Entrar'}</button></div></form></section></div>}
   </div></CompetitorProfiles>;

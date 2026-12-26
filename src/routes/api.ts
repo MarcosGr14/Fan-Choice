@@ -2,6 +2,7 @@ import { version } from '../../package.json' with { type: 'json' };
 import { getWeeklyHighlights } from '../services/weeklyHighlights';
 import { getCompetitorProfile } from '../services/competitorProfiles';
 import { playWeeklyGame } from '../controllers/weeklyGamesController';
+import { journey } from '../controllers/journeyController';
 import { playBingo } from '../controllers/bingoController';
 import * as actingController from '../controllers/actingController';
 import * as specialEventsController from '../controllers/specialEventsController';
@@ -85,6 +86,8 @@ router.post('/weekly-games/:league', authenticate, playWeeklyGame);
 router.post('/bingo/:league', authenticate, playBingo);
 
 router.get('/acting', actingController.overview);
+router.get('/journey/:area', authenticate, journey);
+router.get('/acting/dashboard', authenticate, actingController.dashboard);
 router.get('/acting/me', authenticate, actingController.status);
 router.post('/acting', authenticate, actingController.submit);
 router.post('/acting/works', authenticate, actingController.addWork);

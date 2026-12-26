@@ -1,3 +1,4 @@
+import { visit, tabs, filter, gender } from './navigation';
 import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
 import { DraftNote } from './DraftNote';
 import { ProfileButton } from './CompetitorProfiles';
@@ -22,8 +23,8 @@ const currentDate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Pan
 export default function IdolLeague({user,onLogin,onOpenGames}: {user: Participant | null; onLogin:()=>void; onOpenGames:()=>void}) {
   const [data,setData] = useState<IdolOverview | null>(null);
   const [status,setStatus] = useState<IdolStatus | null>(null);
-  const [category,setCategory] = useState<Category>('male');
-  const [view,setView] = useState<'ranking'|'vote'>('ranking');
+  const [category,setCategory] = useState<Category>(gender);
+  const [view,setView] = useState<'ranking'|'vote'>(()=>location.pathname.endsWith('/votar')?'vote':'ranking');
   const [seasonId,setSeasonId] = useState('');
   const [search,setSearch] = useState('');
   const openingDraft = useBallotDraft(ballotDraftKey(user?.id, status?.seasonId, 'idol-opening'));
@@ -104,7 +105,7 @@ export default function IdolLeague({user,onLogin,onOpenGames}: {user: Participan
   }
   return <section className="idol-league space-y-6">
     <div className="section-heading"><div><p className="eyebrow">Fan Choice · Solo votos</p><h1>Idols</h1></div><span>{data.catalog.filter(idol=>idol.category==='male').length} hombres · {data.catalog.filter(idol=>idol.category==='female').length} mujeres</span></div>
-    <div className="idol-toolbar"><label>Temporada<select className="league-field" value={seasonId} disabled={busy} onChange={e=>{setSeasonId(e.target.value);setStatus(null);setData(null);setSearch('');setView('ranking');}}><option value="">Temporada actual</option>{data.seasons.filter(s=>s.status==='archived').map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><div className="category-tabs idol-view-tabs" role="group" aria-label="Sección de Idols"><button type="button" aria-pressed={view==='ranking'} className={'category-tab '+(view==='ranking'?'is-active':'')} onClick={()=>setView('ranking')}>Ranking</button><button type="button" aria-pressed={view==='vote'} className={'category-tab '+(view==='vote'?'is-active':'')} onClick={()=>{setView('vote');setSearch('');}}>Votar</button>{!seasonId && <button type="button" className="category-tab" onClick={onOpenGames}>Juegos</button>}</div></div>
+    <div className="idol-toolbar"><label>Temporada<select className="league-field" value={seasonId} disabled={busy} onChange={e=>{setSeasonId(e.target.value);setStatus(null);setData(null);setSearch('');setView('ranking');}}><option value="">Temporada actual</option>{data.seasons.filter(s=>s.status==='archived').map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><div className="category-tabs idol-view-tabs" role="group" aria-label="Sección de Idols"><button type="button" aria-pressed={view==='ranking'} className={'category-tab '+(view==='ranking'?'is-active':'')} onClick={()=>{visit(tabs.idols+location.search,false);setView('ranking');}}>Ranking</button><button type="button" aria-pressed={view==='vote'} className={'category-tab '+(view==='vote'?'is-active':'')} onClick={()=>{visit(tabs.idols+'/votar'+location.search,false);setView('vote');setSearch('');}}>Votar</button>{!seasonId && <button type="button" className="category-tab" onClick={onOpenGames}>Juegos</button>}</div></div>
     {error && <ErrorNotice compact error={error} onRetry={()=>void load()} onDismiss={()=>setError(null)}/>}
     {!data.season && <p className="league-panel">No hay una temporada activa. Puedes consultar las anteriores.</p>}
     {openingNotice && !seasonId && <p className="league-panel" role="status">Tus favoritos de las incorporaciones quedaron guardados.</p>}
@@ -115,7 +116,7 @@ export default function IdolLeague({user,onLogin,onOpenGames}: {user: Participan
           setOpeningNotice(true);
           void load();
         }}/>)}
-    {(view==='ranking' || (view==='vote' && !onboarding)) && <div className="category-tabs" role="group" aria-label="Categoría de idols">{(['male','female'] as Category[]).map(c=><button key={c} aria-pressed={category===c} className={'category-tab '+(category===c?'is-active':'')} onClick={()=>{setCategory(c);setSearch('');}}>{c==='male'?'Hombres':'Mujeres'}</button>)}</div>}
+    {(view==='ranking' || (view==='vote' && !onboarding)) && <div className="category-tabs" role="group" aria-label="Categoría de idols">{(['male','female'] as Category[]).map(c=><button key={c} aria-pressed={category===c} className={'category-tab '+(category===c?'is-active':'')} onClick={()=>{filter('categoria',c);setCategory(c);setSearch('');}}>{c==='male'?'Hombres':'Mujeres'}</button>)}</div>}
     {view==='ranking' && <>
       <div className="idol-champions">{(['male','female'] as Category[]).map(c=>{const winner=data.rankings[c][0];return <article className="league-panel" key={c}><p className="eyebrow">{data.season?.status==='archived'?'Ganador':'Líder'} · {c==='male'?'Hombres':'Mujeres'}</p><div className="idol-leader-identity">{winner?.points ? <IdolPortrait idol={winner} priority large/> : null}<h2>{winner?.points ? winner.name : 'Esperando votos'}</h2></div><p>{winner?.points ? winner.group : 'Cada categoría tiene su ganador'}</p><strong>{winner?.points || 0} <small>puntos</small></strong></article>;})}</div>
       <p className="text-neutral-400 text-sm">Empates: más primeros puestos, luego puntos diarios y, por último, identificador alfabético.</p>

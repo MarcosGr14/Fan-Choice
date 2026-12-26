@@ -9,8 +9,8 @@ import { duelPoints, isActingGame, isDuelGame, matchPoints, superMatchLimit, typ
 import { actingPeriods, actingRoster, ActingError } from './actingLeague';
 
 const matchCategories = ['male', 'female'] as const;
-const matchSize = 25;
-const duelSize = 5;
+export const matchSize = 25;
+export const duelSize = 5;
 const dayMs = 86_400_000;
 // Keep previously recorded Monday rounds under their original keys.
 const firstThursdayRound = '2026-12-10';
@@ -19,7 +19,7 @@ function addDays(day: string, days: number) {
   return new Date(Date.parse(day) + days * dayMs).toISOString().slice(0, 10);
 }
 
-function gamePeriod(now: Date) {
+export function gamePeriod(now: Date) {
   const { date, week: monday } = actingPeriods(now);
   const thursday = addDays(monday, 3);
   if (thursday < firstThursdayRound) return { date, start: monday, previous: addDays(monday, -7), end: addDays(monday, 7) };

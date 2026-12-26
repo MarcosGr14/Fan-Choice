@@ -1113,3 +1113,45 @@
 @media(max-width:360px) {
   .footer-top { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Daily progress stays compact on both league home pages. */
+.journey { display:grid; gap:10px; width:100%; padding:clamp(14px,2vw,20px); border:1px solid var(--line); border-radius:18px; color:var(--text); background:var(--panel); }
+.journey-head { display:flex; align-items:center; gap:clamp(10px,2vw,22px); min-width:0; }
+.journey-head>div:first-child { display:grid; gap:4px; flex:none; }
+.journey-head h2 { display:flex; align-items:center; gap:9px; font:600 clamp(14px,1.5vw,18px)/1.25 var(--font-display); letter-spacing:-.04em; }
+.journey-head h2 svg { flex:none; color:var(--green); }
+.journey-head small,.journey-head>p { color:var(--muted); font-size:12px; }
+.journey-next { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:1; min-width:0; padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; background:var(--surface); }
+.journey-next span,.journey-list button>span { display:grid; gap:3px; min-width:0; }
+.journey-next small,.journey-list small { color:var(--muted); font-size:11px; }
+.journey-next strong,.journey-list strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.journey-next>svg { flex:none; color:var(--green); }
+.journey-head>.home-link-button { flex:none; white-space:nowrap; }
+.journey-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:8px; border-top:1px solid var(--line); }
+.journey-list button { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:11px; text-align:left; background:var(--surface); }
+.journey-list button>span { flex:1; }
+.journey-list button>b { flex:none; color:var(--muted); font-size:12px; }
+.journey-list button>svg { flex:none; color:var(--green); }
+.journey button { transition:transform .16s ease,border-color .16s ease,background-color .16s ease; }
+.journey button:hover { transform:translateY(-1px); border-color:var(--green); }
+.review-vote { z-index:1000; text-align:left; }
+.review-vote h2 { font-size:clamp(24px,5vw,34px); line-height:1.2; }
+.review-vote>p { margin-top:8px; }
+.review-vote ol { display:grid; gap:6px; max-height:min(45dvh,380px); overflow:auto; margin:18px 0; padding:0; list-style:none; }
+.review-vote li { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); font-size:13px; }
+.review-vote li span { min-width:0; overflow-wrap:anywhere; }
+.review-vote li b { flex:none; color:var(--green); }
+.review-vote>div { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:9px; margin-top:18px; }
+.site-nav.has-left { mask-image:linear-gradient(to right,transparent,#000 20px,#000 100%); }
+.site-nav.has-right { mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 20px),transparent); }
+.site-nav.has-left.has-right { mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 20px),transparent); }
+@media(max-width:700px) {
+ .journey-head { flex-wrap:wrap; gap:10px; }
+ .journey-head>div:first-child { flex:1 0 calc(100% - 100px); }
+ .journey-next { order:3; flex:1 0 100%; }
+ .journey-list { grid-template-columns:1fr; }
+ .review-vote { padding:24px 18px; }
+ .review-vote>div { justify-content:stretch; }
+ .review-vote>div>* { flex:1; }
+}
+@media(prefers-reduced-motion:reduce) { .journey button { transition:none; } }

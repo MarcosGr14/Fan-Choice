@@ -65,6 +65,23 @@ export class PostgresPersistence {
     return readActiveActing(this.pool, options);
   }
 
+  async journeyGames(participant: string, league: 'acting' | 'idols', season: string | null, week: string, day: string) {
+    // Read only this account's progress. Never create a deck or reveal an upcoming question.
+    const { rows: [result] } = await this.pool.query<{
+      votes: { league: string; category: string }[];
+      board: Pick<import('../types/bingo').BingoBoard, 'questions' | 'answers'> | null;
+    }>(`SELECT
+       (SELECT coalesce(json_agg(json_build_object('league', league, 'category', category)), '[]')
+          FROM public.weekly_game_votes
+         WHERE participant_id=$1 AND week=$2 AND season_id = CASE WHEN $3::text='acting'
+           THEN (SELECT id::text FROM public.acting_seasons WHERE closed_at IS NULL) ELSE $4::text END
+           AND league = ANY($6::text[])) AS votes,
+       (SELECT json_build_object('questions', questions, 'answers', answers)
+          FROM public.bingo_boards WHERE participant_id=$1 AND league=$3 AND day=$5) AS board`,
+      [participant, week, league, season, day, league === 'acting' ? ['acting','acting-duels'] : ['idols','idol-duels','groups']]);
+    return result;
+  }
+
   withActing<T>(write: boolean, work: (session: ActingSession) => Promise<T>) {
     return withActingPostgres(this.pool, write, work);
   }

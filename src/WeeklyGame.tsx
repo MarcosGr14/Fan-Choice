@@ -1,3 +1,4 @@
+import { gender, filter } from './navigation';
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Check, Heart, Star, Swords, X } from 'lucide-react';
 import { apiClient } from './services/apiClient';
@@ -49,7 +50,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   const title = league === 'groups' ? 'Duelos de grupos' : league === 'idol-duels' ? 'Duelos de Idols'
     : league === 'acting-duels' ? 'Duelos de Actuación' : 'Match o Pass';
   const [state, setState] = useState<GameState>();
-  const [category, setCategory] = useState<GameCategory>(duels ? 'duels' : 'male');
+  const [category, setCategory] = useState<GameCategory>(duels ? 'duels' : gender());
   const [error, setError] = useState<UserError>();
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -73,6 +74,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   async function send(next: GameCategory, play?: { card: GameCard; decision: MatchDecision | 'duel' }) {
     if (!signedIn || lock.current || (play && !state)) return;
     lock.current = true;
+    if (!duels) filter('categoria',next);
     setCategory(next);
     setError(undefined);
     setBusy(true);
@@ -117,7 +119,7 @@ export default function WeeklyGame({ league, signedIn, onLogin, onAward }: {
   const roundComplete = complete && (duels || Object.keys(genders).every(gender =>
     state?.progress[gender as keyof typeof genders]?.played === state?.progress[gender as keyof typeof genders]?.total));
   const ready = !!currentCard && !error;
-  return <section className="league-panel weekly-game" aria-labelledby={titleId}>
+  return <section className="league-panel weekly-game" data-playing={ready} aria-labelledby={titleId}>
     <header className="weekly-game-header">
       {duels ? <Swords size={25} aria-hidden="true"/> : <Heart size={25} aria-hidden="true"/>}
       <div><h2 id={titleId}>{title}</h2>
