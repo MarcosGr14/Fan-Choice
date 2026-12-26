@@ -1,6 +1,24 @@
 # Changelog — Fan Choice
 
-Cambios notables ordenados del más reciente al más antiguo. Las referencias son commits reales del historial de Git; no se asignan versiones de producto.
+Cambios notables recientes. Las entradas anteriores están identificadas por commit.
+
+## 2026-12-25 — Versión 1.3.0 · FLOW y DAILY
+
+### Añadido y mejorado
+
+- Las rutas directas de las ligas conservan filtros. Los botones atrás y adelante restauran la vista y la posición de desplazamiento.
+- El panel **Mi jornada** resume el progreso personal de Música y Actuación, los cierres y enlaces directos a pendientes. Su lectura no inicia rondas de juegos ni crea tableros.
+- La vista de Actuación comparte la consulta del resumen y el estado de cuenta. El progreso de juegos se consulta solo para la cuenta autenticada.
+- Antes de guardar los votos diarios de artistas y los votos de Actuación se puede revisar la selección y los puntos.
+- La tirada de Nochebuena de Actuación se puede jugar el 25 de diciembre de 2026 junto con el regalo de Navidad.
+- Mejoras adaptables para móvil, tableta y escritorio.
+
+### Verificación
+
+- 137 pruebas locales, TypeScript y compilación de producción pasaron.
+- Navegación y rutas principales revisadas a 390, 768 y 1366 píxeles. No se detectó desbordamiento horizontal y el botón atrás restauró la posición previa.
+- Sin cambios de esquema de base de datos.
+
 
 ## 2026-11-25 — `9b0fd64`
 

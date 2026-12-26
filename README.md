@@ -31,9 +31,11 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 - **Archivo de temporadas:** resultados preservados al cierre, incluidos los rankings de idols.
 - **Experiencia adaptable:** temas claro y oscuro, navegación responsive e instalación como aplicación web progresiva (PWA).
 
-## Navegación
+## Navegación y jornada
 
-El menú de Música reúne Inicio, Ranking, Idols, Votar, Mega Voto, Duelos y Suerte diaria. **Actuación** aparece como último acceso destacado. En la liga de Actuación, el último botón es **Música** y vuelve al inicio de la liga musical.
+El menú de Música reúne Inicio, Ranking, Idols, Votar, Mega Voto, Duelos y Suerte diaria. **Actuación** aparece como último acceso destacado. En la liga de Actuación, el último botón es **Música** y vuelve al inicio de la liga musical. Las vistas y los filtros tienen rutas directas. Al volver o avanzar con el navegador, la liga conserva la pantalla y la posición anteriores.
+
+En el inicio de cada liga, **Mi jornada** resume las votaciones, juegos y actividades disponibles para la cuenta. Muestra el avance y la hora límite en Panamá, y permite abrir una actividad pendiente. Leer el resumen no sortea rondas ni crea tableros. Antes de guardar una selección de voto, la pantalla muestra los nombres, las posiciones y los puntos para confirmarlos.
 
 El pie de página da acceso a **Archivo** y **Stats · Spotify** e incluye los créditos y las licencias de las tipografías.
 
@@ -69,6 +71,12 @@ Los votos semanales comienzan los lunes y los mensuales el primer día de cada m
 | Cumpleaños de idol o aniversario de debut | 150 automáticos |
 
 Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cumpleaños y aniversarios del catálogo se activan a medianoche en Corea y aparecen en **Celebraciones de hoy**.
+
+## Versión 1.3.0 · FLOW y DAILY
+
+La navegación conserva rutas directas y filtros de liga. Los botones atrás y adelante recuperan la vista y posición previas. La portada muestra el panel **Mi jornada** en Música y Actuación, con avance, próximos cierres y accesos a tareas pendientes. El panel consulta progreso ya guardado y mantiene privadas sus respuestas. Los votos de artistas y Actuación presentan una revisión con puntos antes de guardar. El resumen del inicio de Actuación y el estado de cuenta comparten una consulta de servidor. No requiere migración de base de datos ni variables nuevas.
+
+La suite local registró 137 pruebas exitosas. TypeScript y la compilación de producción pasaron. Una revisión de navegador comprobó rutas de Música y Actuación en 390, 768 y 1366 píxeles, sin desbordamiento horizontal, con recuperación de 700 px al volver atrás. El despliegue de producción queda sujeto a la confirmación del servicio tras recibir el push. No hay migraciones pendientes para esta versión.
 
 ## Versión 1.1.0 · Equilibrio en pantalla
 
