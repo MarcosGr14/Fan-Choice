@@ -1156,3 +1156,15 @@
  .review-vote>div>* { flex:1; }
 }
 @media(prefers-reduced-motion:reduce) { .journey button { transition:none; } }
+
+.archive-heading h1 { font-size: clamp(1.5rem, 4vw, 2.6rem); }
+.archive-editions { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,18rem),1fr)); gap: 12px; }
+.archive-editions button {
+  display: grid; gap: 6px; text-align: left; padding: 18px; align-content: start;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere;
+}
+.archive-editions button[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 -3px var(--green); }
+.archive-editions button:hover { border-color: var(--accent); }
+.archive-editions small { color: var(--muted); }
+.archive-editions span { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: .9rem; }
+.archive-editions svg { flex: none; color: var(--green); }

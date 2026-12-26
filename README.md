@@ -35,7 +35,7 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 
 ## Navegación y jornada
 
-El menú de Música reúne Inicio, Ranking, Idols, Votar, Mega Voto, Duelos y Suerte diaria. **Actuación** aparece como último acceso destacado. En la liga de Actuación, el último botón es **Música** y vuelve al inicio de la liga musical. Las vistas y los filtros tienen rutas directas. Al volver o avanzar con el navegador, la liga conserva la pantalla y la posición anteriores.
+El menú de Música reúne Inicio, Ranking, Idols, Votar, Mega Voto, Juegos y Suerte diaria. **Actuación** aparece como último acceso destacado. En la liga de Actuación, el último botón es **Música** y vuelve al inicio de la liga musical. Las vistas y los filtros tienen rutas directas. Al volver o avanzar con el navegador, la liga conserva la pantalla y la posición anteriores.
 
 En el inicio de cada liga, **Mi jornada** resume las votaciones, juegos y actividades disponibles para la cuenta. Muestra el avance y la hora límite en Panamá, y permite abrir una actividad pendiente. Leer el resumen no sortea rondas ni crea tableros. Antes de guardar una selección de voto, la pantalla muestra los nombres, las posiciones y los puntos para confirmarlos.
 
@@ -73,6 +73,12 @@ Los votos semanales comienzan los lunes y los mensuales el primer día de cada m
 | Cumpleaños de idol o aniversario de debut | 150 automáticos |
 
 Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cumpleaños y aniversarios del catálogo se activan a medianoche en Corea y aparecen en **Celebraciones de hoy**.
+
+## Versión 1.5.0 · LEGACY
+
+En **Archivo**, las ediciones de Música aparecen de la más reciente a la más antigua, con fecha de cierre y campeón cuando hay puntos. Cada edición tiene un enlace propio. La gala reúne los tres primeros puestos con puntos por categoría y permite abrir sus perfiles. Los resultados completos del Top 10 siguen debajo.
+
+Desde el archivo puedes pasar al ranking histórico de Actuación. El enlace conserva la temporada, el país y la clasificación elegida. Los podios de la gala reflejan el cierre global de cada categoría. Los filtros se aplican a las listas del ranking.
 
 ## Versión 1.3.0 · FLOW y DAILY
 

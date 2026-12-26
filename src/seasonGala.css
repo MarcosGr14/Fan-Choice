@@ -15,11 +15,31 @@
 .gala-section { border-top: 1px solid var(--line); }
 .gala-section > h3 { font-size: 1.07rem; font-weight: 700; margin-bottom: 10px; }
 .gala-winners, .gala-moments, .gala-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.gala-winner, .gala-moment { padding: 10px; border-radius: 9px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.gala-board, .gala-moment { padding: 10px; border-radius: 9px; border: 1px solid var(--line); overflow-wrap: anywhere; }
 .gala-winner b { white-space: nowrap; font-size: .82rem; }
 .gala-moment h4 { font-weight: 700; margin-bottom: 5px; }
 .gala-moment p + p { margin-top: 5px; }
 .gala-stats { margin-top: 13px; }
 .gala-stats div { background: var(--surface); padding: 9px; border-radius: 9px; }
 .gala-stats dd { font-size: 1.2rem; font-weight: 700; }
-@media (max-width: 600px) { .gala-winners, .gala-moments { grid-template-columns: 1fr; } .gala-portrait { width: 43px; height: 43px; } }
+@media (max-width: 800px) { .gala-winners, .gala-moments { grid-template-columns: 1fr; } .gala-portrait { width: 43px; height: 43px; } }
+
+.gala-board h4 { padding: 3px 6px 10px; font-size: .88rem; font-weight: 700; }
+.gala-board .gala-winner {
+  grid-template-columns: 2ch auto minmax(0,1fr) auto;
+  padding: 8px 6px;
+  gap: clamp(6px, 1vw, 12px);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.gala-winner:first-child { background: color-mix(in srgb,var(--volt) 12%,var(--panel)); }
+.gala-winner:first-child .gala-position, .gala-champion svg { color: var(--green); }
+.gala-position { color: var(--muted); font-weight: 800; font-size: .8rem; }
+.gala-winner:not(:first-child) .gala-portrait { width: 38px; height: 38px; }
+.gala-stats div, .gala-champion { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .gala-champion, .gala-board .gala-winner { grid-template-columns: auto minmax(0,1fr); row-gap: 2px; }
+  .gala-board .gala-winner { grid-template-columns: 2ch auto minmax(0,1fr); }
+  .gala-position, .gala-portrait { grid-row: span 2; }
+  .gala-champion > strong, .gala-winner b { grid-column: -2; white-space: normal; }
+}

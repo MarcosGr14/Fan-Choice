@@ -1,11 +1,11 @@
-import { visit, tabs, readTab, listenBack, useNavEdges, musicRoute, gamePaths, filter, gender } from './navigation';
+import { visit, tabs, query, readTab, listenBack, useNavEdges, musicRoute, gamePaths, filter, gender } from './navigation';
 import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
 import { DraftNote } from './DraftNote';
 import { CompetitorProfiles, ProfileButton } from './CompetitorProfiles';
 import { isMixedArtist, matchesArtistCategory } from './types/artistCategory';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from './data/voteRules';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Trophy, LogOut, Lock, CalendarDays, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords, Grid3X3 } from 'lucide-react';
+import { Trophy, LogOut, Lock, Plus, CheckCircle2, Sun, Moon, Crown, ArrowRight, ArrowLeft, Sparkles, Users, ChevronDown, UserRound, Clapperboard, Archive, BarChart3, Heart, Swords, Grid3X3 } from 'lucide-react';
 import { GameNavigation } from './GameNavigation';
 import type { GameLeague } from './types/weeklyGames';
 import { Review } from './Review';
@@ -74,7 +74,7 @@ type Overview = {
 };
 type SavedBallot = { status: 'saved' | 'unsubmitted'; items: {artistId: string; rankPosition: number; pointsAwarded: number}[] };
 type Votes = { competitionDate: string; isLocked: boolean; maleBallot: SavedBallot; femaleBallot: SavedBallot };
-type ArchiveSummary = { seasonId: string; name: string; closedAt: string; totalVotesCast: number; totalStreamsLogged: number };
+type ArchiveSummary = { absoluteChampion?: { displayName: string; totalPoints: number } | null; seasonId: string; name: string; closedAt: string; totalVotesCast: number; totalStreamsLogged: number };
 const field = 'league-field';
 const button = 'league-button';
 const card = 'league-panel';
@@ -93,7 +93,7 @@ function Ladder({title, rows}: {title: string; rows: ArtistCumulativeStats[]}) {
         <ProfileButton league="artist" id={s.artist.id} name={s.artist.displayName}/>
         <div className="rank-position"><span className="sr-only">Posición </span><strong>{String(i+1).padStart(2,'0')}</strong><span className={'rank-change '+(s.isNewEntry || s.rankDelta>0?'rank-up':s.rankDelta<0?'rank-down':'')}>{s.isNewEntry?'NUEVO':s.rankDelta>0?`↑ ${s.rankDelta}`:s.rankDelta<0?`↓ ${Math.abs(s.rankDelta)}`:'—'}</span></div>
         <div className="artist-photo"><span aria-hidden="true" className="photo-initials">{s.artist.displayName.split(' ').map(word=>word[0]).slice(0,2).join('')}</span>{s.artist.imageUrl && <img src={i<3?s.artist.imageUrl.replace('ab6761610000e5eb','ab6761610000f178'):s.artist.imageUrl} alt={s.artist.displayName} loading={i<3?"eager":"lazy"} fetchPriority={i<3?"high":"low"} decoding="async" width={110} height={110} onError={e=>{if(e.currentTarget.getAttribute('src')!==s.artist.imageUrl){e.currentTarget.src=s.artist.imageUrl;}else{e.currentTarget.style.display='none';}}}/>}</div>
-        <div className="artist-identity"><h3>{s.artist.displayName}</h3><p>{s.artist.artistType==='group'?'Grupo':'Solista'} · {s.artist.originCountry}</p><span className="today-score">Hoy +{s.todayPoints}</span></div>
+        <div className="artist-identity"><h3>{s.artist.displayName}</h3><p>{s.artist.artistType==='group'?'Grupo':'Solista'} · {s.artist.originCountry}</p><span className="today-score">Último día +{s.todayPoints}</span></div>
         <div className="artist-metrics"><div className="metric metric-votes"><span>Votos</span><strong>{s.cumulativeVotePoints.toLocaleString('es')}</strong></div><div className="metric metric-streams"><span>Streams</span><strong>{s.cumulativeStreams.toLocaleString('es')}</strong></div><div className="metric metric-bonus"><span>Bonus</span><strong>{s.cumulativeBonusPoints.toLocaleString('es')}</strong></div></div>
         <div className="artist-total"><span>Total</span><strong>{s.cumulativePoints.toLocaleString('es')}</strong></div>
       </li>)}
@@ -110,8 +110,8 @@ function CategoryRankings({maleRows, femaleRows}: {maleRows: ArtistCumulativeSta
   const [visibleCategory, setVisibleCategory] = useState<Category>(gender);
   return <div className="category-rankings">
     <div className="category-tabs ranking-category-tabs" role="group" aria-label="Categoría del ranking">
-      <button type="button" aria-pressed={visibleCategory==='male'} className={'category-tab '+(visibleCategory==='male'?'is-active':'')} onClick={()=>setVisibleCategory('male')}>Hombres</button>
-      <button type="button" aria-pressed={visibleCategory==='female'} className={'category-tab '+(visibleCategory==='female'?'is-active':'')} onClick={()=>setVisibleCategory('female')}>Mujeres</button>
+      <button type="button" aria-pressed={visibleCategory==='male'} className={'category-tab '+(visibleCategory==='male'?'is-active':'')} onClick={()=>{filter('categoria','male');setVisibleCategory('male');}}>Hombres</button>
+      <button type="button" aria-pressed={visibleCategory==='female'} className={'category-tab '+(visibleCategory==='female'?'is-active':'')} onClick={()=>{filter('categoria','female');setVisibleCategory('female');}}>Mujeres</button>
     </div>
     <Ladder key={visibleCategory} title={visibleCategory==='male'?'Hombres':'Mujeres'} rows={visibleCategory==='male'?maleRows:femaleRows}/>
   </div>;
@@ -121,7 +121,7 @@ function ArchivedIdolRankings({rankings}: {rankings?: IdolRankings}) {
   if (!rankings) return <section className={card}><h2 className="text-2xl font-bold">Resultados de idols · Top 10</h2><p className="mt-3 text-neutral-400">No hay un registro de resultados de idols para esta temporada.</p></section>;
   const hasVotes = [...rankings.male, ...rankings.female].some(row => row.points > 0);
   return <section className="space-y-5">
-    <div><h2 className="text-2xl font-bold">Resultados de idols · Top 10</h2><p className="mt-2 text-sm text-neutral-400">Puntuación final: favoritos, votos diarios y votos especiales semanales/mensuales.</p></div>
+    <div><h2 className="text-2xl font-bold">Resultados de idols · Top 10</h2><p className="mt-2 text-sm text-neutral-400">Puntos acumulados al cierre de la temporada.</p></div>
     {!hasVotes && <p className={card+' text-neutral-400'}>Esta temporada no tiene votos de idols registrados.</p>}
     {hasVotes && <div className="grid lg:grid-cols-2 gap-6">{(['male','female'] as const).map(category => {
       const rows = rankings[category].slice(0,10);
@@ -130,12 +130,33 @@ function ArchivedIdolRankings({rankings}: {rankings?: IdolRankings}) {
         <ol className="idol-ranking">{rows.map(row => <li key={row.id} className="profile-linked-row"><ProfileButton league="idol" id={row.id} name={row.name}/>
           <span className="rank-position">{String(row.rank).padStart(2,'0')}</span>
           <IdolPortrait idol={row} priority={row.rank<=3}/>
-          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}{!!row.eventPoints && ` · Eventos ${row.eventPoints}`}</small></div>
+          <div className="min-w-0"><h3>{row.name}</h3><p>{row.group}</p><small>Favoritos {row.favoritePoints} · Votos {row.votePoints} · Mega voto {row.periodicPoints||0}{!!row.luckPoints && ` · Suerte diaria ${row.luckPoints}`}{!!row.eventPoints && ` · Eventos ${row.eventPoints}`}{!!row.gamePoints && ` · Juegos ${row.gamePoints}`}</small></div>
           <div className="idol-total"><small>Total</small><strong>{row.points}</strong></div>
         </li>)}</ol>
       </section>;
     })}</div>}
   </section>;
+}
+
+function ArchiveResults({seasonId}: {seasonId:string}) {
+  const [archive,setArchive] = useState<ArchivedSeasonRecord>();
+  const [error,setError] = useState<UserError>();
+  const [attempt,retry] = useState(0);
+  useEffect(()=>{
+    let active = true;
+    setError(undefined);
+    void unwrap(apiClient.getArchivedSeason(seasonId)).then(data=>{
+      if (active) setArchive(data.archive);
+    }).catch(reason=>{ if (active) setError(toUserError(reason)); });
+    return ()=>{ active=false; };
+  },[seasonId,attempt]);
+  if (error) return <ErrorNotice error={error} onRetry={()=>retry(n=>n+1)}/>;
+  if (!archive) return <LoadingSkeleton/>;
+  return <>
+    <Suspense fallback={<LoadingSkeleton/>}><MusicSeasonGala archive={archive}/></Suspense>
+    <CategoryRankings key={gender()} maleRows={archive.maleTop10} femaleRows={archive.femaleTop10}/>
+    <ArchivedIdolRankings rankings={archive.idolRankings}/>
+  </>;
 }
 
 export function App() {
@@ -157,7 +178,7 @@ export function App() {
   const [artists,setArtists] = useState<Artist[]>([]);
   const [archives,setArchives] = useState<ArchiveSummary[]>([]);
   const [archivesLoaded,setArchivesLoaded] = useState(false);
-  const [archive,setArchive] = useState<ArchivedSeasonRecord | null>(null);
+  const selectedSeason = tab === 'archive' ? query('temporada') : null;
   const [votes,setVotes] = useState<Votes | null>(null);
   const [category,setCategory] = useState<Category>(gender);
   const [error,setError] = useState<UserError | null>(null);
@@ -227,7 +248,7 @@ export function App() {
   }
   async function refreshArchives() {
     const a = await unwrap(apiClient.getArchivedSeasons());
-    setArchives(a.seasons);setArchivesLoaded(true);
+    setArchives([...a.seasons].sort((a,b)=>Date.parse(b.closedAt)-Date.parse(a.closedAt)));setArchivesLoaded(true);
   }
   async function refreshVotes() {
     if (!apiClient.getToken()) {setVotes(null);return;}
@@ -409,7 +430,24 @@ export function App() {
 
         </>}
       </section>}
-      {tab==='archive' && <><h1 className="text-3xl font-bold">Archivo de temporadas</h1>{!archivesLoaded && !error && <LoadingSkeleton/>}{archivesLoaded && !archives.length && <p className={card}>Aún no hay temporadas cerradas.</p>}<div className="flex flex-wrap gap-3">{archives.map(a=><button key={a.seasonId} className={card+' text-left hover:border-emerald-600'} disabled={busy} onClick={()=>void action(async()=>{const data=await unwrap(apiClient.getArchivedSeason(a.seasonId));setArchive(data.archive);})}><CalendarDays className="text-emerald-400 mb-2"/><strong>{a.name}</strong><p className="text-sm text-neutral-500">Cerrada {time(a.closedAt)}</p></button>)}</div>{archive && <><Suspense fallback={<LoadingSkeleton/>}><MusicSeasonGala archive={archive}/></Suspense><CategoryRankings key={archive.season.id} maleRows={archive.maleTop10} femaleRows={archive.femaleTop10}/><ArchivedIdolRankings rankings={archive.idolRankings}/></>}</>}
+      {tab==='archive' && <>
+        <header className="home-section-heading archive-heading">
+          <div><p className="home-section-kicker">Fan Choice · Música</p><h1>Archivo de temporadas</h1></div>
+          <button className="home-link-button" onClick={()=>openPath('/actuacion/ranking?archivo=1')}>Archivo de Actuación <ArrowRight size={16}/></button>
+        </header>
+        {!archivesLoaded && !error && <LoadingSkeleton/>}
+        {archivesLoaded && !archives.length && <p className={card}>Aún no hay temporadas cerradas.</p>}
+        <div className="archive-editions">{archives.map(a=>
+          <button key={a.seasonId} aria-pressed={selectedSeason===a.seasonId}
+            onClick={()=>openPath(tabs.archive+'?temporada='+encodeURIComponent(a.seasonId)+'&categoria='+gender())}>
+            <strong>{a.name}</strong><small>Cierre · {time(a.closedAt)} · Panamá</small>
+            {a.absoluteChampion && a.absoluteChampion.totalPoints>0 &&
+              <span><Crown size={16}/> {a.absoluteChampion.displayName} · {a.absoluteChampion.totalPoints.toLocaleString('es-PA')} pts</span>}
+          </button>)}</div>
+        {archivesLoaded && selectedSeason && (archives.some(a=>a.seasonId===selectedSeason)
+          ? <ArchiveResults key={selectedSeason} seasonId={selectedSeason}/>
+          : <p role="status">Esta edición no está disponible. Elige otra temporada.</p>)}
+      </>}
       {tab==='admin' && user?.role==='admin' && <><h1 className="text-3xl font-bold">Administración</h1><Suspense fallback={<LoadingSkeleton/>}><ActingCatalogForm/></Suspense><div className="grid lg:grid-cols-2 gap-6">
         <section className={card}><h2 className="text-xl font-bold mb-3">Sincronizar reproducciones</h2><p className="text-neutral-400 text-sm mb-5">Actualización automática cada 15 minutos. Elige un día para sincronizarlo.</p><input aria-label="Fecha de sincronización" type="date" max={date} className={field} value={syncDate} onChange={e=>setSyncDate(e.target.value)}/><button disabled={busy} className={button+' mt-4'} onClick={()=>void action(async()=>{const d=await unwrap(apiClient.triggerSync(syncDate));await refresh(true);setNotice(`Sincronización completada: ${d.syncResult.recordsProcessed} registros guardados.${d.syncResult.ignoredArtists?.length ? ' Fuera del catálogo: ' + d.syncResult.ignoredArtists.join(', ') + '.' : ''}`);})}>{busy?'Procesando…':'Sincronizar día'}</button></section>
         <section className={card}><h2 className="text-xl font-bold mb-3">{season?'Cerrar temporada':'Crear temporada'}</h2>{season ? <><p className="text-neutral-400 text-sm mb-4">Se congelarán los resultados de {season.name}. Esta operación no se puede deshacer desde la aplicación. Escribe FREEZE_SEASON para confirmar.</p><input aria-label="Confirmar cierre" className={field} value={confirmation} onChange={e=>setConfirmation(e.target.value)} placeholder="FREEZE_SEASON"/><button className={button+' mt-4'} disabled={busy||confirmation!=='FREEZE_SEASON'} onClick={()=>void action(async()=>{await unwrap(apiClient.request(`/admin/seasons/${season.id}/close`,{method:'POST',body:JSON.stringify({confirmCode:confirmation})}));setConfirmation('');await Promise.all([refresh(),refreshArchives()]);setNotice('Temporada cerrada. Sus resultados están guardados en el archivo.');})}>Cerrar y archivar</button></> : <form className="space-y-3" onSubmit={e=>{e.preventDefault();void action(async()=>{await unwrap(apiClient.request('/admin/seasons',{method:'POST',body:JSON.stringify({name:seasonName,description:seasonDescription,startDate:seasonStart})}));await refresh();setSeasonName('');setNotice('Temporada creada. La importación automática recuperará sus reproducciones.');});}}><input required maxLength={100} aria-label="Nombre de temporada" placeholder="Nombre de la temporada" className={field} value={seasonName} onChange={e=>setSeasonName(e.target.value)}/><textarea aria-label="Descripción" placeholder="Descripción (opcional)" className={field} value={seasonDescription} onChange={e=>setSeasonDescription(e.target.value)}/><input required aria-label="Inicio de temporada" type="date" className={field} value={seasonStart} onChange={e=>setSeasonStart(e.target.value)}/><button disabled={busy} className={button}>Crear temporada</button></form>}</section>

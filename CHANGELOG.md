@@ -2,6 +2,14 @@
 
 Cambios notables recientes. Las entradas anteriores están identificadas por commit.
 
+## Versión 1.5.0 · LEGACY y revisión final
+
+- Podios por categoría en las galas de Música y Actuación, con perfiles y puntos del cierre.
+- Archivo de Música ordenado por fecha, con acceso al historial de Actuación y enlaces recuperables por edición y filtros.
+- Corrección de la etiqueta de puntos del último día e inclusión de puntos de juegos en el desglose de idols.
+- Verificación local con 137 pruebas, TypeScript, compilación y navegación en Chromium a 390, 768 y 1366 px. La gala de Música se revisó con datos de demostración.
+- Sin cambios de esquema ni de puntuación.
+
 ## 2026-12-26 — Versión 1.4.0 · PLAY e INSIGHT
 
 ### Añadido y mejorado

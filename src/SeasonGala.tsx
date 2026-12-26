@@ -34,7 +34,7 @@ function Gala({ name, closedAt, champion, boards, climb, moments }: {
   name: string; closedAt: string; champion?: GalaWinner; boards: GalaWinner[][]; climb?: GalaClimb | null; moments: GalaMoment[];
 }) {
   const id = useId();
-  const winners = boards.flatMap(([first]) => first && first.points > 0 ? [first] : []);
+  const podiums = boards.filter(board => board[0]?.points > 0);
   const margin = closeMargins(boards);
   return <section className="season-gala" aria-labelledby={id}>
     <header className="gala-header">
@@ -48,14 +48,21 @@ function Gala({ name, closedAt, champion, boards, climb, moments }: {
       <div><p><Crown size={16} aria-hidden="true"/> {champion.category}</p><h3>{champion.name}</h3></div>
       <strong>{number.format(champion.points)} pts</strong>
     </article>}
-    <div className="gala-section"><h3>Ganadores por categoría</h3>
-      {winners.length ? <ul className="gala-winners">{winners.map(winner => <li className="gala-winner profile-linked-row"
-        key={winner.league + ':' + winner.category}>
-        <ProfileButton league={winner.league} id={winner.id} name={winner.name}/>
-        <GalaPortrait entry={winner}/>
-        <div><p>{winner.category}</p><strong>{winner.name}</strong></div>
-        <b>{number.format(winner.points)} pts</b>
-      </li>)}</ul> : <p>El archivo no registra ganadores con puntos.</p>}
+    <div className="gala-section"><h3>Podios de la temporada</h3>
+      {podiums.length ? <div className="gala-winners">{podiums.map(board =>
+        <section className="gala-board" key={board[0].category}>
+          <h4>{board[0].category}</h4>
+          <ol>{board.slice(0, 3).map((entry, index) => entry.points > 0 && (
+            <li className="gala-winner profile-linked-row" key={entry.id}>
+              <ProfileButton league={entry.league} id={entry.id} name={entry.name}/>
+              <span className="gala-position">0{index + 1}</span>
+              <GalaPortrait entry={entry}/>
+              <strong>{entry.name}</strong>
+              <b>{number.format(entry.points)} pts</b>
+            </li>
+          ))}</ol>
+        </section>
+      )}</div> : <p>El archivo no registra ganadores con puntos.</p>}
     </div>
     <div className="gala-section"><h3>Momentos destacados</h3>
       <div className="gala-moments">
@@ -86,8 +93,8 @@ export function MusicSeasonGala({ archive }: { archive: ArchivedSeasonRecord }) 
   const boards = [
     archive.maleTop10.map(row => artistWinner(row, 'Artistas · Hombres')),
     archive.femaleTop10.map(row => artistWinner(row, 'Artistas · Mujeres')),
-    (archive.idolRankings?.male ?? []).slice(0, 2).map(row => idolWinner(row, 'Idols · Hombres')),
-    (archive.idolRankings?.female ?? []).slice(0, 2).map(row => idolWinner(row, 'Idols · Mujeres')),
+    (archive.idolRankings?.male ?? []).slice(0, 3).map(row => idolWinner(row, 'Idols · Hombres')),
+    (archive.idolRankings?.female ?? []).slice(0, 3).map(row => idolWinner(row, 'Idols · Mujeres')),
   ];
   return <Gala name={archive.season.name} closedAt={archive.closedAt} boards={boards}
     champion={archive.absoluteChampion ? artistWinner(archive.absoluteChampion, 'Campeón absoluto · Artistas') : undefined}

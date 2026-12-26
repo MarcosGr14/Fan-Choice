@@ -158,9 +158,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
   const [diceScopeIndex, setDiceScopeIndex] = useState(0);
   const [animateDice, setAnimateDice] = useState(false);
   const [expandedRank, setExpandedRank] = useState<Partial<Record<ActingCategory | 'all', boolean>>>({});
-  const [rankCountry, setRankCountry] = useState<ActingCountry | 'all'>('all');
-  const [rankCategory, setRankCategory] = useState<keyof typeof rankViews>('split');
-  const [archive, setArchive] = useState('');
+  const [rankCountry, setRankCountry] = useState<ActingCountry | 'all'>(()=>routeSection()==='ranking' ? countries.find(([id])=>id===param('pais'))?.[0] ?? 'all' : 'all');
+  const [rankCategory, setRankCategory] = useState<keyof typeof rankViews>(()=> (Object.keys(rankViews) as (keyof typeof rankViews)[]).find(id=>id===param('vista')) ?? 'split');
+  const [archive, setArchive] = useState(()=>routeSection()==='ranking' ? param('temporada') ?? '' : '');
   const [ballot, setBallot] = useState<ActingBallot>(routeBallot);
   const [query, setQuery] = useState('');
   const [activity, setActivity] = useState<ActingActivity>(()=>param('prediccion')==='1'?'prediction':'country-discovery');
@@ -257,11 +257,13 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
     if (!fromTask) {
       const suffix = festiveRoll ? '/extra' : kind && kind !== 'weekly' && kind !== 'daily' ? '/'+kind : '';
       const search = next==='daily'||next==='periodic' ? '?pais='+country+'&categoria='+category :
+        next==='ranking' ? '?pais='+rankCountry+'&vista='+rankCategory :
         next==='activities' && activity==='prediction' ? '?prediccion=1' : '';
       visit('/actuacion'+paths[next]+suffix+search);
     }
     setSection(next);
     setHolidayRollDate(festiveRoll && mine ? mine.date : '');
+    if (archive) setOverview(undefined);
     setArchive('');
     setDiceScopeIndex(0);
     setAnimateDice(false);
@@ -495,6 +497,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
       items={[...selected,...extra].map((id,i)=>({name:people.get(id)?.name ?? id,points:i<selected.length?votePoints(i):20}))}
       close={()=>setReview('')} confirm={()=>void save(ballot === 'ultimate' || ballot === 'holiday' ? { kind: ballot, category, ids: selected } :
         { kind: ballot, country, category, ids: selected, discovery: extra }, 'Tu voto de Actuación quedó guardado.')}/>}
+    {archive && error !== undefined && !overview && <button className={otherButton} onClick={()=>navigate('ranking')}>Volver al ranking</button>}
     {loading && !overview && <LoadingSkeleton />}
     {overview?.available === false && <section className="league-panel acting-section"><h1>Actuación</h1><p>La liga está pendiente de activación.</p></section>}
     {overview?.available && <>
@@ -638,7 +641,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           <div><h2 id="acting-rank-country">País</h2>
             <div className="acting-country-tabs" role="group" aria-labelledby="acting-rank-country">
               {([['all', 'Todos los países'], ...countries] as const).map(([id, name]) => <button type="button"
-                key={id} className={otherButton} aria-pressed={rankCountry === id} onClick={() => setRankCountry(id)}>
+                key={id} className={otherButton} aria-pressed={rankCountry === id} onClick={() => { setParam('pais',id); setRankCountry(id); }}>
                 {id === 'all' && <Globe2 size={16} aria-hidden="true"/>}{name}
               </button>)}
             </div>
@@ -646,15 +649,23 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           <div><h2 id="acting-rank-view">Clasificación</h2>
             <div className="acting-ranking-switch" role="group" aria-labelledby="acting-rank-view">
               {Object.entries(rankViews).map(([id, label]) => <button type="button" key={id} aria-pressed={rankCategory === id}
-                onClick={() => setRankCategory(id as keyof typeof rankViews)}>{label}</button>)}
+                onClick={() => { setParam('vista',id); setRankCategory(id as keyof typeof rankViews); }}>{label}</button>)}
             </div>
           </div>
         </section>
-        {archivedSeasons.length > 0 && <details className="acting-ranking-archive">
+        {!archivedSeasons.length && param('archivo') && <p role="status">Aún no hay temporadas cerradas de Actuación.</p>}
+        {archivedSeasons.length > 0 && <details className="acting-ranking-archive" open={!!archive || param('archivo')==='1'}>
           <summary>Archivo de temporadas <ChevronDown size={16} aria-hidden="true"/></summary>
-          <div className="acting-actions">{[{ id: '', name: activeSeason?.name ?? 'Temporada activa' }, ...archivedSeasons].map(season =>
+          <div className="acting-actions">{[{ id: '', name: activeSeason?.name ?? 'Entre temporadas' }, ...archivedSeasons].map(season =>
             <button type="button" key={season.id} className={otherButton} aria-pressed={archive === season.id}
-              onClick={() => setArchive(season.id)}>{season.name}</button>)}</div>
+              onClick={() => {
+                if (archive===season.id) return;
+                const params = new URLSearchParams({pais:rankCountry,vista:rankCategory,archivo:'1'});
+                if (season.id) params.set('temporada',season.id);
+                visit('/actuacion/ranking?'+params,false);
+                setOverview(undefined);
+                setArchive(season.id);
+              }}>{season.name}</button>)}</div>
         </details>}
         {archive && overview.season?.id === archive && overview.season.closedAt &&
           <Suspense fallback={<LoadingSkeleton/>}><ActingSeasonGala overview={overview}/></Suspense>}
