@@ -339,7 +339,7 @@ function currentStatus(people: ActingCatalogPerson[], season: ActingSeason | und
   return { date, week, month, seasonId: season?.id ?? null,
     opening: Boolean(season && date >= start && Date.parse(date) < Date.parse(start) + 7 * dayMs),
     birthday: events.some(event => event.id.startsWith('birthday:')),
-    holiday, holidayDice: own.find(entry => entry.key === `holiday-dice:${date}`)?.dice ?? null,
+    holiday, extraHoliday: date === '2026-12-25' && season ? personalEvents('2026-12-24', undefined)[0] : null, holidayDice: own.find(entry => entry.key === `holiday-dice:${date}`)?.dice ?? null,
     openingRounds: season ? openingRounds(people, season, now).filter(round =>
       !own.some(entry => entry.seasonId === season.id && entry.key === openingRoundKey(season.id, round.id))) : [],
     submitted: own.filter(entry => entry.seasonId === season?.id).map(entry => entry.key),
@@ -394,13 +394,13 @@ export async function submitActing(session: ActingSession, participantId: string
   const pool = activePeople.filter(person => (kind === 'ultimate' || kind === 'holiday' || person.country === scope) && person.category === gender &&
     (kind !== 'opening' || admittedBy(person, new Date(season.startedAt)))).map(person => person.id);
   const festive = (body as Record<string, unknown>).festive === true;
-  if (festive && status.holiday?.kind !== 'roll') {
+  if (festive && status.holiday?.kind !== 'roll' && status.extraHoliday?.kind !== 'roll') {
     throw new ActingError('ACTING_CLOSED', 'La tirada festiva no está activa.', 409);
   }
   const diceKey = festive ? `holiday-dice:${date}` : `dice:${date}`;
   const activeDice = festive ? status.holidayDice : status.dice;
   const excluded = festive ? [] : status.diceExcluded;
-  const dicePoints = festive ? status.holiday!.points : 15;
+  const dicePoints = festive ? (status.extraHoliday ?? status.holiday)!.points : 15;
 
   if (kind === 'new-opening') {
     const round = openingRounds(people, season, now).find(item => item.id === batch);
