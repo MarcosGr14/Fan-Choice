@@ -39,10 +39,10 @@ function routeBallot():ActingBallot {
   return suffix==='opening'||suffix==='birthday'||suffix==='holiday' ? suffix : 'daily';
 }
 const actingGames = [
-  { id: 'match', label: sections.match, icon: Heart },
-  { id: 'duels', label: sections.duels, icon: Swords },
-  { id: 'activities', label: sections.activities, icon: Globe2 },
-  { id: 'bingo', label: 'Bingo de Actuación', icon: Grid3X3 },
+  { id: 'match', label: sections.match, detail: 'Lun–mié / jue–dom · Match 25 · Super 50', icon: Heart },
+  { id: 'duels', label: sections.duels, detail: 'Lun–mié / jue–dom · 5 × 25 pts', icon: Swords },
+  { id: 'activities', label: sections.activities, detail: 'Descubrimiento y predicción', icon: Globe2 },
+  { id: 'bingo', label: 'Bingo de Actuación', detail: 'Mié–mar · 50 pts por persona', icon: Grid3X3 },
 ] as const;
 const actingNavigation = ['home', 'ranking', 'daily', 'periodic', 'watch', 'match', 'dice'] as const;
 const labels: Record<ActingBallot, string> = { daily: 'Voto diario', weekly: 'Mega Voto Semanal', ultimate: 'Ultimate Voto', monthly: 'Fav Mensual',

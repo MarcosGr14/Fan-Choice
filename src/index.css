@@ -1020,6 +1020,7 @@
 .weekly-highlight-person div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .weekly-highlight-person span { display: block; }
 .weekly-highlight-person b { white-space: nowrap; }
+.weekly-highlight .weekly-highlight-context { margin-top: 10px; font-size: .72rem; line-height: 1.45; }
 @media (max-width: 700px) { .weekly-highlights-grid { grid-template-columns: 1fr; } }
 
 .footer-admin-link { color:inherit; text-underline-offset:3px; }

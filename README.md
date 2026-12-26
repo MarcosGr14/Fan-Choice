@@ -25,9 +25,11 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 - **Mega Voto semanal:** de 10 a 15 artistas y de 10 a 35 idols por categoría, con una puntuación especial para el primer lugar.
 - **Eventos especiales:** tiradas adicionales en Nochebuena y Nochevieja, regalos de Navidad y Año Nuevo, voto de cumpleaños y bonificaciones automáticas por aniversarios de artistas e idols.
 - **Suerte diaria:** una tirada por participante y día. Con 4–6 eliges a quién apoyar. Con 1–3 la app sortea los mismos premios. Un artista por categoría recibe 20 puntos y dos idols por categoría reciben 10 cada uno.
+- **Juegos semanales:** Match o Pass y cinco duelos por categoría se abren lunes y jueves. Bingo de Idols y de Actuación abre el miércoles y cierra el martes siguiente. Las rondas se sortean por separado para cada cuenta.
 - **Favorito mensual:** un artista favorito por categoría y selecciones de bias y bias wrecker para idols.
 - **Rankings de temporada:** Top 10 de hombres y mujeres, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
 - **Estadísticas musicales:** reproducciones integradas en la puntuación de artistas y vistas de actividad e historial.
+- **Insights semanales:** muestra quién subió puestos, quién sumó más puntos y quién entró al Top 10, con el puesto anterior, el actual y el cambio de puntos.
 - **Archivo de temporadas:** resultados preservados al cierre, incluidos los rankings de idols.
 - **Experiencia adaptable:** temas claro y oscuro, navegación responsive e instalación como aplicación web progresiva (PWA).
 
@@ -77,6 +79,10 @@ Las fiestas y los cumpleaños de las cuentas siguen la hora de Panamá. Los cump
 La navegación conserva rutas directas y filtros de liga. Los botones atrás y adelante recuperan la vista y posición previas. La portada muestra el panel **Mi jornada** en Música y Actuación, con avance, próximos cierres y accesos a tareas pendientes. El panel consulta progreso ya guardado y mantiene privadas sus respuestas. Los votos de artistas y Actuación presentan una revisión con puntos antes de guardar. El resumen del inicio de Actuación y el estado de cuenta comparten una consulta de servidor. No requiere migración de base de datos ni variables nuevas.
 
 La suite local registró 137 pruebas exitosas. TypeScript y la compilación de producción pasaron. Una revisión de navegador comprobó rutas de Música y Actuación en 390, 768 y 1366 píxeles, sin desbordamiento horizontal, con recuperación de 700 px al volver atrás. Railway ya sirve el bundle 1.3.0. El chequeo de salud devolvió 200 y las rutas personales devolvieron 401 sin sesión, como corresponde. Los flujos autenticados se verificaron localmente. No hay migraciones pendientes para esta versión.
+
+## Versión 1.4.0 · PLAY e INSIGHT
+
+Las tarjetas de Juegos explican de forma compacta el calendario y la puntuación de cada actividad en Música y Actuación. El resumen semanal incluye contexto verificable del cambio: puesto de la semana anterior, puesto actual, puntos sumados esta semana y total de temporada. Se reutilizan las rondas, los datos y las consultas existentes; no requiere migraciones ni dependencias nuevas.
 
 ## Versión 1.1.0 · Equilibrio en pantalla
 

@@ -30,9 +30,15 @@ export function runWeeklyAndDraftTests() {
   );
   assert.equal(summary.gained?.id, 'A');
   assert.equal(summary.gained?.value, 50);
+  assert.equal(summary.gained?.pointsThisWeek, 50);
+  assert.equal(summary.gained?.currentPoints, 150);
+  assert.equal(summary.gained?.currentRank, 1);
   assert.equal(summary.climbed?.id, 'B');
   assert.equal(summary.climbed?.value, 9);
+  assert.equal(summary.climbed?.previousRank, 14);
+  assert.equal(summary.climbed?.currentRank, 5);
   assert.equal(summary.entered?.id, 'B');
+  assert.equal(summary.entered?.pointsThisWeek, 9);
   assert.equal(selectWeeklyHighlights([row('D', 20, 1)], [row('D', 20, 11)]).entered, undefined);
   assert.equal(selectWeeklyHighlights([row('E', 9, 1)], []).climbed, undefined);
   console.log('Borradores y resumen: alcance, orden, caducidad y movimientos verificados.');

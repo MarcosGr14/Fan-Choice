@@ -1,6 +1,7 @@
 import type { HighlightEntry, HighlightKind } from '../types/weeklyHighlights';
 
-export type WeeklyRow = Omit<HighlightEntry, 'value'> & { points: number; rank: number };
+export type WeeklyRow = Omit<HighlightEntry, 'value' | 'currentRank' | 'previousRank' | 'currentPoints' | 'pointsThisWeek'> &
+  { points: number; rank: number };
 
 export function selectWeeklyHighlights(current: WeeklyRow[], baseline: WeeklyRow[]) {
   const key = (row: WeeklyRow) => row.category + ':' + row.id;
@@ -11,12 +12,14 @@ export function selectWeeklyHighlights(current: WeeklyRow[], baseline: WeeklyRow
     const previous = before.get(key({ ...entry, points, rank }));
     const gained = points - (previous?.points ?? 0);
     if (gained <= 0) continue;
-    candidates.gained.push({ ...entry, value: gained });
+    const insight = { ...entry, currentRank: rank, previousRank: previous?.rank ?? null,
+      currentPoints: points, pointsThisWeek: gained };
+    candidates.gained.push({ ...insight, value: gained });
     if (previous && previous.points > 0 && previous.rank > rank) {
-      candidates.climbed.push({ ...entry, value: previous.rank - rank });
+      candidates.climbed.push({ ...insight, value: previous.rank - rank });
     }
     if (rank <= 10 && (!previous || previous.points === 0 || previous.rank > 10)) {
-      candidates.entered.push({ ...entry, value: rank });
+      candidates.entered.push({ ...insight, value: rank });
     }
   }
   const byName = (a: HighlightEntry, b: HighlightEntry) => a.name.localeCompare(b.name, 'es') || a.id.localeCompare(b.id);

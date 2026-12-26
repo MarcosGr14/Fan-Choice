@@ -56,6 +56,13 @@ export default function WeeklyHighlights({ acting = false, summary }: { acting?:
             <div><strong>{entry.name}</strong><span>{entry.category}</span></div>
             <b>{value(entry.value)}</b>
           </div>
+          <p className="weekly-highlight-context">
+            {kind === 'climbed' && entry.previousRank !== null
+              ? `Puesto #${entry.previousRank} → #${entry.currentRank} · +${entry.pointsThisWeek.toLocaleString('es-PA')} pts esta semana`
+              : kind === 'entered'
+                ? `${entry.previousRank === null ? 'Primera puntuación' : `Antes #${entry.previousRank}`} · +${entry.pointsThisWeek.toLocaleString('es-PA')} pts esta semana`
+                : `Total de temporada: ${entry.currentPoints.toLocaleString('es-PA')} pts`}
+          </p>
         </> : <p>Aún sin novedades esta semana.</p>}
       </article>;
     })}</div> : failed[league] ? <p>No pudimos cargar el resumen. <button type="button" onClick={() => {

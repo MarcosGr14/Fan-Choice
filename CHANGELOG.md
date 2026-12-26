@@ -2,6 +2,20 @@
 
 Cambios notables recientes. Las entradas anteriores están identificadas por commit.
 
+## 2026-12-26 — Versión 1.4.0 · PLAY e INSIGHT
+
+### Añadido y mejorado
+
+- Las tarjetas de juegos de Música y Actuación muestran el calendario de apertura y el valor de las selecciones antes de entrar a una ronda.
+- Los insights semanales ahora incluyen el puesto anterior y actual, los puntos sumados en la semana y el total de temporada.
+- La comparación semanal conserva las mismas fuentes, ventanas y criterios de ranking. No se cambia la puntuación ni el historial almacenado.
+
+### Verificación
+
+- 137 pruebas, TypeScript y build de producción pasaron localmente.
+- No hubo verificación visual de navegador en esta sesión porque no hay navegador local conectado.
+- Sin migraciones ni nuevas dependencias.
+
 ## 2026-12-25 — Versión 1.3.0 · FLOW y DAILY
 
 ### Añadido y mejorado

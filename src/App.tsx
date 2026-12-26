@@ -48,10 +48,10 @@ const musicNavigation = [
 ] as const;
 
 const musicGames = [
-  { id: 'idols', label: 'Match o Pass', icon: Heart },
-  { id: 'idol-duels', label: 'Duelos de Idols', icon: Swords },
-  { id: 'groups', label: 'Duelos de grupos', icon: Trophy },
-  { id: 'bingo', label: 'Bingo de Idols', icon: Grid3X3 },
+  { id: 'idols', label: 'Match o Pass', detail: 'Lun–mié / jue–dom · Match 25 · Super 50', icon: Heart },
+  { id: 'idol-duels', label: 'Duelos de Idols', detail: 'Lun–mié / jue–dom · 5 × 25 pts', icon: Swords },
+  { id: 'groups', label: 'Duelos de grupos', detail: 'Lun–mié / jue–dom · 5 × 25 pts', icon: Trophy },
+  { id: 'bingo', label: 'Bingo de Idols', detail: 'Mié–mar · 50 pts por persona', icon: Grid3X3 },
 ] as const;
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
