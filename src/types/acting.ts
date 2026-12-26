@@ -101,7 +101,7 @@ export type ActingOverview = {
 };
 export type ActingStatus = {
   date: string; week: string; month: string; seasonId: string | null; opening: boolean; birthday: boolean;
-  holiday: ActingHoliday | null; holidayDice: ActingDice | null;
+  holiday: ActingHoliday | null; extraHoliday?: ActingHoliday | null; holidayDice: ActingDice | null;
   openingRounds: { id: string; ids: string[] }[];
   submitted: string[]; ballots: Record<string, ActingAward[]>; watched: string[]; views: import('./watch').WatchRecord[]; dice: ActingDice | null;
   diceExcluded: string[]; discovery: string[];

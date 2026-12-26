@@ -349,8 +349,9 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
 
   const activeSeason = overview?.seasons.find(season => !season.closedAt);
   const holiday = mine?.holiday;
+  const rollHoliday = holiday?.kind === 'roll' ? holiday : mine?.extraHoliday;
   const gift = holiday?.kind === 'gift';
-  const festive = holiday?.kind === 'roll' && holidayRollDate === mine?.date;
+  const festive = rollHoliday?.kind === 'roll' && holidayRollDate === mine?.date;
   const dice = festive ? mine?.holidayDice : mine?.dice;
   const globalVote = ballot === 'ultimate' || ballot === 'holiday';
   const ballotScope = globalVote ? 'global' : country;
@@ -506,6 +507,11 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
             onClick={() => gift ? navigate('daily', 'holiday') : navigate('dice', undefined, true)}>
             {gift ? 'Ver regalo' : 'Ver tirada especial'}
           </button>
+        </section>}
+        {mine.extraHoliday?.kind === 'roll' && <section className="league-panel special-event-card">
+          <div className="event-heading"><h2>{mine.extraHoliday.title}</h2><strong>+{mine.extraHoliday.points} pts por persona</strong></div>
+          <p>Tirada extra disponible hasta las 23:59 de Panamá.</p>
+          <button type="button" className={actionButton} disabled={busy} onClick={() => navigate('dice', undefined, true)}>Ver tirada especial</button>
         </section>}
         {mine.birthday && <section className="league-panel special-event-card">
           <div className="event-heading"><h2>¡Feliz cumpleaños!</h2><strong>+50 pts por persona</strong></div>
@@ -700,14 +706,14 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
         </>}
       </section>}
       {section === 'dice' && <>
-        {holiday?.kind === 'roll' && <div className="acting-actions">
+        {rollHoliday?.kind === 'roll' && <div className="acting-actions">
           <button type="button" className={festive ? otherButton : actionButton} aria-pressed={!festive} disabled={busy} onClick={() => navigate('dice')}>Suerte diaria</button>
-          <button type="button" className={festive ? actionButton : otherButton} aria-pressed={festive} disabled={busy} onClick={() => navigate('dice', undefined, true)}>{holiday.title}</button>
+          <button type="button" className={festive ? actionButton : otherButton} aria-pressed={festive} disabled={busy} onClick={() => navigate('dice', undefined, true)}>{rollHoliday.title}</button>
         </div>}
         <section className="league-panel daily-luck-intro">
-          <div><h1>{festive ? holiday.title : 'Suerte diaria'}</h1>
+          <div><h1>{festive ? rollHoliday?.title : 'Suerte diaria'}</h1>
             <p>Con 4, 5 o 6 eliges a quién apoyar. Con 1, 2 o 3 los puntos se reparten por sorteo.</p>
-            <p>Dos actores y dos actrices por país reciben <strong>{festive ? holiday.points : 15} puntos cada uno</strong>.</p>
+            <p>Dos actores y dos actrices por país reciben <strong>{festive ? rollHoliday?.points : 15} puntos cada uno</strong>.</p>
             {festive ? <p>Esta tirada extra es independiente de la diaria. Úsala antes de medianoche en Panamá.</p> : <p>Los puntos del dado priorizan participantes que tu cuenta aún no premió desde el lunes.</p>}
             {!user ? <button type="button" className={actionButton} onClick={onLogin}>Entrar para tirar</button> :
               mine?.seasonId && !dice && <button type="button" className={actionButton} disabled={busy || loading}
