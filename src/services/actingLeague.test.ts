@@ -340,7 +340,7 @@ export async function runActingTests() {
   const batch = await addActingWork(views, { ...movie, season: 2, weeklyRelease: false, countedOn: '2026-11-01' });
   const air = { ...watch, workId: weeklySeries.id, mode: 'air', watchedOn: '2026-11-08', followedWeekly: true };
   for (const change of [{ watchedOn: '2026-11-09' }, { watchedOn: '2026-10-31' }, { mode: 'fake' },
-    { workId: batch.id }, { followedWeekly: false }, { mode: 'fresh', watchedOn: '2026-12-02' }]) {
+    { followedWeekly: false }, { mode: 'fresh', watchedOn: '2026-12-02' }]) {
     await assert.rejects(submitActing(views, 'two', undefined, date, { ...air, ...change }));
   }
   await views.save({ participantId: 'one', key: 'watch:' + weeklySeries.id, seasonId: 'demo', day: '2026-12-06',
@@ -350,14 +350,20 @@ export async function runActingTests() {
   await assert.rejects(submitActing(views, 'one', undefined, date, { ...upgrade, favoriteId: korea[0] }));
   const updated = await submitActing(views, 'one', undefined, date, upgrade);
   assert.equal(updated.views.length, 1);
-  assert.equal(updated.views[0].editable, false);
-  await assert.rejects(submitActing(views, 'one', undefined, date, upgrade), { code: 'ACTING_DUPLICATE' });
+  assert.equal(updated.views[0].editable, true);
+  await submitActing(views, 'one', undefined, date, upgrade);
   await submitActing(views, 'two', undefined, date, { ...air, mode: 'fresh', watchedOn: '2026-12-01' });
   const stats = await actingProfileData(views, korea[1], date);
   assert.deepEqual(stats.watchStats, { works: 1, views: 2, favorites: 2, fresh: 1, air: 1, points: 225 });
   assert.equal(stats.breakdownThrough('2026-12-06').get('watch'), 75);
   assert.equal((await actingProfileData(views, korea[0], date)).watchStats.points, 150);
   assert.equal((await actingProfileData(views, korea[2], date)).watchStats.points, 70);
+  await submitActing(views, 'one', undefined, date, { ...upgrade, mode: 'catalog' });
+  assert.equal((await actingProfileData(views, korea[0], date)).watchStats.points, 120);
+  await submitActing(views, 'one', undefined, date, upgrade);
+  assert.equal((await actingProfileData(views, korea[0], date)).watchStats.points, 150);
+  await submitActing(views, 'two', undefined, date, { ...air, workId: batch.id });
+  assert.equal((await views.works()).find(work => work.id === batch.id)?.weeklyRelease, true);
 
   const gamesSession = createActingDemo(new Date('2026-12-01T05:00:00Z'));
   const gameDay = new Date('2026-12-14T12:00:00Z');

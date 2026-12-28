@@ -822,7 +822,7 @@ export default function ActingLeague({ user, onLogin, onExit, navigationHost }: 
           {work && <WatchPanel key={work.id + (view?.mode ?? '')} work={work} record={view} today={mine.date}
             busy={busy || loading} people={people} save={save} />}
           {!!history.length && <details open={history.some(item => item.editable)}>
-            <summary>Mi historial · {history.length} obras · {history.filter(item => item.editable).length} por completar</summary>
+            <summary>Mi historial · {history.length} obras · {history.filter(item => item.editable).length} editables</summary>
             {history.slice().sort((a,b) => Number(b.editable) - Number(a.editable) || b.registered.localeCompare(a.registered)).map(item => {
               const title = watchedWorks.find(candidate => candidate.id === item.workId);
               return <button type="button" key={item.workId} disabled={busy} className="watch-line" onClick={() => {

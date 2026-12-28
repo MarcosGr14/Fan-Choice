@@ -26,10 +26,10 @@ export function WatchPanel({ work, record, today, busy, people, save }: Props) {
       {work.countedOn && <p>{work.season ? 'Último episodio' : 'Estreno'} · {work.countedOn}</p>}
       <a href={work.source} target="_blank" rel="noopener noreferrer">Consultar ficha y reparto</a></div>
     {locked ? <p>Registrada · {record.watchedOn ?? record.registered} · {record.mode ? modes[record.mode].label : 'Archivo'}</p> : <>
-      {record && <p>Completa este registro una sola vez. Conservamos el reparto y el favorito originales. Solo se sumará la diferencia.</p>}
+      {record && <p>Puedes corregir la fecha y modalidad. Se conservan el reparto y favorito originales y se ajusta únicamente la diferencia de puntos.</p>}
       <label className="acting-field">¿Cuándo terminaste de verla? · Fecha de visualización
         <input type="date" className="league-field" min={actingWatchWindow.start} max={latest} value={day}
-          onChange={e => { setDay(e.target.value); setMode('catalog'); setConfirmed(false); }} /></label>
+          onChange={e => { setDay(e.target.value); setConfirmed(false); }} /></label>
       <div role="radiogroup" aria-label="Modalidad de visualización" className="watch-modes">
         {(Object.keys(modes) as WatchMode[]).map(key => {
           const reason = watchBlock(work, day, latest, key);
@@ -42,6 +42,7 @@ export function WatchPanel({ work, record, today, busy, people, save }: Props) {
           </label>;
         })}
       </div>
+      {mode === 'air' && work.weeklyRelease !== true && <p>Al confirmar, esta serie quedará marcada como de emisión semanal para ambas cuentas.</p>}
       {!record && cast.length > 1 && <label className="acting-field">Tu favorito del reparto (opcional)
         <select className="league-field" value={favorite} onChange={e => { setFavorite(e.target.value); setConfirmed(false); }}>
           <option value="">Sin favorito</option>
@@ -53,7 +54,7 @@ export function WatchPanel({ work, record, today, busy, people, save }: Props) {
         const base = actingWatchPoints.cast + (id === favorite ? actingWatchPoints.favorite : 0);
         const points = watchPoints(base, mode);
         return <div className="watch-line" key={id}><span>{people.get(id)?.name ?? id} {favorite === id && <b>★ Favorito</b>}</span>
-          <strong>{record?.editable ? '+' + (points - base) + ' · ' : ''}{points} pts</strong></div>;
+          <strong>{points} pts en total</strong></div>;
       })}
     </div>}
     {!locked && <><label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> Confirmo que terminé la obra en la fecha indicada{mode === 'air' && ' y seguí su emisión semanal hasta el final'}.</label>

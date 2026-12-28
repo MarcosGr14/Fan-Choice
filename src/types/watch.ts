@@ -30,7 +30,7 @@ export function watchBlock(work: ActingWork, day: string, latest: string, mode: 
   if (!actingWatchInWindow(release)) return 'El estreno o final queda fuera de la temporada.';
   const days = (Date.parse(day) - Date.parse(release)) / 86400000;
   if (mode === 'fresh') return days <= 30 ? '' : 'Pasaron más de 30 días desde el estreno o final.';
-  if (!work.season || work.weeklyRelease === false) return 'Solo para series de emisión semanal.';
+  if (!work.season) return 'Solo para series de emisión semanal.';
   return days <= 7 ? '' : 'Pasaron más de 7 días desde el final.';
 }
 

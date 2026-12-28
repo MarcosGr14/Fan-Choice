@@ -29,6 +29,7 @@ export type ActingSession = {
   addParticipant(person: ActingCatalogPerson): Promise<void>;
   works(): Promise<ActingWork[]>;
   addWork(work: ActingWork): Promise<void>;
+  markWeekly(workId: string): Promise<void>;
   save(entry: ActingEntry): Promise<void>;
   claim(entry: ActingEntry): Promise<void>;
   advance(name: string, now: Date, ranking: ActingFrozenAward[]): Promise<void>;
@@ -205,9 +206,14 @@ function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): A
       await db.query(`INSERT INTO public.acting_works (id,title,year,country,season,cast_ids,source,counted_on,weekly_release)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [work.id,work.title,work.year,work.country,work.season,work.cast,work.source,work.countedOn,work.weeklyRelease]);
     },
+    async markWeekly(workId) {
+      await db.query('UPDATE public.acting_works SET weekly_release=true WHERE id=$1 AND season IS NOT NULL', [workId]);
+    },
     async save(entry) {
       await db.query(`INSERT INTO public.acting_entries
-        (participant_id, entry_key, season_id, kind, day, awards, dice, watched_on, watch_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        (participant_id, entry_key, season_id, kind, day, awards, dice, watched_on, watch_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        ON CONFLICT (participant_id, entry_key) DO UPDATE SET awards=EXCLUDED.awards, watched_on=EXCLUDED.watched_on, watch_mode=EXCLUDED.watch_mode
+        WHERE EXCLUDED.entry_key LIKE 'watch-extra:%'`,
         [entry.participantId, entry.key, entry.seasonId, entry.kind, entry.day, JSON.stringify(entry.awards), entry.dice, entry.watchedOn, entry.mode]);
     },
     async claim(entry) {
@@ -297,6 +303,7 @@ export function createActingDemo(now = new Date()): ActingSession {
     async addParticipant(person) { participants.push(structuredClone(person)); },
     async works() { return structuredClone(works); },
     async addWork(work) { works.push(structuredClone(work)); },
+    async markWeekly(workId) { const work = works.find(item => item.id === workId); if (work) work.weeklyRelease = true; },
     async save(entry) { entries.set(key(entry), structuredClone(entry)); },
     async claim(entry) { entries.set(key(entry), structuredClone(entry)); },
     async advance(name, date, ranking) {

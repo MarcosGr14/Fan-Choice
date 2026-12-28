@@ -231,15 +231,20 @@ export async function actingClosure(session: ActingSession, now: Date, expectedS
 }
 
 // Adjustments keep the original ledger day intact for historical rankings.
+function watchFavorite(entry: ActingEntry) {
+  return entry.awards.find(award => award.points === 7 ||
+    award.points === watchPoints(actingWatchPoints.cast + actingWatchPoints.favorite, entry.mode ?? 'catalog'))?.id;
+}
+
 function watchRecords(entries: ActingEntry[], season?: ActingSeason): WatchRecord[] {
   const adjustments = new Map(entries.filter(e => e.kind === 'watch' && e.key.startsWith('watch-extra:'))
     .map(e => [e.participantId + '/' + e.key.slice('watch-extra:'.length), e]));
   return entries.filter(e => e.kind === 'watch' && e.key.startsWith('watch:')).map(entry => {
     const workId = entry.key.slice('watch:'.length);
     const detail = adjustments.get(entry.participantId + '/' + workId) ?? entry;
-    const favoriteId = entry.awards.find(a => [7, 75, 105, 120].includes(a.points))?.id;
+    const favoriteId = watchFavorite(entry);
     return { workId, registered: entry.day, favoriteId, cast: entry.awards.map(a => a.id),
-      editable: entry.seasonId === season?.id && !detail.mode,
+      editable: entry.seasonId === season?.id,
       mode: detail.mode ?? null, watchedOn: detail.watchedOn ?? null };
   });
 }
@@ -450,10 +455,13 @@ export async function submitActing(session: ActingSession, participantId: string
     entry.watchedOn = watchedOn;
     entry.key = (previous ? 'watch-extra:' : 'watch:') + work.id;
     const favorite = previous ? previous.favoriteId : favoriteId;
+    const original = previous ? entries.find(item => item.participantId === participantId && item.key === 'watch:' + work.id) : undefined;
     entry.awards = (previous?.cast ?? work.cast).map(id => {
       const base = actingWatchPoints.cast + (id === favorite ? actingWatchPoints.favorite : 0);
-      return { id, points: watchPoints(base, chosen) - (previous ? base : 0) };
-    }).filter(award => award.points > 0);
+      const oldPoints = original?.awards.find(award => award.id === id)?.points ?? 0;
+      return { id, points: watchPoints(base, chosen) - (original ? actingAwardPoints('watch', oldPoints, season) : 0) };
+    });
+    if (chosen === 'air' && work.weeklyRelease !== true) await session.markWeekly(work.id);
   } else if (kind === 'roll') {
     if (activeDice) return status;
     const scopes: ActingDiceScope[] = (Object.keys(actingCountries) as ActingCountry[]).flatMap(country =>
@@ -516,7 +524,7 @@ export async function submitActing(session: ActingSession, participantId: string
     entry.awards.push(...extra.map(id => ({ id, points: 20 })));
   }
   await session.save(entry);
-  return currentStatus(people, season, [...entries, entry], participantId, birthday, periods, now);
+  return currentStatus(people, season, [...entries.filter(old => old.participantId !== participantId || old.key !== entry.key), entry], participantId, birthday, periods, now);
 }
 
 
