@@ -3,6 +3,7 @@ import { LeagueStore } from '../repositories/leagueStore';
 import { IDOLS } from '../data/idols';
 import { engagementAwards, musicEngagement, musicWeek } from './musicEngagement';
 import { rankIdols } from './idolService';
+import { repriceDailyPresence, type MusicEngagement } from '../types/musicEngagement';
 
 export async function runMusicEngagementTests() {
   const store = new LeagueStore();
@@ -15,7 +16,19 @@ export async function runMusicEngagementTests() {
   assert.equal(awards.find(a => a.target === 'artist')?.points, 150);
   assert.equal(awards.find(a => a.id === 'twice-nayeon')?.points, 30);
   const presence = engagementAwards(store, {kind:'presence', artists:[], idols:['twice-nayeon'], idolOfDay:'twice-nayeon'});
-  assert.equal(presence.reduce((n,a) => n+a.points,0),70);
+  assert.equal(presence.reduce((n,a) => n+a.points,0),200);
+  const three = engagementAwards(store, {kind:'presence', artists:[], idols:IDOLS.slice(0,3).map(i=>i.id), idolOfDay:null});
+  assert.deepEqual(three.map(a=>a.points),[50,50,50]);
+  assert.equal(presence[1].points,150);
+  const legacy: MusicEngagement = { seasonId:'season', participantId:'user', kind:'presence', period:'2026-12-28',
+    day:'2026-12-28', artists:[], idols:['a','b','c'], idolOfDay:'a', awards:[
+      {target:'idol',id:'a',points:30},{target:'idol',id:'b',points:20},{target:'idol',id:'c',points:15},
+      {target:'idol',id:'a',points:40}] };
+  const updated = repriceDailyPresence(legacy, legacy.day)!;
+  assert.deepEqual(updated.awards.map(a=>a.points),[50,50,50,150]);
+  assert.equal(repriceDailyPresence(updated, legacy.day),null);
+  assert.equal(repriceDailyPresence(legacy,'2026-12-29'),null);
+  assert.equal(repriceDailyPresence({...legacy,kind:'listening'},legacy.day),null);
   const season = store.getActiveSeason()!;
   const day = season.startDate > '2026-12-09' ? season.startDate : '2026-12-09';
   const input = {seasonId:season.id, period:musicWeek(day), kind:'listening',

@@ -1,4 +1,4 @@
-import type { MusicEngagement } from '../types/musicEngagement';
+import { repriceDailyPresence, type MusicEngagement } from '../types/musicEngagement';
 import { createActingDemo, readActingSession, type ActingRead, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
 import { gameLeagues, isActingGame, type GameScore } from '../types/weeklyGames';
@@ -203,6 +203,21 @@ export class LeagueStore {
         activeSeason ? persistence.withActing(false, session=>session.musicEntries(activeSeason.id)) : Promise.resolve([]),
       ]);
       const ballots = activeSeason ? await persistence.loadBallots(activeSeason.id) : [];
+      const day = today();
+      let currentMusicEngagement = musicEngagement;
+      if (activeSeason && musicEngagement.some(entry => repriceDailyPresence(entry, day))) {
+        currentMusicEngagement = await persistence.withActing(true, async session => {
+          const entries = await session.musicEntries(activeSeason.id);
+          for (let i = 0; i < entries.length; i++) {
+            const updated = repriceDailyPresence(entries[i], day);
+            if (updated) {
+              await session.saveMusicEntry(updated);
+              entries[i] = updated;
+            }
+          }
+          return entries;
+        });
+      }
 
       // Publish the refreshed snapshot without yielding to another request.
       this.idolSubmissions = [...idolSubmissions, ...openingSubmissions];
@@ -245,7 +260,7 @@ export class LeagueStore {
         totalRecords: lastSync ? lastSync.totalRecords : 0,
       };
 
-      this.musicEngagement = musicEngagement;
+      this.musicEngagement = currentMusicEngagement;
       this.persistence = persistence;
       if (!this.initialized) console.log(
         `[LeagueStore] Cargado desde Postgres: ${participants.length} participantes, ${artists.length} artistas, ` +

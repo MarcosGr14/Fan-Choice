@@ -1,7 +1,7 @@
 import { IDOLS } from '../data/idols';
 import { artistIdolLinks, misamoMembers } from '../data/profileLinks';
 import type { LeagueStore } from '../repositories/leagueStore';
-import { listeningPoints, presencePoints, type MusicEngagement, type EngagementAward } from '../types/musicEngagement';
+import { listeningPoints, presencePoints, idolOfDayPoints, type MusicEngagement, type EngagementAward } from '../types/musicEngagement';
 import { today } from './dates';
 
 const normalize = (s:string) => {
@@ -15,7 +15,7 @@ export function musicWeek(day:string) {
 export function engagementAwards(store:LeagueStore, entry:Pick<MusicEngagement,'kind'|'artists'|'idols'|'idolOfDay'>): EngagementAward[] {
   if (entry.kind==='presence') {
     const awards:EngagementAward[]=entry.idols.map((id,i)=>({target:'idol',id,points:presencePoints[i]}));
-    if (entry.idolOfDay) awards.push({target:'idol',id:entry.idolOfDay,points:40});
+    if (entry.idolOfDay) awards.push({target:'idol',id:entry.idolOfDay,points:idolOfDayPoints});
     return awards;
   }
   const artists=store.getAllArtists();

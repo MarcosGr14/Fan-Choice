@@ -1209,3 +1209,7 @@
   .engagement-results { max-height:300px; }
   .engagement-picks { padding:12px; }
 }
+
+.engagement-saved { display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border:1px solid var(--green); border-radius:11px; background:color-mix(in srgb,var(--green) 9%,var(--panel)); }
+.engagement-saved svg { flex:none; color:var(--green); }
+.engagement-saved p { margin-top:3px; color:var(--muted); font-size:.9rem; }

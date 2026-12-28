@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Headphones, Sparkles, ChevronUp, ChevronDown, X } from 'lucide-react';
+import { Headphones, Sparkles, ChevronUp, ChevronDown, X, CheckCircle2 } from 'lucide-react';
 import { apiClient } from './services/apiClient';
-import { listeningPoints, presencePoints, type EngagementKind, type MusicEngagement } from './types/musicEngagement';
+import { listeningPoints, presencePoints, idolOfDayPoints, type EngagementKind, type MusicEngagement } from './types/musicEngagement';
 import type { Participant } from './types';
 import { IdolPortrait } from './IdolPortrait';
 
@@ -31,7 +31,6 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
   const [preview,setPreview]=useState<MusicEngagement>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  const [notice,setNotice]=useState('');
   const [attempt,retry]=useState(0);
   useEffect(()=>{
     if (!user) return;
@@ -46,12 +45,18 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
   useEffect(()=>{
     const saved=data?.[kind];
     setPicks(saved ? kind==='listening'?saved.artists:saved.idols : []);
-    setIdol(saved?.idolOfDay??'');setSearch('');setPreview(undefined);setNotice('');
+    setIdol(saved?.idolOfDay??'');setSearch('');setPreview(undefined);
   },[data,kind]);
   const people=kind==='listening'?data?.artists??[]:data?.idols??[];
   const max=kind==='listening'?10:3;
+  const saved=data?.[kind];
+  const savedPicks=saved ? kind==='listening'?saved.artists:saved.idols : [];
+  const matchesSaved=!!saved && picks.length===savedPicks.length && picks.every((id,i)=>id===savedPicks[i]) &&
+    (kind==='listening'||idol===(saved.idolOfDay??''));
+  const previousScoring=kind==='presence' && !!saved &&
+    saved.awards.some((award,i)=>award.points!==(i<saved.idols.length ? presencePoints[0] : idolOfDayPoints));
   const matches=people.filter(p=>(p.name+' '+(p.group??'')).toLocaleLowerCase().includes(search.toLocaleLowerCase())).slice(0,30);
-  function change(ids:string[]) {setPicks(ids);setPreview(undefined);setNotice('');}
+  function change(ids:string[]) {setPicks(ids);setPreview(undefined);}
   function move(i:number,delta:number) {
     const next=[...picks]; [next[i],next[i+delta]]=[next[i+delta],next[i]];change(next);
   }
@@ -66,9 +71,7 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
       if (!r.data) {setError(r.error||'No se pudo guardar.');return;}
       if (!confirm) setPreview(r.data.entry);
       else {
-        setData({...data,[kind]:r.data.entry});setPreview(undefined);setNotice('Selección guardada.');onSaved();
-        // Preserve confirmation after the saved selection is restored.
-        window.setTimeout(()=>setNotice('Selección guardada.'),0);
+        setData({...data,[kind]:r.data.entry});setPreview(undefined);onSaved();
       }
     } catch {setError('No se pudo conectar. Intenta de nuevo.');}
     finally {setBusy(false);}
@@ -87,7 +90,13 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
       <div className="league-panel engagement-panel">
         <h2>{kind==='listening'?'Tu Top 10 semanal':'Presencia e Idol del día'}</h2>
         <p>{kind==='listening'? 'Ordena los 10 artistas que más escuchaste. Puedes editar hasta el domingo 23:59, hora de Panamá. Los miembros vinculados reciben un 20 % adicional, una vez por semana.' :
-          'Elige hasta 3 idols cuyo contenido viste hoy. Opcionalmente destaca un Idol del día por 40 puntos.'}</p>
+          'Elige hasta 3 idols cuyo contenido viste hoy. Cada uno recibe 50 puntos. El Idol del día recibe 150 puntos adicionales.'}</p>
+        {matchesSaved && !preview && <div className="engagement-saved" role="status">
+          <CheckCircle2 size={20} aria-hidden="true"/>
+          <div><strong>Selección guardada</strong><p>{previousScoring
+            ? 'Esta selección conserva los puntos anteriores. Puedes revisarla para actualizar su puntuación.'
+            : 'Tu resultado está registrado. Puedes cambiarlo durante este período.'}</p></div>
+        </div>}
         <label>Buscar {kind==='listening'?'artistas':'idols'}
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre o grupo"/></label>
         <div className="engagement-layout">
@@ -101,13 +110,13 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
           <div className="engagement-picks"><h3>Selección · {picks.length}/{max}</h3>
             <ol>{picks.map((id,i)=><li key={id}>
               {people.find(p=>p.id===id) && <EngagementPortrait person={people.find(p=>p.id===id)!} isIdol={kind==='presence'}/>}
-              <span className="engagement-pick-text">{name(id)} <small>+{kind==='listening'?listeningPoints[i]:presencePoints[i]} pts</small></span>
+              <span className="engagement-pick-text">{name(id)} <small>+{kind==='listening' ? listeningPoints[i] : matchesSaved && saved ? saved.awards[i]?.points ?? presencePoints[i] : presencePoints[i]} pts</small></span>
               {kind==='listening'&&<><button aria-label="Subir" disabled={!i} onClick={()=>move(i,-1)}><ChevronUp size={16}/></button>
                 <button aria-label="Bajar" disabled={i===picks.length-1} onClick={()=>move(i,1)}><ChevronDown size={16}/></button></>}
               <button aria-label={'Quitar '+name(id)} onClick={()=>change(picks.filter(x=>x!==id))}><X size={16}/></button>
             </li>)}</ol>
-            {kind==='presence'&&<label>Idol del día · opcional (+40)
-              <select value={idol} onChange={e=>{setIdol(e.target.value);setPreview(undefined);setNotice('');}}>
+            {kind==='presence'&&<label>Idol del día · opcional (+{idolOfDayPoints})
+              <select value={idol} onChange={e=>{setIdol(e.target.value);setPreview(undefined);}}>
                 <option value="">Sin elección</option>{data.idols.map(p=><option key={p.id} value={p.id}>{p.name} · {p.group}</option>)}
               </select></label>}
             {kind==='presence' && idol && data.idols.find(p=>p.id===idol) &&
@@ -116,7 +125,6 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
           </div>
         </div>
         {error&&<p role="alert">{error}</p>}
-        {notice&&<p role="status">{notice}</p>}
         {preview ? <div className="engagement-preview">
           <h3>Revisar puntos</h3>
           <p>Se reemplazará tu selección del período actual.</p>
@@ -125,7 +133,10 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
             <ul>{preview.awards.filter(a=>a.target==='idol').map(a=><li key={a.id}>{idolName(a.id)} · +{a.points} pts</li>)}</ul></details>}
           <button className="league-button" disabled={busy} onClick={()=>void send(true)}>Confirmar</button>
           <button onClick={()=>setPreview(undefined)}>Volver</button>
-        </div> : <button className="league-button" disabled={busy||(kind==='listening'?picks.length!==10:!picks.length&&!idol)} onClick={()=>void send(false)}>Revisar selección</button>}
+        </div> : matchesSaved && !previousScoring ? null :
+          <button className="league-button" disabled={busy||(kind==='listening'?picks.length!==10:!picks.length&&!idol)} onClick={()=>void send(false)}>
+            {matchesSaved && previousScoring ? 'Revisar y actualizar puntos' : 'Revisar selección'}
+          </button>}
       </div>}
   </section>;
 }
