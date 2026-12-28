@@ -4,7 +4,7 @@ export interface Idol { id: string; name: string; group: string; category: Categ
 export interface IdolSubmission { seasonId: string; participantId: string; kind: 'favorites' | 'daily'; category: Category | 'all'; competitionDate: string; idolIds: string[]; scoringVersion?: DailyScoringVersion; openingBatch?: string; groupIds?: string[] }
 export type PeriodicVoteKind = 'weekly_artists' | 'weekly_idols' | 'monthly_artists' | 'monthly_idols';
 export interface PeriodicSubmission { seasonId: string; participantId: string; kind: PeriodicVoteKind; periodKey: string; submittedDate: string; selections: { male: string[]; female: string[] }; createdAt?: string; scoringVersion?: PeriodicScoringVersion }
-export interface IdolStanding extends Idol { points: number; favoritePoints: number; votePoints: number; periodicPoints?: number; weeklyVotePoints?: number; monthlyVotePoints?: number; luckPoints?: number; eventPoints?: number; gamePoints?: number; firstPlaces: number; rank: number }
+export interface IdolStanding extends Idol { points: number; favoritePoints: number; votePoints: number; periodicPoints?: number; weeklyVotePoints?: number; monthlyVotePoints?: number; luckPoints?: number; eventPoints?: number; gamePoints?: number; engagementPoints?: number; firstPlaces: number; rank: number }
 export interface IdolRankings { male: IdolStanding[]; female: IdolStanding[] }
 export interface IdolOverview { season: Season | null; rankings: IdolRankings; catalog: Idol[]; seasons: Season[]; competitionDate: string }
 export const musicOpeningPoints = 5;

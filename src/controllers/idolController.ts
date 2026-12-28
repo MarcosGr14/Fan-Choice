@@ -15,7 +15,7 @@ export async function overview(req: Request, res: Response) {
   const rankings = frozen || rankIdols(leagueStore.idolSubmissions, season?.id || '',
     season?.status === 'archived', leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls,
     leagueStore.getEventPoints(season, 'idol'), leagueStore.getIdolGamePoints(season?.id ?? '',
-      season ? await leagueStore.getIdolBingoAwards(season) : []));
+      season ? await leagueStore.getIdolBingoAwards(season) : []), leagueStore.musicEngagementPoints(season?.id ?? '', 'idol'));
   if (req.query.view === 'leaders') {
     return res.json({ rankings: { male: rankings.male.slice(0, 1), female: rankings.female.slice(0, 1) } });
   }

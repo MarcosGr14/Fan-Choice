@@ -1,3 +1,4 @@
+import type { MusicEngagement } from '../types/musicEngagement';
 import { createActingDemo, readActingSession, type ActingRead, type ActingSession } from './actingPersistence';
 import { matchesArtistCategory } from '../types/artistCategory';
 import { gameLeagues, isActingGame, type GameScore } from '../types/weeklyGames';
@@ -48,6 +49,7 @@ import { PostgresPersistence } from './postgresPersistence';
 export class LeagueStore {
   public idolSubmissions: IdolSubmission[] = [];
   public periodicSubmissions: PeriodicSubmission[] = [];
+  private musicEngagement: MusicEngagement[] = [];
   private weeklyGameAwards: GameScore[] = [];
   public dailyLuckRolls: DailyLuckRoll[] = [];
   public dailyLuckAvailable = true;
@@ -239,6 +241,7 @@ export class LeagueStore {
         totalRecords: lastSync ? lastSync.totalRecords : 0,
       };
 
+      this.musicEngagement = activeSeason ? await persistence.withActing(false, session=>session.musicEntries(activeSeason.id)) : [];
       this.persistence = persistence;
       if (!this.initialized) console.log(
         `[LeagueStore] Cargado desde Postgres: ${participants.length} participantes, ${artists.length} artistas, ` +
@@ -295,6 +298,26 @@ export class LeagueStore {
   async saveDailyLuckRoll(roll: DailyLuckRoll): Promise<void> {
     if (this.persistence) await this.persistence.saveDailyLuckRoll(roll);
     this.dailyLuckRolls.push(roll);
+  }
+
+  getMusicEngagement(seasonId: string, through?: string) {
+    return this.musicEngagement.filter(row=>row.seasonId===seasonId && (!through || row.day<=through));
+  }
+
+  async saveMusicEngagement(entry: MusicEngagement) {
+    const rows = await this.withActing(true, async session=>{
+      await session.saveMusicEntry(entry);
+      return session.musicEntries(entry.seasonId);
+    });
+    this.musicEngagement = [...this.musicEngagement.filter(row=>row.seasonId!==entry.seasonId), ...rows];
+  }
+
+  musicEngagementPoints(seasonId: string, target: 'artist' | 'idol', through?: string) {
+    const totals = new Map<string,number>();
+    for (const row of this.getMusicEngagement(seasonId,through)) for (const award of row.awards) {
+      if (award.target===target) totals.set(award.id,(totals.get(award.id)??0)+award.points);
+    }
+    return totals;
   }
 
   addWeeklyGameAward({ league, seasonId, day, cardId, points }: GameScore) {
@@ -641,6 +664,10 @@ export class LeagueStore {
           stats.openingPoints = (stats.openingPoints ?? 0) + musicOpeningPoints;
           stats.cumulativePoints += musicOpeningPoints;
         }
+      }
+      for (const [id, points] of this.musicEngagementPoints(activeSeason.id,'artist',endDate)) {
+        const stats=statsMap.get(id);
+        if (stats) { stats.engagementPoints=points; stats.cumulativePoints+=points; }
       }
       for (const [id, points] of this.getWeeklyGamePoints(activeSeason.id, 'groups', endDate)) {
         const stats = statsMap.get(id);

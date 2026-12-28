@@ -14,6 +14,8 @@ const { runWeeklyGameTests } = await import('../services/weeklyGames.test');
 await runWeeklyGameTests();
 const { runBingoTests } = await import('../services/bingo.test');
 await runBingoTests();
+const { runMusicEngagementTests } = await import('../services/musicEngagement.test');
+await runMusicEngagementTests();
 const { runCompetitorProfileTests } = await import('../services/competitorProfiles.test');
 await runCompetitorProfileTests();
 const { runWeeklyAndDraftTests } = await import('../services/weeklyHighlights.test');

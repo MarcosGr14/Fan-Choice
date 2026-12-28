@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 export const tabs: Record<string,string> = {
   rankings:'/', ranking:'/musica/ranking', voting:'/musica/votar', idols:'/musica/idols',
-  periodic:'/musica/mega-voto', games:'/musica/juegos', luck:'/musica/suerte',
+  engagement:'/musica/escuchando', periodic:'/musica/mega-voto', games:'/musica/juegos', luck:'/musica/suerte',
   archive:'/musica/archivo', history:'/musica/spotify', acting:'/actuacion', admin:'/administracion'
 };
 export function readTab(path = location.pathname) {

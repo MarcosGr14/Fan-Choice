@@ -100,6 +100,7 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
       { label: 'Mega Voto', points: weekly },
       { label: 'Favorito mensual', points: monthly },
       { label: 'Bonus de escucha', points: row.cumulativeBonusPoints },
+      { label: 'Escuchando semanal', points: row.engagementPoints ?? 0 },
       { label: 'Suerte diaria', points: row.luckPoints ?? 0 },
       { label: 'Favoritos de apertura', points: row.openingPoints ?? 0 },
       { label: 'Duelos de grupos', points: row.gamePoints ?? 0 },
@@ -113,7 +114,7 @@ async function artistParticipation(store: LeagueStore, artist: Artist, now: Date
 export function currentIdolRankingsThrough(store: LeagueStore, season: Season, now: Date, through: string, bingo: BingoAward[]) {
   return rankIdols(store.idolSubmissions.filter(row => row.competitionDate <= through), season.id, false,
     store.periodicSubmissions.filter(row => row.submittedDate <= through), store.dailyLuckRolls.filter(row => row.date <= through),
-    store.getEventPoints(season, 'idol', now, through), store.getIdolGamePoints(season.id, bingo, through));
+    store.getEventPoints(season, 'idol', now, through), store.getIdolGamePoints(season.id, bingo, through), store.musicEngagementPoints(season.id, 'idol', through));
 }
 
 async function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number], now: Date): Promise<ProfileParticipation> {
@@ -137,6 +138,7 @@ async function idolParticipation(store: LeagueStore, idol: typeof IDOLS[number],
     { label: 'Bias del mes', points: entry.monthlyVotePoints ?? 0 },
     { label: 'Suerte diaria', points: entry.luckPoints ?? 0 },
     { label: 'Juegos', points: entry.gamePoints ?? 0 },
+    { label: 'Escuchando y Presencia', points: entry.engagementPoints ?? 0 },
     { label: 'Eventos', points: entry.eventPoints ?? 0 },
   ] } : zeroPoints;
   return { league: 'idol', current, history, ...(season ? weeklyProfile(now, season.startDate, date => snapshot(read(date))) : emptyWeekly),

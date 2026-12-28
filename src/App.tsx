@@ -44,7 +44,7 @@ import homeBannerSevenMedium from './assets/images/fan-choice-banner-07-960.webp
 
 const musicNavigation = [
   ['rankings', 'Inicio'], ['ranking', 'Ranking'], ['idols', 'Idols'], ['voting', 'Votar'],
-  ['periodic', 'Mega Voto'], ['games', 'Juegos'], ['luck', 'Suerte diaria'], ['acting', 'Actuación'],
+  ['periodic', 'Mega Voto'], ['engagement', 'Escuchando'], ['games', 'Juegos'], ['luck', 'Suerte diaria'], ['acting', 'Actuación'],
 ] as const;
 
 const musicGames = [
@@ -56,6 +56,7 @@ const musicGames = [
 
 const RankingsPage = lazy(() => import('./RankingsPage').then(module => ({ default: module.RankingsPage })));
 const MusicSeasonGala = lazy(() => import('./SeasonGala').then(module => ({ default: module.MusicSeasonGala })));
+const MusicEngagementPage = lazy(() => import('./MusicEngagement'));
 const WeeklyHighlights = lazy(() => import('./WeeklyHighlights'));
 const ActingLeague = lazy(() => import('./ActingLeague'));
 const ActingCatalogForm = lazy(() => import('./ActingCatalogForm'));
@@ -403,6 +404,8 @@ export function App() {
       {tab==='ranking' && !overview && !error && <LoadingSkeleton/>}
       {tab==='idols' && <Suspense fallback={<LoadingSkeleton/>}><IdolLeague key={routeKey+':'+user?.id} user={user} onLogin={()=>setShowLogin(true)}
         onOpenGames={()=>{setMusicGame('idols');navigateAndFocus('games');}}/></Suspense>}
+      {tab==='engagement' && <Suspense fallback={<LoadingSkeleton/>}><MusicEngagementPage user={user} onLogin={()=>setShowLogin(true)}
+        onSaved={()=>{void refresh().catch(e=>reportError(e));void refreshIdolOverview();setDayKey(k=>k+1);}}/></Suspense>}
       {tab==='games' && <>
         <GameNavigation options={musicGames} active={musicGame} onChange={id=>{const path=gamePaths[id as keyof typeof gamePaths];if(path)openPath(tabs.games+'/'+path);}}/>
         <Suspense fallback={<LoadingSkeleton/>}>

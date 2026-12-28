@@ -49,6 +49,6 @@ export async function getArchivedSeasonDetails(req: Request, res: Response) {
       ? record
       : { ...record, idolRankings: rankIdols(leagueStore.idolSubmissions, record.season.id, true, leagueStore.periodicSubmissions,
         leagueStore.dailyLuckRolls, leagueStore.getEventPoints(record.season, 'idol'),
-        leagueStore.getIdolGamePoints(record.season.id, await leagueStore.getIdolBingoAwards(record.season))) },
+        leagueStore.getIdolGamePoints(record.season.id, await leagueStore.getIdolBingoAwards(record.season)), leagueStore.musicEngagementPoints(record.season.id, 'idol')) },
   });
 }

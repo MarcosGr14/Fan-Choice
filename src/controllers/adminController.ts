@@ -102,7 +102,7 @@ export async function closeSeason(req: AuthenticatedRequest, res: Response) {
 
     const bingo = await leagueStore.getIdolBingoAwards(season, actingPeriods(now).date);
     closure.archivedRecord.idolRankings = rankIdols(leagueStore.idolSubmissions, season.id, false,
-      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now), leagueStore.getIdolGamePoints(season.id, bingo));
+      leagueStore.periodicSubmissions, leagueStore.dailyLuckRolls, leagueStore.getEventPoints(season, 'idol', now), leagueStore.getIdolGamePoints(season.id, bingo), leagueStore.musicEngagementPoints(season.id, 'idol'));
 
     const previousDay = actingPeriods(new Date(+now - 7 * 86_400_000)).date;
     const earlier = previousDay >= season.startDate ? musicGalaRanks(

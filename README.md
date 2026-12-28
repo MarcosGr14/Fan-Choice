@@ -26,6 +26,8 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 - **Eventos especiales:** tiradas adicionales en Nochebuena y Nochevieja, regalos de Navidad y Año Nuevo, voto de cumpleaños y bonificaciones automáticas por aniversarios de artistas e idols.
 - **Suerte diaria:** una tirada por participante y día. Con 4–6 eliges a quién apoyar. Con 1–3 la app sortea los mismos premios. Un artista por categoría recibe 20 puntos y dos idols por categoría reciben 10 cada uno.
 - **Juegos semanales:** Match o Pass y cinco duelos por categoría se abren lunes y jueves. Bingo de Idols y de Actuación abre el miércoles y cierra el martes siguiente. Las rondas se sortean por separado para cada cuenta.
+- **Escuchando semanal:** ordena diez artistas por lo que escuchaste. Reciben 150, 130, 130, 110, 110, 90, 90, 90, 70 y 70 puntos. Los idols vinculados reciben un 20 % adicional del puesto correspondiente, una vez por cuenta y semana.
+- **Presencia e Idol del día:** elige hasta tres idols por su contenido del día y asigna 30, 20 y 15 puntos. Opcionalmente destaca un Idol del día por 40 puntos adicionales. Las selecciones son manuales y se pueden editar durante su período.
 - **Favorito mensual:** un artista favorito por categoría y selecciones de bias y bias wrecker para idols.
 - **Rankings de temporada:** Top 10 de hombres y mujeres, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
 - **Estadísticas musicales:** reproducciones integradas en la puntuación de artistas y vistas de actividad e historial.
@@ -190,3 +192,7 @@ La interfaz conserva la marca Fan Choice con una dirección visual moderna y edi
 ---
 
 <p align="center"><sub>Fan Choice Awards · Panamá · K-pop & J-pop</sub></p>
+
+## Escuchando y Presencia
+
+La versión requiere aplicar `db/migrations/024_music_engagement.sql` en Supabase para guardar selecciones. La actividad usa la fecha de Panamá y el top semanal se renueva el lunes. El registro manual no verifica reproducciones individuales.

@@ -1,3 +1,4 @@
+import type { MusicEngagement } from '../types/musicEngagement';
 import type { GameLeague, GameRound, GameVote } from '../types/weeklyGames';
 import { bingoIds, bingoSeparator, bingoFrom, bingoPoints, bingoSeasonOn, type BingoAward, type BingoBoard, type BingoLeague } from '../types/bingo';
 import type { Pool, PoolClient } from 'pg';
@@ -12,6 +13,8 @@ export type ActingEntry = {
 };
 
 export type ActingSession = {
+  musicEntries(seasonId: string): Promise<MusicEngagement[]>;
+  saveMusicEntry(entry: MusicEngagement): Promise<void>;
   load(participantId?: string, since?: string, seasonId?: string): Promise<{ seasons: ActingSeason[]; entries: ActingEntry[]; frozenRanking: ActingFrozenAward[] | null }>;
   activeSeasonId(now: Date): Promise<string | undefined>;
   actingBingoSeasonId(day: string): Promise<string | undefined>;
@@ -100,6 +103,16 @@ const catalogTableChecks = new WeakMap<Pool, { present: boolean; checkedAt: numb
 
 function postgresSession(db: Connection, pool: Pool, bingoAvailable: boolean): ActingSession {
   return {
+    async musicEntries(seasonId) {
+      const { rows: [availability] } = await db.query<{ present: boolean }>("SELECT to_regclass('public.music_engagement') IS NOT NULL AS present");
+      if (!availability.present) return [];
+      return (await db.query<{ payload: MusicEngagement }>('SELECT payload FROM public.music_engagement WHERE season_id=$1', [seasonId])).rows.map(row => row.payload);
+    },
+    async saveMusicEntry(entry) {
+      await db.query(`INSERT INTO public.music_engagement (season_id,participant_id,kind,period,payload)
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (season_id,participant_id,kind,period)
+        DO UPDATE SET payload=EXCLUDED.payload`, [entry.seasonId,entry.participantId,entry.kind,entry.period,JSON.stringify(entry)]);
+    },
     async load(participantId, since, seasonId) {
       const { rows: seasons } = await db.query<ActingSeason>(seasonsSql);
       const selected = seasonId ?? seasons.find(season => !season.closedAt)?.id ?? null;
@@ -240,12 +253,15 @@ export function createActingDemo(now = new Date()): ActingSession {
   const entries = new Map<string, ActingEntry>();
   const works: ActingWork[] = [];
   const participants: ActingCatalogPerson[] = [];
+  const music = new Map<string, MusicEngagement>();
   const gameRounds: GameRound[] = [];
   const gameVotes: GameVote[] = [];
   const bingoBoards = new Map<string, BingoBoard>();
   const history = new Map<string, ActingFrozenAward[]>();
   const key = (entry: ActingEntry) => `${entry.participantId}/${entry.key}`;
   return {
+    async musicEntries(seasonId) { return structuredClone([...music.values()].filter(row=>row.seasonId===seasonId)); },
+    async saveMusicEntry(entry) { music.set(JSON.stringify([entry.seasonId,entry.participantId,entry.kind,entry.period]),structuredClone(entry)); },
     async load(participantId, since, seasonId) {
       const selected = seasonId ?? seasons.find(season => !season.closedAt)?.id;
       const bingo = bingoEntries(await this.bingoAwards('acting', '0001-01-01', '9999-12-31'), seasons, selected);

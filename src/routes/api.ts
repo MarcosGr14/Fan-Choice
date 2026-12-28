@@ -1,3 +1,4 @@
+import { engagement } from '../controllers/musicEngagementController';
 import { version } from '../../package.json' with { type: 'json' };
 import { getWeeklyHighlights } from '../services/weeklyHighlights';
 import { getCompetitorProfile } from '../services/competitorProfiles';
@@ -85,6 +86,8 @@ router.post('/daily-luck/:action(roll|choose)', authenticate, (req, res) =>
 router.post('/weekly-games/:league', authenticate, playWeeklyGame);
 router.post('/bingo/:league', authenticate, playBingo);
 
+router.get('/music-engagement', authenticate, engagement);
+router.post('/music-engagement', authenticate, engagement);
 router.get('/acting', actingController.overview);
 router.get('/journey/:area', authenticate, journey);
 router.get('/acting/dashboard', authenticate, actingController.dashboard);
