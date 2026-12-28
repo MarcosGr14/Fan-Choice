@@ -63,6 +63,14 @@ app.get('/health', (_req, res) => {
 // API v1 Routing
 app.use('/api/v1', (req, res, next) => {
   if (req.path === '/acting' && ['GET', 'HEAD'].includes(req.method)) return next();
+  // Read-only views can use the committed snapshot without waiting for writes.
+  // Mutations still pass through the serialized fresh-state path below.
+  const snapshotReads = ['/daily-luck', '/music-engagement', '/votes/today',
+    '/idols/me', '/periodic/me', '/special-events'];
+  if (['GET', 'HEAD'].includes(req.method) && snapshotReads.includes(req.path)) {
+    leagueStore.refreshPublicSnapshotIfDue();
+    return next();
+  }
   if ((req.method === 'GET' || req.method === 'HEAD') &&
       (publicReads.has(req.path) || /^\/weekly-highlights\/(?:artist|idol|acting)$/.test(req.path) || /^\/profiles\/(?:artist|idol|acting)\/[^/]+$/.test(req.path) || /^\/archive\/seasons\/[^/]+$/.test(req.path))) {
     if (req.path !== '/health' && req.path !== '/league/listening-history') leagueStore.refreshPublicSnapshotIfDue();

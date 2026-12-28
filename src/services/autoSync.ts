@@ -18,11 +18,9 @@ export async function importSeasonHistory(force = false) {
     return dateRange(season.startDate, today()).filter(date => force || !completed.has(date) || date >= recentDate);
   });
   if (plan.length && !CONFIG.USE_MOCK_LISTENING_DATA) {
-    return leagueStore.withFreshState(async () => {
-      const active=leagueStore.getActiveSeason();
-      if(!active || active.startDate>today()) return [];
-      return syncListeningRange(plan[0]<active.startDate ? active.startDate : plan[0],today());
-    });
+    const active=leagueStore.getActiveSeason();
+    if(!active || active.startDate>today()) return [];
+    return syncListeningRange(plan[0]<active.startDate ? active.startDate : plan[0],today());
   }
   const results = [];
   for (const date of plan) {

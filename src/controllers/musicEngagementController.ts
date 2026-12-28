@@ -6,7 +6,8 @@ import { musicEngagement } from '../services/musicEngagement';
 export async function engagement(req:AuthenticatedRequest,res:Response) {
   res.set('Cache-Control','no-store');
   try {
-    const result=await leagueStore.withFreshState(()=>musicEngagement(leagueStore,req.user!.id,req.method==='GET'?undefined:req.body??{}));
+    // Mutations already use the fresh-state queue in the API middleware.
+    const result=await musicEngagement(leagueStore,req.user!.id,req.method==='GET'?undefined:req.body??{});
     if ('error' in result) return res.status(result.status ?? 400).json({error:result.error});
     return res.json(result.data);
   } catch (error) {

@@ -3,6 +3,7 @@
 // ==============================================================================
 
 import { app } from './server';
+import { leagueStore } from './repositories/leagueStore';
 import http from 'http';
 import { gzipSync } from 'node:zlib';
 import { dailyLuckGroups, type DailyLuckStatus, type LuckSelections } from './types/dailyLuck';
@@ -78,6 +79,41 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
       body: JSON.stringify({ username: 'sam', password: 'LeaguePass2026!' }),
     });
     const samToken = (await samLoginRes.json()).token;
+
+    // A private activity must release the shared request queue for the next one.
+    const activityHeaders = { Authorization: `Bearer ${samToken}` };
+    const activity = await fetch(`${baseUrl}/api/v1/music-engagement`, {
+      headers: activityHeaders, signal: AbortSignal.timeout(5000),
+    });
+    assert(activity.status === 200, 'Music engagement returns without blocking the request queue');
+    await activity.json();
+    const nextLuck = await fetch(`${baseUrl}/api/v1/daily-luck`, {
+      headers: activityHeaders, signal: AbortSignal.timeout(5000),
+    });
+    assert(nextLuck.status === 200, 'Daily luck responds after music engagement');
+    await nextLuck.json();
+
+    // Slow background work must not delay read-only activity screens.
+    let releaseBackground!: () => void;
+    let markStarted!: () => void;
+    const gate = new Promise<void>(resolve => { releaseBackground = resolve; });
+    const started = new Promise<void>(resolve => { markStarted = resolve; });
+    const background = leagueStore.withFreshState(async () => { markStarted(); await gate; });
+    await started;
+    try {
+      const readStarted = performance.now();
+      const reads = await Promise.all(['/daily-luck', '/music-engagement', '/votes/today',
+        '/idols/me', '/periodic/me', '/special-events'].map(path =>
+        fetch(`${baseUrl}/api/v1${path}`, { headers: activityHeaders, signal: AbortSignal.timeout(3000) })));
+      assert(reads.every(response => response.status === 200), 'Activity reads do not wait for background work');
+      await Promise.all(reads.map(response => response.json()));
+      console.log(`Lecturas locales en paralelo durante una espera de fondo: ${Math.round(performance.now() - readStarted)} ms.`);
+    } finally {
+      releaseBackground();
+      await background;
+    }
+
+
 
     // 4. Auth Login - Invalid Credentials
     const badLoginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {

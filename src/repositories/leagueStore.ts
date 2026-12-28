@@ -188,7 +188,7 @@ export class LeagueStore {
       const seasons = await persistence.loadSeasons();
       const activeSeason = seasons.find((s) => s.status === 'active');
       const [participants, artists, listening, lastSync, archives,
-        idolSubmissions, periodicSubmissions, dailyLuck, specialEvents, gameAwards, openingSubmissions] = await Promise.all([
+        idolSubmissions, periodicSubmissions, dailyLuck, specialEvents, gameAwards, openingSubmissions, musicEngagement] = await Promise.all([
         persistence.loadParticipants(),
         persistence.loadArtists(),
         activeSeason ? this.loadSeasonListening(persistence, activeSeason.startDate) : Promise.resolve(new Map<string, DailyArtistListeningRecord[]>()),
@@ -200,6 +200,7 @@ export class LeagueStore {
         persistence.loadSpecialEvents(),
         persistence.loadWeeklyGameAwards(),
         persistence.loadMusicOpeningSubmissions(),
+        activeSeason ? persistence.withActing(false, session=>session.musicEntries(activeSeason.id)) : Promise.resolve([]),
       ]);
       const ballots = activeSeason ? await persistence.loadBallots(activeSeason.id) : [];
 
@@ -244,7 +245,7 @@ export class LeagueStore {
         totalRecords: lastSync ? lastSync.totalRecords : 0,
       };
 
-      this.musicEngagement = activeSeason ? await persistence.withActing(false, session=>session.musicEntries(activeSeason.id)) : [];
+      this.musicEngagement = musicEngagement;
       this.persistence = persistence;
       if (!this.initialized) console.log(
         `[LeagueStore] Cargado desde Postgres: ${participants.length} participantes, ${artists.length} artistas, ` +
