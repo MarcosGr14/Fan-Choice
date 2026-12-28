@@ -45,7 +45,13 @@ export function startAutoSync() {
     running = true;
     try {
       const results = await importSeasonHistory();
-      await leagueStore.withFreshState(() => syncLifetime());
+      // Lifetime totals change less frequently than daily rankings. Reuse the
+      // persisted timestamp across restarts and retry on the next cycle on failure.
+      const lifetime = await leagueStore.loadLifetime();
+      if (!lifetime || Date.now() - Date.parse(lifetime.fetchedAt) >= 60 * 60 * 1000 ||
+          !Number.isFinite(Date.parse(lifetime.fetchedAt))) {
+        await syncLifetime();
+      }
       console.log(`[AutoSync] ${results.filter(r=>r.success).length}/${results.length} días sincronizados.`);
     } catch (error) { console.error('[AutoSync]', error); }
     finally { running = false; }

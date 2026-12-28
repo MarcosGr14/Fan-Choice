@@ -412,13 +412,16 @@ export class PostgresPersistence {
     }));
   }
 
-  async loadListeningByDate(): Promise<Map<string, DailyArtistListeningRecord[]>> {
+  async loadListeningByDate(fromDate?: string, beforeDate?: string): Promise<Map<string, DailyArtistListeningRecord[]>> {
     const { rows } = await this.pool.query(
       `SELECT s.competition_date, s.account_1_streams, s.account_2_streams,
               s.combined_streams, s.data_status, a.spotify_artist_id, a.display_name
        FROM daily_listening_stats s
        JOIN artists_catalog a ON a.id = s.artist_id
-       ORDER BY s.competition_date, a.display_name`
+       WHERE ($1::date IS NULL OR s.competition_date >= $1::date)
+         AND ($2::date IS NULL OR s.competition_date < $2::date)
+       ORDER BY s.competition_date, a.display_name`,
+      [fromDate ?? null, beforeDate ?? null]
     );
     const byDate = new Map<string, DailyArtistListeningRecord[]>();
     for (const r of rows as any[]) {

@@ -46,6 +46,9 @@ import { CONFIG } from '../config';
 import { hashPassword } from '../services/passwordHash';
 import { PostgresPersistence } from './postgresPersistence';
 
+// Public views may lag changes from another server by up to two minutes.
+const PUBLIC_SNAPSHOT_TTL_MS = 120_000;
+
 export class LeagueStore {
   public idolSubmissions: IdolSubmission[] = [];
   public periodicSubmissions: PeriodicSubmission[] = [];
@@ -182,12 +185,13 @@ export class LeagueStore {
 
     const persistence = this.persistence || new PostgresPersistence(CONFIG.DATABASE_URL);
     try {
-      const [participants, artists, seasons, listening, lastSync, archives,
+      const seasons = await persistence.loadSeasons();
+      const activeSeason = seasons.find((s) => s.status === 'active');
+      const [participants, artists, listening, lastSync, archives,
         idolSubmissions, periodicSubmissions, dailyLuck, specialEvents, gameAwards, openingSubmissions] = await Promise.all([
         persistence.loadParticipants(),
         persistence.loadArtists(),
-        persistence.loadSeasons(),
-        persistence.loadListeningByDate(),
+        activeSeason ? this.loadSeasonListening(persistence, activeSeason.startDate) : Promise.resolve(new Map<string, DailyArtistListeningRecord[]>()),
         persistence.loadLastSync(),
         persistence.loadArchives(),
         persistence.loadIdolSubmissions(),
@@ -197,7 +201,6 @@ export class LeagueStore {
         persistence.loadWeeklyGameAwards(),
         persistence.loadMusicOpeningSubmissions(),
       ]);
-      const activeSeason = seasons.find((s) => s.status === 'active');
       const ballots = activeSeason ? await persistence.loadBallots(activeSeason.id) : [];
 
       // Publish the refreshed snapshot without yielding to another request.
@@ -251,11 +254,40 @@ export class LeagueStore {
         console.warn('[LeagueStore] AVISO: no hay ninguna temporada activa en la base de datos.');
       }
       this.initialized = true;
-      this.publicSnapshotRefreshAt = Date.now() + 10_000;
+      this.publicSnapshotRefreshAt = Date.now() + PUBLIC_SNAPSHOT_TTL_MS;
     } catch (err) {
       if (!this.persistence) await persistence.close().catch(() => undefined);
       throw err;
     }
+  }
+
+  // Older listening days are normally stable. Recheck them periodically to
+  // pick up corrections made by another instance or directly in the database.
+  private listeningHistoryCache: {
+    key: string; cutoff: string; loadedAt: number; rows: Map<string, DailyArtistListeningRecord[]>;
+  } | null = null;
+
+  private async loadSeasonListening(persistence: PostgresPersistence, start: string) {
+    const recent = new Date(today() + 'T12:00:00Z');
+    recent.setUTCDate(recent.getUTCDate() - 2);
+    const cutoff = recent.toISOString().slice(0, 10);
+    if (cutoff <= start) return persistence.loadListeningByDate(start);
+    const key = start + ':' + cutoff;
+    const cached = this.listeningHistoryCache;
+    const [history, latest] = await Promise.all([
+      cached?.key === key && Date.now() - cached.loadedAt < 300_000
+        ? Promise.resolve(cached.rows)
+        : persistence.loadListeningByDate(start, cutoff),
+      persistence.loadListeningByDate(cutoff),
+    ]);
+    if (!cached || cached.key !== key || history !== cached.rows) {
+      this.listeningHistoryCache = { key, cutoff, loadedAt: Date.now(), rows: history };
+    }
+    return new Map([...history, ...latest]);
+  }
+
+  private invalidateListeningHistory(from: string) {
+    if (this.listeningHistoryCache && from < this.listeningHistoryCache.cutoff) this.listeningHistoryCache = null;
   }
 
   private initialized = false;
@@ -264,7 +296,7 @@ export class LeagueStore {
 
   refreshPublicSnapshotIfDue() {
     if (!this.persistence || this.publicSnapshotRefresh || Date.now() < this.publicSnapshotRefreshAt) return;
-    this.publicSnapshotRefreshAt = Date.now() + 10_000;
+    this.publicSnapshotRefreshAt = Date.now() + PUBLIC_SNAPSHOT_TTL_MS;
     // Public reads can serve the last committed state during a provider sync.
     this.publicSnapshotRefresh = this.withFreshState(async () => undefined)
       .catch(() => { console.error('[LeagueStore] No se pudo actualizar la vista pública.'); })
@@ -415,17 +447,29 @@ export class LeagueStore {
       }
     }
     if(this.persistence) await this.persistence.saveListeningRange(from,to,rows,[...byDate.keys()]);
+    this.invalidateListeningHistory(from);
     for(const [date,records] of byDate) this.applyListeningRecords(date,records);
     return rows.length;
   }
 
-  private lifetimeSnapshot: {snapshot: unknown; fetchedAt: string} | null = null;
+  private lifetimeSnapshot: Awaited<ReturnType<PostgresPersistence['loadLifetime']>> = null;
+  private lifetimeReadAt = 0;
+  private lifetimeRead: ReturnType<PostgresPersistence['loadLifetime']> | null = null;
   async loadLifetime() {
-    return this.persistence ? this.persistence.loadLifetime() : this.lifetimeSnapshot;
+    if (!this.persistence || Date.now() - this.lifetimeReadAt < PUBLIC_SNAPSHOT_TTL_MS) return this.lifetimeSnapshot;
+    if (!this.lifetimeRead) {
+      this.lifetimeRead = this.persistence.loadLifetime().then(snapshot => {
+        this.lifetimeSnapshot = snapshot;
+        this.lifetimeReadAt = Date.now();
+        return snapshot;
+      }).finally(() => { this.lifetimeRead = null; });
+    }
+    return this.lifetimeRead;
   }
   async saveLifetime(snapshot: unknown) {
     if (this.persistence) await this.persistence.saveLifetime(snapshot);
     this.lifetimeSnapshot = {snapshot, fetchedAt: new Date().toISOString()};
+    this.lifetimeReadAt = Date.now();
   }
 
   async successfulSyncDates(): Promise<Set<string>> {
@@ -540,6 +584,7 @@ export class LeagueStore {
 
   /** Versión síncrona: guarda en memoria y deja la escritura a Postgres en segundo plano. */
   saveListeningRecords(competitionDate: string, records: DailyArtistListeningRecord[]) {
+    this.invalidateListeningHistory(competitionDate);
     const scores = this.applyListeningRecords(competitionDate, records);
 
     if (this.persistence) {
@@ -563,6 +608,7 @@ export class LeagueStore {
     const result = this.persistence
       ? await this.persistence.saveListeningStats(competitionDate, records, scores, (id) => this.getArtistBySpotifyId(id))
       : { saved: records.length, ignored: 0 };
+    this.invalidateListeningHistory(competitionDate);
     for (const record of records) {
       const artist = this.getArtistBySpotifyId(record.spotifyArtistId);
       if (artist && record.imageUrl) artist.imageUrl = record.imageUrl;
