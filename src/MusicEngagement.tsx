@@ -3,10 +3,24 @@ import { Headphones, Sparkles, ChevronUp, ChevronDown, X } from 'lucide-react';
 import { apiClient } from './services/apiClient';
 import { listeningPoints, presencePoints, type EngagementKind, type MusicEngagement } from './types/musicEngagement';
 import type { Participant } from './types';
+import { IdolPortrait } from './IdolPortrait';
 
 type Person={id:string;name:string;portrait?:string;group?:string};
 type Status={seasonId:string;day:string;week:string;artists:Person[];idols:Person[];
   listening:MusicEngagement|null;presence:MusicEngagement|null};
+
+function ArtistPortrait({ person }: { person: Person }) {
+  const [failedSource, setFailedSource] = useState('');
+  return <span className="engagement-portrait" aria-hidden="true">
+    <span>{person.name.split(/\s+/).map(part=>part[0]).slice(0,2).join('')}</span>
+    {person.portrait && failedSource!==person.portrait && <img src={person.portrait} alt="" width={56} height={56}
+      loading="lazy" decoding="async" onError={()=>setFailedSource(person.portrait ?? '')}/>}
+  </span>;
+}
+
+function EngagementPortrait({ person, isIdol }: { person: Person; isIdol: boolean }) {
+  return isIdol ? <IdolPortrait idol={person}/> : <ArtistPortrait person={person}/>;
+}
 
 export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Participant|null;onLogin:()=>void;onSaved:()=>void}) {
   const [data,setData]=useState<Status>();
@@ -79,12 +93,15 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
         <div className="engagement-layout">
           <div className="engagement-results" aria-label="Resultados de búsqueda">
             {matches.map(p=><button key={p.id} disabled={picks.includes(p.id)||picks.length>=max} onClick={()=>change([...picks,p.id])}>
-              <strong>{p.name}</strong>{p.group&&<small>{p.group}</small>}
+              <EngagementPortrait person={p} isIdol={kind==='presence'}/>
+              <span className="engagement-person-text"><strong>{p.name}</strong>{p.group&&<small>{p.group}</small>}</span>
             </button>)}
             {!matches.length&&<p>Sin coincidencias.</p>}
           </div>
           <div className="engagement-picks"><h3>Selección · {picks.length}/{max}</h3>
-            <ol>{picks.map((id,i)=><li key={id}><span>{name(id)} <small>+{kind==='listening'?listeningPoints[i]:presencePoints[i]} pts</small></span>
+            <ol>{picks.map((id,i)=><li key={id}>
+              {people.find(p=>p.id===id) && <EngagementPortrait person={people.find(p=>p.id===id)!} isIdol={kind==='presence'}/>}
+              <span className="engagement-pick-text">{name(id)} <small>+{kind==='listening'?listeningPoints[i]:presencePoints[i]} pts</small></span>
               {kind==='listening'&&<><button aria-label="Subir" disabled={!i} onClick={()=>move(i,-1)}><ChevronUp size={16}/></button>
                 <button aria-label="Bajar" disabled={i===picks.length-1} onClick={()=>move(i,1)}><ChevronDown size={16}/></button></>}
               <button aria-label={'Quitar '+name(id)} onClick={()=>change(picks.filter(x=>x!==id))}><X size={16}/></button>
@@ -93,6 +110,9 @@ export default function MusicEngagementPage({user,onLogin,onSaved}:{user:Partici
               <select value={idol} onChange={e=>{setIdol(e.target.value);setPreview(undefined);setNotice('');}}>
                 <option value="">Sin elección</option>{data.idols.map(p=><option key={p.id} value={p.id}>{p.name} · {p.group}</option>)}
               </select></label>}
+            {kind==='presence' && idol && data.idols.find(p=>p.id===idol) &&
+              <div className="engagement-featured"><EngagementPortrait person={data.idols.find(p=>p.id===idol)!} isIdol/>
+                <span>{idolName(idol)} <small>· Idol del día</small></span></div>}
           </div>
         </div>
         {error&&<p role="alert">{error}</p>}
