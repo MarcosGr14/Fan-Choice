@@ -3,6 +3,12 @@ import type { Category, MusicScene } from '../types';
 export type SoloIntake = { id: string; name: string; spotifyId: string; idolId: string; category: Category; country: string; scene: MusicScene; birthday?: string; batch?: string };
 
 export const soloIntake: readonly SoloIntake[] = [
+  { id: 'irene', name: 'Irene', spotifyId: '1FCug8HMxqearaZB5qwWQj', idolId: 'red-velvet-irene', category: 'female', country: 'KR', scene: 'kpop', batch: 'red-velvet-solo' },
+  { id: 'seulgi', name: 'Seulgi', spotifyId: '2QM5S4yO6xHgnNvF0nbZZq', idolId: 'red-velvet-seulgi', category: 'female', country: 'KR', scene: 'kpop', batch: 'red-velvet-solo' },
+  { id: 'joy', name: 'Joy', spotifyId: '0sYpJ0nCC8AlDrZFeAA7ub', idolId: 'red-velvet-joy', category: 'female', country: 'KR', scene: 'kpop', batch: 'red-velvet-solo' },
+  { id: 'wendy', name: 'Wendy', spotifyId: '0FRUZvZNPzM3YJMABJxf2K', idolId: 'red-velvet-wendy', category: 'female', country: 'KR', scene: 'kpop', batch: 'red-velvet-solo' },
+  { id: 'yeri', name: 'Yeri', spotifyId: '4xzwjGxzfKglU0cNW4q4l1', idolId: 'red-velvet-yeri', category: 'female', country: 'KR', scene: 'kpop', batch: 'red-velvet-solo' },
+
   { id: 'hoshi', name: 'HOSHI', spotifyId: '6nWKAdMv1BDq1zHfZzkdbR', idolId: 'seventeen-hoshi', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
   { id: 'joshua', name: 'Joshua', spotifyId: '74AwWFYdjQ3ER5vHO4H7b0', idolId: 'seventeen-joshua', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
   { id: 'dk', name: 'DK', spotifyId: '7G1kUsPtQCdolV6CPwHmh2', idolId: 'seventeen-dk', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },

@@ -27,6 +27,7 @@ export async function runScopedBallotTests() {
   const score = store.dailyScores.get(input.competitionDate)?.get(groups[0].id);
   assert.equal(score?.votePoints, 100);
   assert.equal(musicOpeningAward('solo-intake-2027'), 200);
+  assert.equal(musicOpeningAward('red-velvet-solo'), 200);
   assert.equal(musicOpeningAward('solo-intake-2026-12'), 5);
   console.log('✅ Votos por tipo independientes, puntos iguales y favoritos nuevos verificados.');
 }

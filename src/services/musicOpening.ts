@@ -22,7 +22,7 @@ export function pendingMusicOpenings(artists: Artist[], season: Season | undefin
     return [{ id: batch.id, groups: groups.map(group => ({ id: group.id, name: group.displayName, portrait: group.imageUrl })),
       idolIds: intakeMembers.filter(member => spotifyIds.has(member.spotifyId) && !selected.has(member.idol.id)).map(member => member.idol.id) }];
   });
-  for (const batch of ['solo-intake-2026-12', 'solo-intake-2027']) {
+  for (const batch of ['solo-intake-2026-12', 'solo-intake-2027', 'red-velvet-solo']) {
     const entries = soloIntake.filter(entry => (entry.batch ?? 'solo-intake-2026-12') === batch);
     const solos = entries.map(entry => newArtists.get(entry.spotifyId)).filter(artist => !!artist);
     if (answered.has(batch) || !solos.length) continue;
