@@ -102,7 +102,7 @@ function IdolEntry({ idol, rank, compact = false }: { idol: IdolStanding; rank: 
 function IdolBoard({ category, rows }: { category: Category; rows: IdolStanding[] }) {
   const [expanded, setExpanded] = useState(false);
   const topTen = expanded ? rows : rows.slice(0, 10);
-  return <section className={`ranking-board ranking-board-${category}`} aria-label={`Top 10 de idols: ${categoryName(category)}`}>
+  return <section className={`ranking-board ranking-board-${category}`} data-mirror={!expanded && rows.length >= 10 ? true : undefined} aria-label={`Top 10 de idols: ${categoryName(category)}`}>
     <header className="ranking-board-heading"><div><p className="ranking-eyebrow">Idols · {expanded ? 'Clasificación completa' : 'Top 10'}</p><h2>{categoryName(category)}</h2></div>
       {rows.length > 10 && <button type="button" className="ranking-expand-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Ver Top 10' : 'Ver todos'}</button>}</header>
     {!rows.length && <p className="ranking-empty">Todavía no hay idols en esta categoría.</p>}

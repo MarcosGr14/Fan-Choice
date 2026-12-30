@@ -1218,3 +1218,33 @@
 .artist-scope-switch button { border:1px solid var(--line); border-radius:999px; padding:10px 18px; font-weight:650; color:var(--text); background:var(--surface); }
 .artist-scope-switch button[aria-pressed="true"] { background:#c5f522; color:#16171b; border-color:#9bc400; }
 .artist-scope-switch button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+
+/* Share row heights between the two idol boards while both show their Top 10. */
+@media (min-width:701px) {
+  .ranking-board-grid-idols:not(:has(.ranking-board:not([data-mirror]))) {
+    row-gap:6px;
+  }
+  .ranking-board-grid-idols:not(:has(.ranking-board:not([data-mirror]))) > div,
+  .ranking-board-grid-idols:not(:has(.ranking-board:not([data-mirror]))) .ranking-board {
+    display:grid;
+    grid-row:span 9;
+    grid-template-rows:subgrid;
+    align-self:stretch;
+    min-width:0;
+  }
+  .ranking-board-grid-idols:not(:has(.ranking-board:not([data-mirror]))) .ranking-board > .ranking-board-heading {
+    margin-bottom:14px;
+  }
+  .ranking-board-grid-idols:not(:has(.ranking-board:not([data-mirror]))) .ranking-board > .ranking-idol-list {
+    grid-row:span 7;
+    grid-template-rows:subgrid;
+    margin-top:10px;
+  }
+}
+.ranking-idol-entry .ranking-entry-name h3,
+.ranking-idol-entry .ranking-entry-name p {
+  overflow:visible;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-overflow:clip;
+}
