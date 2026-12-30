@@ -16,7 +16,7 @@ export interface LuckCandidate {
 
 export type LuckCatalog = Record<LuckGroup, LuckCandidate[]>;
 
-export const dailyLuckPoints = { artist: 20, idol: 10 };
+export const dailyLuckPoints = { artist: 50, idol: 50 };
 
 export interface DailyLuckRoll {
   seasonId: string;

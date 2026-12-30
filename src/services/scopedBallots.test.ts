@@ -21,11 +21,11 @@ export async function runScopedBallotTests() {
     const ballot = { ...input, scope, items: items([...rows]) };
     assert(service.validateBallot(ballot, catalog).isValid);
     await store.saveBallot(service.buildBallot(ballot));
-    assert.equal(store.getBallot(input.participantId, 'male', input.competitionDate, scope)?.items[0].pointsAwarded, 50);
+    assert.equal(store.getBallot(input.participantId, 'male', input.competitionDate, scope)?.items[0].pointsAwarded, 100);
   }
   assert(!service.validateBallot({ ...input, scope: 'soloist', items: items(groups) }, catalog).isValid);
   const score = store.dailyScores.get(input.competitionDate)?.get(groups[0].id);
-  assert.equal(score?.votePoints, 100);
+  assert.equal(score?.votePoints, 200);
   assert.equal(musicOpeningAward('solo-intake-2027'), 200);
   assert.equal(musicOpeningAward('red-velvet-solo'), 200);
   assert.equal(musicOpeningAward('solo-intake-2026-12'), 5);

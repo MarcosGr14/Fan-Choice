@@ -28,8 +28,8 @@ export function runScoringEngineTests(): { passed: number; failed: number; error
   }
 
   // 1. Position-to-points mapping
-  assert(Array.from({length:10}, (_, index) => getPointsForPosition(index + 1)).join(',') === '50,45,40,35,30,25,20,15,10,5',
-    'Daily artist positions score 50 through 5 in steps of 5');
+  assert(Array.from({length:10}, (_, index) => getPointsForPosition(index + 1)).join(',') === '100,95,90,85,80,75,70,65,60,55',
+    'Daily artist positions score 100 through 55 in steps of 5');
   assert(getPointsForPosition(0) === 0 && getPointsForPosition(11) === 0, 'Invalid positions score zero');
 
   // 2. Stream bonus tier mapping

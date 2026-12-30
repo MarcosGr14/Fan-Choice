@@ -11,11 +11,9 @@ export function currentPeriod(kind: PeriodicVoteKind, date = today()): string {
   return value.toISOString().slice(0,10);
 }
 
-// Voters in an already started period use the same scale until it closes.
-export function scoringVersionForPeriod(rows: PeriodicSubmission[], seasonId: string | undefined, kind: PeriodicVoteKind, key: string): PeriodicScoringVersion {
-  return rows.some(row => row.seasonId === seasonId && row.kind === kind && row.periodKey === key && (row.scoringVersion ?? 1) === 1)
-    ? 1
-    : currentPeriodicScoringVersion;
+// Existing ballots retain their own version; new ballots use the current scale.
+export function scoringVersionForPeriod(_rows: PeriodicSubmission[], _seasonId: string | undefined, _kind: PeriodicVoteKind, _key: string): PeriodicScoringVersion {
+  return currentPeriodicScoringVersion;
 }
 
 export function periodicPoints(rows: PeriodicSubmission[], seasonId: string, kind: PeriodicVoteKind, targetIds: string[], category: 'male'|'female', periodKey?: string, asOfDate?: string) {

@@ -182,7 +182,7 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     const refreshedStandings=await (await fetch(`${baseUrl}/api/v1/league/overview`)).json();
     const newlyScored=refreshedStandings.standings.maleStats.find((row:any)=>row.artist.id===maleArtists[0]);
     const baselineArtist=overview.standings.maleStats.find((row:any)=>row.artist.id===maleArtists[0]);
-    assert(newlyScored.cumulativePoints===baselineArtist.cumulativePoints+100,'Weekly artist first-place points enter the season standings');
+    assert(newlyScored.cumulativePoints===baselineArtist.cumulativePoints+25,'Weekly artist first-place points enter the season standings');
     const duplicatePeriodic=await fetch(`${baseUrl}/api/v1/periodic/votes`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${adminToken}`},body:JSON.stringify(weeklyArtistBody)});
     assert(duplicatePeriodic.status===409,'Periodic API prevents a second vote in the same period');
     const myPeriodic=await fetch(`${baseUrl}/api/v1/periodic/me`,{headers:{Authorization:`Bearer ${adminToken}`}});
@@ -211,15 +211,15 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     assert(validMonthlyArtists.status===201,'Periodic API records monthly artist favorites');
     const afterMonthlyStandings=await (await fetch(`${baseUrl}/api/v1/league/overview`)).json();
     const totalSpecial=afterMonthlyStandings.standings.maleStats.find((row:any)=>row.artist.id===maleArtists[0]).cumulativePoints-baselineArtist.cumulativePoints;
-    assert(totalSpecial===250,'Weekly and monthly artist points add to season totals');
+    assert(totalSpecial===175,'Weekly and monthly artist points add to season totals');
     const leaderboard=await (await fetch(`${baseUrl}/api/v1/periodic`)).json();
     assert(leaderboard.results.weekly_artists.male.length>0,'Periodic results show the current vote leaderboard');
-    assert(leaderboard.results.weekly_idols.male[0].points===75,'Weekly idol winner receives 75 points');
+    assert(leaderboard.results.weekly_idols.male[0].points===25,'Weekly idol winner receives 25 points');
     const idolRankings=await (await fetch(`${baseUrl}/api/v1/idols`)).json();
-    assert(idolRankings.rankings.female.some((row:any)=>row.periodicPoints===225),'Monthly bias combines 150 monthly points with the 75-point weekly idol win');
+    assert(idolRankings.rankings.female.some((row:any)=>row.periodicPoints===175),'Monthly bias combines 150 monthly points with the 25-point weekly idol win');
 
-    assert(idolRankings.rankings.female.find((row:any)=>row.id===femaleIdols[34])?.periodicPoints===12,
-      'The 35th weekly idol scores 12 season points');
+    assert(idolRankings.rankings.female.find((row:any)=>row.id===femaleIdols[34])?.periodicPoints===5,
+      'The 35th weekly idol scores 5 season points');
     const idolHeaders = {'Content-Type':'application/json',Authorization:`Bearer ${samToken}`};
     const dailyIdolBody = {seasonId:periodicCatalog.season.id,competitionDate:idolRankings.competitionDate};
     const postIdols = (body: object) => fetch(`${baseUrl}/api/v1/idols/votes`, {
@@ -230,11 +230,11 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     assert((await postIdols({kind:'daily',category:'female',idolIds:femaleIdols.slice(0,25)})).status===201,
       'Daily idol API accepts 25 selections');
     const dailyRanks = await (await fetch(`${baseUrl}/api/v1/idols`)).json();
-    const dailyIdolPoints = [30,25,25,25,25,20,20,20,20,20,15,15,15,15,15,14,13,12,11,10,9,8,7,6,5];
+    const dailyIdolPoints = Array.from({length:25},(_,i)=>150-Math.round(i*125/34));
     assert(femaleIdols.slice(0,25).every((id:string,index:number)=>dailyRanks.rankings.female.find((row:any)=>row.id===id)?.votePoints===dailyIdolPoints[index]),
       'All 25 daily idol positions match the new points');
     const savedIdols = await (await fetch(`${baseUrl}/api/v1/idols/me`,{headers:idolHeaders})).json();
-    assert(savedIdols.dailyScoringVersions.female===2,'The saved idol ballot reports its scoring version');
+    assert(savedIdols.dailyScoringVersions.female===3,'The saved idol ballot reports its scoring version');
 
     // 8. Votes Today Status
     const votesRes = await fetch(`${baseUrl}/api/v1/votes/today`, {
@@ -264,7 +264,7 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     });
     assert(submitRes.status === 200, 'PUT /api/v1/votes/ballot with valid 5 items must return 200');
     const savedArtists = await submitRes.json();
-    assert(savedArtists.ballot.items.map((item:any)=>item.pointsAwarded).join(',')==='50,45,40,35,30',
+    assert(savedArtists.ballot.items.map((item:any)=>item.pointsAwarded).join(',')==='100,95,90,85,80',
       'New artist ballots save the increased points');
 
     // 10. Submit Invalid Ballot (Duplicate Artist)
@@ -324,8 +324,8 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     ]);
     assert(Boolean(awarded) && dailyLuckGroups.every(({key,kind,category})=>
       awarded?.[key].every(id=>kind==='artist'
-        ? scoresAfterLuck.standings[`${category}Stats`].find((row:any)=>row.artist.id===id)?.luckPoints===20
-        : idolsAfterLuck.rankings[category].find((row:any)=>row.id===id)?.luckPoints===10)),
+        ? scoresAfterLuck.standings[`${category}Stats`].find((row:any)=>row.artist.id===id)?.luckPoints===50
+        : idolsAfterLuck.rankings[category].find((row:any)=>row.id===id)?.luckPoints===50)),
       'Daily luck points are credited exactly once in both rankings');
 
     const beforeMixed = await fetch(`${baseUrl}/api/v1/league/overview`).then(res=>res.json());
@@ -342,7 +342,7 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
       });
       assert(response.ok,`Both mixed groups can be selected in the ${category} daily ballot`);
       const current = await fetch(`${baseUrl}/api/v1/league/overview`).then(res=>res.json());
-      for (const [artist,award] of [[kard,50],[allday,45]] as const) {
+      for (const [artist,award] of [[kard,100],[allday,95]] as const) {
         const baseline = beforeMixed.standings.maleStats.find((item:any)=>item.artist.id===artist.id).cumulativePoints;
         const expected = baseline + award * (category==='male'?1:2);
         assert(['maleStats','femaleStats'].every(key=>current.standings[key].find((item:any)=>item.artist.id===artist.id)?.cumulativePoints===expected),
@@ -355,7 +355,7 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
     });
     assert(secondWeekly.ok,'A weekly ballot may include the same mixed group in both categories');
     const weeklyMixed = (await fetch(`${baseUrl}/api/v1/periodic`).then(res=>res.json())).results.weekly_artists;
-    assert(['male','female'].every(category=>weeklyMixed[category].find((row:any)=>row.item.id===kard.id)?.points===200),
+    assert(['male','female'].every(category=>weeklyMixed[category].find((row:any)=>row.item.id===kard.id)?.points===50),
       'The mixed group has the same weekly total in both category results');
 
     // 11. Archive List

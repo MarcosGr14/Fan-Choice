@@ -1,24 +1,25 @@
 import type { PeriodicVoteKind } from '../types/idols';
 
 export const dailyArtistLimits = { min: 5, max: 10 };
-export const dailyIdolLimits = { min: 10, max: 25 };
+export const dailyIdolLimits = { min: 10, max: 35 };
 export function validVoteCount(count: number, limits: { min: number; max: number }): boolean {
   return count >= limits.min && count <= limits.max;
 }
 
-export const currentDailyScoringVersion = 2;
-export type DailyScoringVersion = 1 | typeof currentDailyScoringVersion;
+export const currentDailyScoringVersion = 3;
+export type DailyScoringVersion = 1 | 2 | typeof currentDailyScoringVersion;
 
 export function dailyArtistPoints(position: number): number {
   if (!Number.isInteger(position) || position < 1 || position > dailyArtistLimits.max) return 0;
-  return 5 * (11 - position);
+  return 105 - 5 * position;
 }
 
 export function dailyIdolPoints(
   position: number,
   version: DailyScoringVersion = currentDailyScoringVersion,
 ): number {
-  if (!Number.isInteger(position) || position < 1 || position > dailyIdolLimits.max) return 0;
+  if (!Number.isInteger(position) || position < 1 || position > (version === 3 ? 35 : 25)) return 0;
+  if (version === 3) return 150 - Math.round((position - 1) * 125 / 34);
   if (version === 1) return Math.max(1, 11 - position);
   if (position === 1) return 30;
   if (position <= 5) return 25;
@@ -27,8 +28,8 @@ export function dailyIdolPoints(
   return 30 - position;
 }
 
-export const currentPeriodicScoringVersion = 2;
-export type PeriodicScoringVersion = 1 | typeof currentPeriodicScoringVersion;
+export const currentPeriodicScoringVersion = 3;
+export type PeriodicScoringVersion = 1 | 2 | typeof currentPeriodicScoringVersion;
 
 // Each pair is the last position in the band and its points per selection.
 type PointBand = readonly [through: number, points: number];
@@ -42,6 +43,12 @@ const periodicPointBands: Record<PeriodicScoringVersion, Record<PeriodicVoteKind
   2: {
     weekly_artists: [[1, 100], [5, 65], [10, 40], [15, 25], [20, 15]],
     weekly_idols: [[1, 75], [5, 55], [10, 40], [15, 30], [25, 20], [35, 12]],
+    monthly_artists: [[1, 150]],
+    monthly_idols: [[1, 150], [2, 100]],
+  },
+  3: {
+    weekly_artists: [[1, 25], [5, 20], [10, 15], [15, 10]],
+    weekly_idols: [[1, 25], [5, 22], [10, 19], [15, 16], [25, 10], [35, 5]],
     monthly_artists: [[1, 150]],
     monthly_idols: [[1, 150], [2, 100]],
   },
