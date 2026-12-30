@@ -12,7 +12,8 @@ import { Review } from './Review';
 import { JourneyPanel } from './Journey';
 import { apiClient, ApiRequestError, type ApiResponse } from './services/apiClient';
 import { ErrorNotice, toUserError, type UserError } from './ErrorNotice';
-import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season } from './types';
+import type { Artist, ArtistCumulativeStats, ArchivedSeasonRecord, Category, Participant, Season, BallotScope } from './types';
+import { isBallotScope } from './types';
 import type { IdolOverview, IdolRankings, IdolStanding } from './types/idols';
 import { IdolPortrait } from './IdolPortrait';
 import { CelebrationNotice, SpecialEventVoting } from './SpecialEvents';
@@ -74,7 +75,7 @@ type Overview = {
   syncStatus: { lastSyncTimestamp: string; isMockProvider: boolean; status: string; totalRecords: number };
 };
 type SavedBallot = { status: 'saved' | 'unsubmitted'; items: {artistId: string; rankPosition: number; pointsAwarded: number}[] };
-type Votes = { competitionDate: string; isLocked: boolean; maleBallot: SavedBallot; femaleBallot: SavedBallot };
+type Votes = { competitionDate: string; scope: BallotScope; isLocked: boolean; maleBallot: SavedBallot; femaleBallot: SavedBallot };
 type ArchiveSummary = { absoluteChampion?: { displayName: string; totalPoints: number } | null; seasonId: string; name: string; closedAt: string; totalVotesCast: number; totalStreamsLogged: number };
 const field = 'league-field';
 const button = 'league-button';
@@ -181,6 +182,11 @@ export function App() {
   const [archivesLoaded,setArchivesLoaded] = useState(false);
   const selectedSeason = tab === 'archive' ? query('temporada') : null;
   const [votes,setVotes] = useState<Votes | null>(null);
+  const [voteScope,setVoteScope] = useState<BallotScope>(() => {
+    const scope = query('scope'); return isBallotScope(scope) ? scope : 'all';
+  });
+  const scopeRef = useRef(voteScope);
+  scopeRef.current = voteScope;
   const [category,setCategory] = useState<Category>(gender);
   const [error,setError] = useState<UserError | null>(null);
   const [notice,setNotice] = useState('');
@@ -215,6 +221,8 @@ export function App() {
     setTab(next);
     setMusicGame(musicRoute());
     setCategory(gender());
+    const scope = query('scope');
+    setVoteScope(isBallotScope(scope) ? scope : 'all');
     setRouteKey(k=>k+1);
     setError(null);
     retryAction.current=null;
@@ -254,8 +262,8 @@ export function App() {
   async function refreshVotes() {
     if (!apiClient.getToken()) {setVotes(null);return;}
     const token = apiClient.getToken();
-    const today = await unwrap(apiClient.getTodayVotes());
-    if (apiClient.getToken() === token) setVotes(today);
+    const today = await unwrap(apiClient.getTodayVotes(voteScope));
+    if (apiClient.getToken() === token && scopeRef.current === voteScope) setVotes(today);
   }
   useEffect(() => {
     let active = true;
@@ -288,7 +296,7 @@ export function App() {
     };
   },[]);
   useEffect(() => { setVoteConfirmation(null); }, [date,user?.id]);
-  useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting' && apiClient.getToken())reportError(e,refreshVotes);}); },[date,user?.id,tab]);
+  useEffect(() => { if(user && tab==='voting') void refreshVotes().catch(e=>{if(tabRef.current==='voting' && apiClient.getToken())reportError(e,refreshVotes);}); },[date,user?.id,tab,voteScope]);
   useEffect(() => {
     // Existing standings stay visible while a returning view refreshes.
     const showStandings = tab==='rankings' || tab==='ranking';
@@ -311,7 +319,7 @@ export function App() {
     setSavingVotes(previous=>({...previous,[target]:true}));setError(null);setNotice('');
     const items=selection.slice(0,selectedArtistCount).map((artistId,i)=>({artistId,rankPosition:i+1}));
     try {
-      const { ballot } = await unwrap(apiClient.submitBallot(target,items,date));
+      const { ballot } = await unwrap(apiClient.submitBallot(target,items,date,voteScope));
       draft.set([]);
       setVotes(previous=>previous && previous.competitionDate===date ? {...previous,[target==='male'?'maleBallot':'femaleBallot']:{status:'saved',items:ballot.items}} : previous);
       setVoteConfirmation({ category: target, count: items.length });
@@ -355,8 +363,8 @@ export function App() {
     };
   }, [homeSlides.length, tab]);
   useEffect(() => { if (heroSlide >= homeSlides.length) setHeroSlide(0); }, [heroSlide, homeSlides.length]);
-  const eligible = artists.filter(a=>matchesArtistCategory(a,category) && a.isEligible && a.status==='approved' && a.eligibilityEffectiveDate<=date);
-  const draft = useBallotDraft(ballotDraftKey(user?.id, season?.id, 'music-daily', date, category), dailyArtistLimits.max);
+  const eligible = artists.filter(a=>matchesArtistCategory(a,category) && (voteScope==='all'||a.artistType===voteScope) && a.isEligible && a.status==='approved' && a.eligibilityEffectiveDate<=date);
+  const draft = useBallotDraft(ballotDraftKey(user?.id, season?.id, 'music-daily', date, category, voteScope), dailyArtistLimits.max);
   const eligibleIds = new Set(eligible.map(artist => artist.id));
   const selection = draft.picks.map(id => eligibleIds.has(id) ? id : '');
   const selectedArtistCount = selection.filter(Boolean).length;
@@ -417,6 +425,7 @@ export function App() {
       {tab==='periodic' && <Suspense fallback={<LoadingSkeleton/>}><PeriodicVoting key={routeKey+':'+user?.id} user={user} onLogin={()=>setShowLogin(true)}/></Suspense>}
       {tab==='history' && <Suspense fallback={<LoadingSkeleton/>}><LifetimeHistory key={user?.id || 'public'} artists={artists} isAdmin={user?.role==='admin'} cache={historyCache}/></Suspense>}
       {tab==='voting' && <section className={card+' music-vote-panel'}><div className="flex justify-between gap-4"><div><p className="text-emerald-300 text-xs uppercase tracking-widest">Votación diaria</p><h1 className="text-3xl font-bold mt-2">Tu voto de artistas</h1><p className="text-neutral-400 mt-2">{date} · Panamá · hasta las 23:59</p></div><Lock className="text-neutral-600"/></div>
+        <div className="artist-scope-switch" role="group" aria-label="Tipo de votación">{([['all','Todos'],['group','Grupos'],['soloist','Solistas']] as const).map(([scope,label])=><button key={scope} type="button" aria-pressed={voteScope===scope} disabled={savingVotes.male||savingVotes.female} onClick={()=>{if(scope!==voteScope){filter('scope',scope);setVotes(null);setVoteScope(scope);setReviewDate('');}}}>{label}</button>)}</div>
         {!user ? <div className="mt-8"><p className="mb-4">Inicia sesión para guardar tu selección.</p><button className={button} onClick={()=>setShowLogin(true)}>Entrar</button></div> : <>
           {!season && <p className="mt-6 text-amber-300">No hay una temporada activa.</p>}
           <div className="category-tabs">{(['male','female'] as Category[]).map(c=><button key={c} aria-pressed={category===c} onClick={()=>{filter('categoria',c);setCategory(c);setNotice('');}} className={'category-tab '+(category===c?'is-active':'')}>{c==='male'?'Hombres':'Mujeres'}</button>)}</div>

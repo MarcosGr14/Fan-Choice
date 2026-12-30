@@ -592,6 +592,23 @@ try {
   } finally {
     await periodicPersistence.close();
   }
+  for (const name of ['025_soloist_intake.sql', '026_scoped_ballots_and_soloists.sql']) {
+    const sql = await readFile(`db/migrations/${name}`, 'utf8');
+    await pool.query(sql);
+    await pool.query(sql);
+  }
+  const scopedPersistence = new PostgresPersistence(process.env.DATABASE_URL!);
+  try {
+    const existing = (await scopedPersistence.loadBallots(second.getActiveSeason()!.id))
+      .find(b => b.participantId === admin.data.user.id && b.competitionDate === today() && b.category === 'male')!;
+    for (const scope of ['group', 'soloist'] as const) await scopedPersistence.saveBallot({ ...existing, scope });
+    const restored = (await scopedPersistence.loadBallots(existing.seasonId))
+      .filter(b => b.participantId === existing.participantId && b.competitionDate === today() && b.category === 'male');
+    check(['all', 'group', 'soloist'].every(scope => restored.some(b => b.scope === scope)),
+      'Three daily ballot scopes persist without overwriting the original ballot');
+    check((await pool.query("SELECT count(*)::int AS n FROM artists_catalog WHERE spotify_artist_id='6nWKAdMv1BDq1zHfZzkdbR'")).rows[0].n === 1,
+      'Soloist migration is idempotent');
+  } finally { await scopedPersistence.close(); }
   console.log(`PostgreSQL lifecycle: ${checks} checks passed.`);
 } finally {
   globalThis.fetch=realFetch;

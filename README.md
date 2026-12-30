@@ -21,7 +21,7 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 
 ## Qué ofrece
 
-- **Votación diaria de artistas:** de 5 a 10 artistas por categoría. En idols, de 10 a 25.
+- **Votación diaria de artistas:** tres papeletas independientes de 5 a 10 selecciones por categoría. Todos combina grupos y solistas, mientras que Grupos y Solistas filtran cada tipo. Las tres usan la misma escala y suman al ranking de artistas. En idols, de 10 a 25.
 - **Mega Voto semanal:** de 10 a 15 artistas y de 10 a 35 idols por categoría, con una puntuación especial para el primer lugar.
 - **Eventos especiales:** tiradas adicionales en Nochebuena y Nochevieja, regalos de Navidad y Año Nuevo, voto de cumpleaños y bonificaciones automáticas por aniversarios de artistas e idols.
 - **Suerte diaria:** una tirada por participante y día. Con 4–6 eliges a quién apoyar. Con 1–3 la app sortea los mismos premios. Un artista por categoría recibe 20 puntos y dos idols por categoría reciben 10 cada uno.
@@ -29,7 +29,7 @@ Cada temporada mantiene clasificaciones independientes para artistas hombres, ar
 - **Escuchando semanal:** ordena diez artistas por lo que escuchaste. Reciben 150, 130, 130, 110, 110, 90, 90, 90, 70 y 70 puntos. Los idols vinculados reciben un 20 % adicional del puesto correspondiente, una vez por cuenta y semana.
 - **Presencia e Idol del día:** elige hasta tres idols por su contenido del día y asigna 50 puntos a cada uno. Opcionalmente destaca un Idol del día por 150 puntos adicionales. Las selecciones son manuales y se pueden editar durante su período.
 - **Favorito mensual:** un artista favorito por categoría y selecciones de bias y bias wrecker para idols.
-- **Rankings de temporada:** Top 10 de hombres y mujeres, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
+- **Rankings de temporada:** Top 10 de hombres y mujeres, filtros de grupos y solistas, ranking independiente de idols y reconocimiento al campeón absoluto de artistas.
 - **Estadísticas musicales:** reproducciones integradas en la puntuación de artistas y vistas de actividad e historial.
 - **Insights semanales:** muestra quién subió puestos, quién sumó más puntos y quién entró al Top 10, con el puesto anterior, el actual y el cambio de puntos.
 - **Archivo de temporadas:** resultados preservados al cierre, incluidos los rankings de idols.
@@ -196,3 +196,5 @@ La interfaz conserva la marca Fan Choice con una dirección visual moderna y edi
 ## Escuchando y Presencia
 
 La versión requiere aplicar `db/migrations/024_music_engagement.sql` en Supabase para guardar selecciones. La actividad usa la fecha de Panamá y el top semanal se renueva el lunes. El registro manual no verifica reproducciones individuales.
+
+Para activar los nuevos solistas y las papeletas específicas en Supabase, aplica `025_soloist_intake.sql` y después `026_scoped_ballots_and_soloists.sql`. Las papeletas anteriores se conservan como votos de Todos. Las nuevas incorporaciones de la segunda ronda de solistas reciben 200 puntos por favorito inicial.

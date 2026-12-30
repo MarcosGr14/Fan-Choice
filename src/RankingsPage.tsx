@@ -115,9 +115,12 @@ function IdolBoard({ category, rows }: { category: Category; rows: IdolStanding[
 
 export function RankingsPage({ season, standings, idols, idolError, onRetryIdols }: Props) {
   const [board, setBoard] = useState<Board>('artists');
+  const [artistScope, setArtistScope] = useState<'all'|'group'|'soloist'>('all');
   const [category, setCategory] = useState<Category>('male');
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const champion = standings.absoluteChampion;
+  const champion = artistScope === 'all' ? standings.absoluteChampion :
+    [...standings.maleStats, ...standings.femaleStats].filter(row => row.artist.artistType === artistScope)
+      .sort((a,b) => b.cumulativePoints-a.cumulativePoints || a.artist.id.localeCompare(b.artist.id))[0];
   const championHasPoints = !!champion && champion.cumulativePoints > 0;
   function onTouchEnd(event: TouchEvent<HTMLElement>) {
     if (!touchStart.current) return;
@@ -131,6 +134,10 @@ export function RankingsPage({ season, standings, idols, idolError, onRetryIdols
   return <MotionConfig reducedMotion="user"><div className="rankings-page">
     <header className="rankings-page-heading"><div><p className="ranking-eyebrow">Fan Choice · La competencia</p><h1>Ranking</h1><p>Dos categorías independientes. Una clasificación clara y al día.</p></div><span className="ranking-season-label">{season?.name || 'Temporada sin iniciar'}</span></header>
 
+    {board === 'artists' && <div className="artist-scope-switch" role="group" aria-label="Filtrar ranking de artistas">
+      {([['all','Todos'],['group','Grupos'],['soloist','Solistas']] as const).map(([scope,label]) =>
+        <button type="button" key={scope} aria-pressed={artistScope===scope} onClick={()=>setArtistScope(scope)}>{label}</button>)}
+    </div>}
     <section className="absolute-champion-card profile-linked-row" aria-label="Campeón absoluto de artistas">
       {championHasPoints && <ProfileButton league="artist" id={champion.artist.id} name={champion.artist.displayName}/>}
       {championHasPoints && champion.artist.imageUrl ? <Portrait src={champion.artist.imageUrl.replace('ab6761610000e5eb', 'ab6761610000f178')} name={champion.artist.displayName} initials={champion.artist.displayName.split(' ').map((word) => word[0]).slice(0, 2).join('')} priority /> : <div className="absolute-champion-icon"><Trophy aria-hidden="true" /></div>}
@@ -149,7 +156,7 @@ export function RankingsPage({ season, standings, idols, idolError, onRetryIdols
     </div>
 
     <div id="ranking-panel" role="tabpanel" aria-labelledby={`ranking-tab-${board}`} className={`ranking-board-grid ranking-board-grid-${board}`} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
-      {board === 'artists' ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><ArtistBoard category={item} rows={item === 'male' ? standings.maleStats : standings.femaleStats} /></div>)}</> : idols ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><IdolBoard category={item} rows={idols.rankings[item]} /></div>)}</> : idolError ? <div className="ranking-idol-error" role="status"><p>No se pudo cargar el ranking de idols.</p><code>{idolError}</code><button type="button" onClick={onRetryIdols}>Reintentar</button></div> : <div className="ranking-idol-loading" role="status">Cargando el ranking de idols…</div>}
+      {board === 'artists' ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><ArtistBoard category={item} rows={(item === 'male' ? standings.maleStats : standings.femaleStats).filter(row => artistScope === 'all' || row.artist.artistType === artistScope)} /></div>)}</> : idols ? <>{categories.map((item) => <div key={item} className={category === item ? 'ranking-mobile-visible' : 'ranking-mobile-hidden'}><IdolBoard category={item} rows={idols.rankings[item]} /></div>)}</> : idolError ? <div className="ranking-idol-error" role="status"><p>No se pudo cargar el ranking de idols.</p><code>{idolError}</code><button type="button" onClick={onRetryIdols}>Reintentar</button></div> : <div className="ranking-idol-loading" role="status">Cargando el ranking de idols…</div>}
     </div>
   </div></MotionConfig>;
 }

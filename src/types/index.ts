@@ -4,6 +4,9 @@
 
 export type Category = 'male' | 'female';
 export type ArtistType = 'soloist' | 'group';
+export type BallotScope = 'all' | ArtistType;
+export const isBallotScope = (value: unknown): value is BallotScope =>
+  value === 'all' || value === 'group' || value === 'soloist';
 export type GroupType = 'boy_group' | 'girl_group' | 'mixed_group';
 export type MusicScene = 'kpop' | 'jpop' | 'both';
 export type ArtistStatus = 'approved' | 'pending' | 'deactivated';
@@ -42,6 +45,7 @@ export interface BallotItem {
 }
 
 export interface DailyBallot {
+  scope?: BallotScope;
   id: string;
   seasonId: string;
   participantId: string;

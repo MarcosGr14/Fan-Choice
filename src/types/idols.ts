@@ -8,6 +8,7 @@ export interface IdolStanding extends Idol { points: number; favoritePoints: num
 export interface IdolRankings { male: IdolStanding[]; female: IdolStanding[] }
 export interface IdolOverview { season: Season | null; rankings: IdolRankings; catalog: Idol[]; seasons: Season[]; competitionDate: string }
 export const musicOpeningPoints = 5;
+export const musicOpeningAward = (batch?: string) => batch === 'solo-intake-2027' ? 200 : musicOpeningPoints;
 export interface MusicOpeningRound {
   id: string;
   idolIds: string[];

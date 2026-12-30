@@ -3,10 +3,11 @@ import { matchesArtistCategory } from '../types/artistCategory';
 // K-POP / J-POP RANKINGS LEAGUE: VOTING SERVICE
 // ==============================================================================
 
-import { Category, DailyBallot, BallotItem, Artist } from '../types';
+import { Category, DailyBallot, BallotItem, Artist, type BallotScope, isBallotScope } from '../types';
 import { dailyArtistLimits, dailyArtistPoints, validVoteCount } from '../data/voteRules';
 
 export interface SubmitBallotInput {
+  scope?: BallotScope;
   seasonId: string;
   participantId: string;
   category: Category;
@@ -59,6 +60,7 @@ export class VotingService {
     approvedCatalog: Map<string, Artist>
   ): ValidationResult {
     const errors: string[] = [];
+    if (input.scope !== undefined && !isBallotScope(input.scope)) errors.push('Tipo de papeleta inválido.');
 
     // 1. Verify category
     if (input.category !== 'male' && input.category !== 'female') {
@@ -99,6 +101,9 @@ export class VotingService {
       if (!artist) {
         errors.push(`El artista ID '${item.artistId}' no existe en el catálogo aprobado.`);
       } else {
+        if (input.scope && input.scope !== 'all' && artist.artistType !== input.scope) {
+          errors.push(`El artista '${artist.displayName}' no pertenece a esta votación.`);
+        }
         if (!artist.isEligible || artist.status !== 'approved' || artist.eligibilityEffectiveDate > (input.competitionDate || this.getCompetitionDate(input.currentTime))) {
           errors.push(`El artista '${artist.displayName}' no está actualmente elegible para competir.`);
         }
@@ -142,7 +147,8 @@ export class VotingService {
     });
 
     return {
-      id: `ballot-${input.participantId}-${input.category}-${targetDate}`,
+      id: `ballot-${input.participantId}-${input.category}-${targetDate}-${input.scope ?? 'all'}`,
+      scope: input.scope ?? 'all',
       seasonId: input.seasonId,
       participantId: input.participantId,
       category: input.category,

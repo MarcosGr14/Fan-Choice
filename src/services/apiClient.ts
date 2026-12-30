@@ -114,8 +114,8 @@ export class ApiClient {
   }
 
   // Votes
-  async getTodayVotes() {
-    return this.request<any>('/votes/today');
+  async getTodayVotes(scope = 'all') {
+    return this.request<any>('/votes/today?scope=' + encodeURIComponent(scope));
   }
 
   async getPeriodicCatalog() { return this.request<any>('/periodic'); }
@@ -124,10 +124,10 @@ export class ApiClient {
     return this.request<{success:boolean}>('/periodic/votes',{method:'POST',body:JSON.stringify(body)});
   }
 
-  async submitBallot(category: 'male' | 'female', items: Array<{ rankPosition: number; artistId: string }>, competitionDate?: string) {
+  async submitBallot(category: 'male' | 'female', items: Array<{ rankPosition: number; artistId: string }>, competitionDate?: string, scope = 'all') {
     return this.request<{ success: boolean; message: string; updatedAt: string; ballot: DailyBallot }>('/votes/ballot', {
       method: 'PUT',
-      body: JSON.stringify({ category, items, competitionDate }),
+      body: JSON.stringify({ category, items, competitionDate, scope }),
     });
   }
 

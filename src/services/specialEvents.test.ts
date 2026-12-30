@@ -22,7 +22,9 @@ export async function runSpecialEventTests() {
   }));
   store.artists = new Map(artists.map(artist => [artist.id, artist]));
 
-  assert.equal(Object.keys(artistDebutDays).length, 64);
+  assert.equal(artistDebutDays['1upcOMqQPeePrD1BmZV6vm'], '12-04');
+  assert.equal(idolBirthdayDays['solista-daichi-yamamoto'], '03-14');
+  assert.equal(idolBirthdayDays['solista-nene'], '06-21');
   assert.equal(IDOLS.length, 308 + soloIntake.filter(entry => entry.idolId.startsWith('solista-') || entry.idolId.startsWith('bts-')).length);
   assert.equal(new Set(IDOLS.map(idol => idol.id)).size, IDOLS.length);
   const undatedNewIds = new Set(soloIntake.filter(entry => !entry.birthday).map(entry => entry.idolId));

@@ -27,13 +27,15 @@ function musicTasks(user: string, now: Date) {
   if (!idols.some(row => row.kind === 'favorites' && !row.openingBatch) || openings.length) {
     tasks.push({label:openings.length ? 'Nuevas incorporaciones' : 'Favoritos de apertura', path:'/musica/idols/votar', done:0, total:openings.length || 1});
   }
-  for (const type of ['artists','idols']) {
-    const artists = type === 'artists';
-    const left = (['male','female'] as const).filter(category => artists ? !store.getBallot(user, category, date) :
-      !idols.some(row => row.kind === 'daily' && row.category === category && row.competitionDate === date));
-    tasks.push({label:artists ? 'Voto de artistas' : 'Voto de idols', done:2-left.length, total:2, until,
-      path:`/musica/${artists ? '' : 'idols/'}votar?categoria=${left[0] ?? 'male'}`});
+  for (const [scope,label] of [['all','Voto de artistas'],['group','Voto de grupos'],['soloist','Voto de solistas']] as const) {
+    const left = (['male','female'] as const).filter(category => !store.getBallot(user, category, date, scope));
+    tasks.push({label, done:2-left.length, total:2, until,
+      path:`/musica/votar?scope=${scope}&categoria=${left[0] ?? 'male'}`});
   }
+  const leftIdols = (['male','female'] as const).filter(category =>
+    !idols.some(row => row.kind === 'daily' && row.category === category && row.competitionDate === date));
+  tasks.push({label:'Voto de idols', done:2-leftIdols.length, total:2, until,
+    path:`/musica/idols/votar?categoria=${leftIdols[0] ?? 'male'}`});
   if (store.dailyLuckAvailable) {
     const roll = store.dailyLuckRolls.find(row => row.participantId === user && row.date === date);
     tasks.push({label:roll && !roll.selections ? 'Repartir puntos del dado' : 'Suerte diaria',

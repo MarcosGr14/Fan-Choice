@@ -9,7 +9,7 @@ import type { SpecialEventEntry } from '../types/specialEvents';
 import { intakeGroups } from '../data/musicIntake';
 import { soloIntake } from '../data/musicSoloIntake';
 import { today } from '../services/dates';
-import { musicOpeningPoints, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
+import { musicOpeningAward, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
 import { bingoFrom, bingoSeasonOn, type BingoAward } from '../types/bingo';
 // ==============================================================================
@@ -26,6 +26,7 @@ import {
   ArtistCumulativeStats,
   ArchivedSeasonRecord,
   Category,
+  BallotScope,
   SyncStatus,
   SeasonFrozenResult,
 } from '../types';
@@ -49,6 +50,8 @@ import { PostgresPersistence } from './postgresPersistence';
 
 // Public views may lag changes from another server by up to two minutes.
 const PUBLIC_SNAPSHOT_TTL_MS = 120_000;
+const ballotKey = (participant: string, category: Category, date: string, scope: BallotScope = 'all') =>
+  `${participant}-${category}-${date}${scope === 'all' ? '' : '-' + scope}`;
 
 export class LeagueStore {
   public idolSubmissions: IdolSubmission[] = [];
@@ -162,7 +165,7 @@ export class LeagueStore {
 
     // Initial ballots
     for (const b of INITIAL_BALLOTS) {
-      const key = `${b.participantId}-${b.category}-${b.competitionDate}`;
+      const key = ballotKey(b.participantId, b.category, b.competitionDate, b.scope);
       this.ballots.set(key, { ...b });
     }
   }
@@ -253,7 +256,7 @@ export class LeagueStore {
       for (const s of seasons) this.seasons.set(s.id, s);
       this.activeSeasonId = activeSeason ? activeSeason.id : '';
       for (const b of ballots) {
-        this.ballots.set(`${b.participantId}-${b.category}-${b.competitionDate}`, b);
+        this.ballots.set(ballotKey(b.participantId, b.category, b.competitionDate, b.scope), b);
       }
       const scoringDates = new Set([...listening.keys(), ...ballots.map((b) => b.competitionDate)]);
       for (const date of scoringDates) {
@@ -568,13 +571,13 @@ export class LeagueStore {
   }
 
   // --- BALLOTS ---
-  getBallot(participantId: string, category: Category, competitionDate: string): DailyBallot | undefined {
-    return this.ballots.get(`${participantId}-${category}-${competitionDate}`);
+  getBallot(participantId: string, category: Category, competitionDate: string, scope: BallotScope = 'all'): DailyBallot | undefined {
+    return this.ballots.get(ballotKey(participantId, category, competitionDate, scope));
   }
 
   async saveBallot(ballot: DailyBallot) {
     if (this.persistence) await this.persistence.saveBallot(ballot);
-    const key = `${ballot.participantId}-${ballot.category}-${ballot.competitionDate}`;
+    const key = ballotKey(ballot.participantId, ballot.category, ballot.competitionDate, ballot.scope);
     this.ballots.set(key, ballot);
     this.applyListeningRecords(ballot.competitionDate, this.getListeningRecords(ballot.competitionDate));
   }
@@ -730,8 +733,9 @@ export class LeagueStore {
         for (const id of entry.groupIds ?? []) {
           const stats = statsMap.get(id);
           if (!stats) continue;
-          stats.openingPoints = (stats.openingPoints ?? 0) + musicOpeningPoints;
-          stats.cumulativePoints += musicOpeningPoints;
+          const points = musicOpeningAward(entry.openingBatch);
+          stats.openingPoints = (stats.openingPoints ?? 0) + points;
+          stats.cumulativePoints += points;
         }
       }
       for (const [id, points] of this.musicEngagementPoints(activeSeason.id,'artist',endDate)) {

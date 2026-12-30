@@ -1,8 +1,16 @@
 import type { Category, MusicScene } from '../types';
 
-export type SoloIntake = { id: string; name: string; spotifyId: string; idolId: string; category: Category; country: string; scene: MusicScene; birthday?: string };
+export type SoloIntake = { id: string; name: string; spotifyId: string; idolId: string; category: Category; country: string; scene: MusicScene; birthday?: string; batch?: string };
 
 export const soloIntake: readonly SoloIntake[] = [
+  { id: 'hoshi', name: 'HOSHI', spotifyId: '6nWKAdMv1BDq1zHfZzkdbR', idolId: 'seventeen-hoshi', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'joshua', name: 'Joshua', spotifyId: '74AwWFYdjQ3ER5vHO4H7b0', idolId: 'seventeen-joshua', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'dk', name: 'DK', spotifyId: '7G1kUsPtQCdolV6CPwHmh2', idolId: 'seventeen-dk', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'seungkwan', name: 'Seungkwan', spotifyId: '0Vb2DjojEYsasFpc3aTZb6', idolId: 'seventeen-seungkwan', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'vernon', name: 'Vernon', spotifyId: '2Y34b9AOK30zXgL7cAH4NG', idolId: 'seventeen-vernon', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'ryul', name: 'Ryul', spotifyId: '3fuWHcDaJIqCYoFWh29pCk', idolId: 'lngshot-ryul', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+  { id: 'woojin', name: 'Woojin', spotifyId: '03EbJpxyuSdoxVkaOr7gKY', idolId: 'lngshot-woojin', category: 'male', country: 'KR', scene: 'kpop', batch: 'solo-intake-2027' },
+
   { id: 'swetty', name: 'swetty', spotifyId: '1upcOMqQPeePrD1BmZV6vm',
     idolId: 'solista-swetty', category: 'male', country: 'JP', scene: 'jpop' },
   {
@@ -300,6 +308,7 @@ export const soloIntake: readonly SoloIntake[] = [
   },
   {
     "id": "daichi-yamamoto",
+    "birthday": "1993-03-14",
     "name": "Daichi Yamamoto",
     "spotifyId": "5jgE1ulvZ7sJpjlTwAOWPd",
     "idolId": "solista-daichi-yamamoto",
@@ -309,6 +318,7 @@ export const soloIntake: readonly SoloIntake[] = [
   },
   {
     "id": "nene",
+    "birthday": "1994-06-21",
     "name": "NENE",
     "spotifyId": "1uNnKxEFiPfhNAIPCvGRhG",
     "idolId": "solista-nene",

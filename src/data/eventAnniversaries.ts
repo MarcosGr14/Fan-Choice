@@ -3,6 +3,7 @@ import { soloIntake } from './musicSoloIntake';
 
 // Month and day of each anniversary in the reviewed Fan Choice catalog.
 export const artistDebutDays: Readonly<Record<string, string>> = {
+  '1upcOMqQPeePrD1BmZV6vm': '12-04',
   ...Object.fromEntries(intakeGroups.map(group => [group.spotifyId, group.debut.slice(5)])),
   "0CmvFWTX9zmMNCUi6fHtAx": '12-06',
   "0FRUZvZNPzM3YJMABJxf2K": '04-05',

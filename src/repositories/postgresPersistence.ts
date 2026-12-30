@@ -376,7 +376,7 @@ export class PostgresPersistence {
 
   async loadBallots(seasonId: string): Promise<DailyBallot[]> {
     const votes = await this.pool.query(
-      `SELECT id, season_id, participant_id, category, competition_date, is_locked, updated_at
+      `SELECT id, season_id, participant_id, category, to_jsonb(daily_votes)->>'ballot_scope' AS ballot_scope, competition_date, is_locked, updated_at
        FROM daily_votes WHERE season_id = $1`,
       [seasonId]
     );
@@ -405,6 +405,7 @@ export class PostgresPersistence {
       seasonId: v.season_id,
       participantId: v.participant_id,
       category: v.category as Category,
+      scope: v.ballot_scope ?? 'all',
       competitionDate: v.competition_date,
       isLocked: v.is_locked,
       items: itemsByVote.get(v.id) || [],
@@ -457,13 +458,20 @@ export class PostgresPersistence {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      const scopeColumn = await client.query(
+        `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='daily_votes' AND column_name='ballot_scope') AS present`
+      );
+      const hasScope = scopeColumn.rows[0].present === true;
+      if (!hasScope && ballot.scope && ballot.scope !== 'all') {
+        throw Object.assign(new Error('Las votaciones específicas requieren la migración 026.'), { code: 'BALLOT_SCOPE_UNAVAILABLE' });
+      }
       const { rows } = await client.query(
-        `INSERT INTO daily_votes (season_id, participant_id, category, competition_date, is_locked)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO daily_votes (season_id, participant_id, category, competition_date, is_locked${hasScope ? ', ballot_scope' : ''})
+         VALUES ($1, $2, $3, $4, $5${hasScope ? ', $6' : ''})
          ON CONFLICT ON CONSTRAINT uq_participant_daily_vote
          DO UPDATE SET is_locked = EXCLUDED.is_locked, updated_at = NOW()
          RETURNING id`,
-        [ballot.seasonId, ballot.participantId, ballot.category, ballot.competitionDate, ballot.isLocked]
+        [ballot.seasonId, ballot.participantId, ballot.category, ballot.competitionDate, ballot.isLocked, ...(hasScope ? [ballot.scope ?? 'all'] : [])]
       );
       const voteId = rows[0].id;
       await client.query('DELETE FROM daily_vote_items WHERE daily_vote_id = $1', [voteId]);

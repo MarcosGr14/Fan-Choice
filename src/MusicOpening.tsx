@@ -5,7 +5,7 @@ import { ErrorNotice, userErrorFromResponse, type UserError } from './ErrorNotic
 import { DraftNote } from './DraftNote';
 import { ballotDraftKey, useBallotDraft } from './useBallotDraft';
 import { apiClient } from './services/apiClient';
-import { musicOpeningPoints, type Idol, type MusicOpeningRound } from './types/idols';
+import { musicOpeningAward, type Idol, type MusicOpeningRound } from './types/idols';
 
 export function MusicOpening({ round, catalog, account, seasonId, date, onSaved }: {
   round: MusicOpeningRound; catalog: Idol[]; account: string; seasonId: string; date: string; onSaved: () => void;
@@ -55,7 +55,7 @@ export function MusicOpening({ round, catalog, account, seasonId, date, onSaved 
       <span>{round.groups.map(group => group.name).join(' · ')}</span>
     </summary>
     <div className="space-y-4" role="group" aria-labelledby={titleId}>
-      <p>Elige cuantas incorporaciones quieras. Cada selección recibe {musicOpeningPoints} puntos en su ranking.</p>
+      <p>Elige cuantas incorporaciones quieras. Cada selección recibe {musicOpeningAward(round.id)} puntos en su ranking.</p>
       <DraftNote stored={draft.stored} present={count > 0}/>
       <h3>Artistas</h3>
       <div className="idol-picker">{round.groups.map(group => choice(group.id, group.name, 'Artista',
