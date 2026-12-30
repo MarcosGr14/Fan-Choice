@@ -28,8 +28,8 @@ export function dailyIdolPoints(
   return 30 - position;
 }
 
-export const currentPeriodicScoringVersion = 3;
-export type PeriodicScoringVersion = 1 | 2 | typeof currentPeriodicScoringVersion;
+export const currentPeriodicScoringVersion = 4;
+export type PeriodicScoringVersion = 1 | 2 | 3 | typeof currentPeriodicScoringVersion;
 
 // Each pair is the last position in the band and its points per selection.
 type PointBand = readonly [through: number, points: number];
@@ -51,6 +51,12 @@ const periodicPointBands: Record<PeriodicScoringVersion, Record<PeriodicVoteKind
     weekly_idols: [[1, 25], [5, 22], [10, 19], [15, 16], [25, 10], [35, 5]],
     monthly_artists: [[1, 150]],
     monthly_idols: [[1, 150], [2, 100]],
+  },
+  4: {
+    weekly_artists: [[1, 125], [5, 115], [10, 105], [15, 70]],
+    weekly_idols: [[1, 175], [5, 165], [10, 145], [15, 125], [25, 105], [35, 65]],
+    monthly_artists: [[1, 250]],
+    monthly_idols: [[1, 300], [2, 250]],
   },
 };
 

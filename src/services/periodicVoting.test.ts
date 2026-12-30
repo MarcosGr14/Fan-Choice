@@ -28,19 +28,20 @@ export function runPeriodicVotingTests(){
  }
  const expanded = {...votes[0], selections:{male:artists.map(x=>x.id),female:[]}};
  assert(periodicPoints([expanded],'s','weekly_artists',['m9','m10','m14'],'male').map(x=>x.points).join(',')==='15,10,10','weekly artist positions 11–15 award 10 points');
- assert(scoringVersionForPeriod(votes,'s','weekly_artists','2026-11-23')===3 &&
-   scoringVersionForPeriod(votes,'s','weekly_artists','2026-11-30')===3,'New ballots use the current scale');
+ assert(scoringVersionForPeriod(votes,'s','weekly_artists','2026-11-23')===4 &&
+   scoringVersionForPeriod(votes,'s','weekly_artists','2026-11-30')===4,'New ballots use the current scale');
  assert(dailyArtistPoints(1)===100 && dailyArtistPoints(10)===55 &&
    dailyIdolPoints(1)===150 && dailyIdolPoints(35)===25 && dailyIdolPoints(26,2)===0,
    'Daily scales have the expected endpoints and preserve older limits');
- assert(Array.from({length:10},(_,i)=>i+1).every(rank=>pointsForPeriodicPosition('weekly_artists',rank)<dailyArtistPoints(rank)),
-   'Weekly artist awards are symbolic compared with daily awards');
- assert(Array.from({length:35},(_,i)=>i+1).every(rank=>pointsForPeriodicPosition('weekly_idols',rank)<dailyIdolPoints(rank)),
-   'Weekly idol awards are below daily awards');
+ assert(Array.from({length:10},(_,i)=>i+1).every(rank=>pointsForPeriodicPosition('weekly_artists',rank)>dailyArtistPoints(rank)),
+   'Weekly artist awards exceed daily awards');
+ assert(Array.from({length:35},(_,i)=>i+1).every(rank=>pointsForPeriodicPosition('weekly_idols',rank)>dailyIdolPoints(rank)),
+   'Weekly idol awards exceed daily awards');
  const previouslySubmitted = {...expanded, scoringVersion: 2 as const};
  assert(periodicPoints([previouslySubmitted],'s','weekly_artists',['m14','m15','m19'],'male').map(x=>x.points).join(',')==='25,15,15',
    'Previously submitted weekly artist ballots retain points through position 20');
- assert(pointsForPeriodicPosition('weekly_idols',35)===5 && pointsForPeriodicPosition('weekly_idols',36)===0,'Weekly idol awards remain unchanged');
+ assert(pointsForPeriodicPosition('weekly_idols',35)===65 && pointsForPeriodicPosition('weekly_idols',36)===0,'Weekly idol awards remain unchanged');
+ assert(pointsForPeriodicPosition('monthly_artists',1)>pointsForPeriodicPosition('weekly_artists',1) && pointsForPeriodicPosition('monthly_idols',2)>pointsForPeriodicPosition('weekly_idols',1),'Monthly awards exceed weekly awards');
  const female=IDOLS.filter(i=>i.category==='female').slice(0,2);
  const monthlyIdol:PeriodicSubmission={seasonId:'s',participantId:'p',kind:'monthly_idols',periodKey:'2026-11',submittedDate:'2026-11-24',selections:{male:[],female:female.map(i=>i.id)}};
  const historicRanking=rankIdols([{
