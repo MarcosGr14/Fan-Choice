@@ -86,7 +86,21 @@ export async function runApiIntegrationTests(): Promise<{ passed: number; failed
       headers: activityHeaders, signal: AbortSignal.timeout(5000),
     });
     assert(activity.status === 200, 'Music engagement returns without blocking the request queue');
-    await activity.json();
+    const activityData = await activity.json();
+    const presenceBody = { seasonId: activityData.seasonId, period: activityData.day, kind: 'presence',
+      artists: [], idols: activityData.idols.slice(0, 3).map((idol: { id: string }) => idol.id),
+      idolOfDay: activityData.idols[3].id };
+    const presenceSave = await fetch(`${baseUrl}/api/v1/music-engagement`, {
+      method: 'POST', headers: { ...activityHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify(presenceBody),
+    });
+    assert(presenceSave.status === 200, 'Presence saves successfully');
+    await presenceSave.json();
+    const presenceReload = await fetch(`${baseUrl}/api/v1/music-engagement`, { headers: activityHeaders });
+    const reloadedPresence = (await presenceReload.json()).presence;
+    assert(JSON.stringify(reloadedPresence.idols) === JSON.stringify(presenceBody.idols) &&
+      reloadedPresence.idolOfDay === presenceBody.idolOfDay &&
+      JSON.stringify(reloadedPresence.awards.map((award: { points: number }) => award.points)) === '[50,50,50,150]',
+      'Presence and special idol persist after reloading');
     const nextLuck = await fetch(`${baseUrl}/api/v1/daily-luck`, {
       headers: activityHeaders, signal: AbortSignal.timeout(5000),
     });

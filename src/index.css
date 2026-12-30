@@ -1188,6 +1188,7 @@
 .engagement-results button { display:flex; align-items:center; gap:12px; min-width:0; min-height:72px; text-align:left; padding:8px 12px; }
 .engagement-results button:not(:disabled):hover { border-color:var(--green); background:var(--surface); }
 .engagement-results button:disabled { opacity:.55; }
+.engagement-results .engagement-more { grid-column:1 / -1; justify-content:center; min-height:44px; }
 .engagement-person-text { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
 .engagement-picks { display:grid; gap:14px; min-width:0; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
 .engagement-picks ol { display:grid; gap:8px; }

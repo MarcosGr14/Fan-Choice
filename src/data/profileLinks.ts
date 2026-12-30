@@ -1,3 +1,5 @@
+import { soloIntake } from './musicSoloIntake';
+
 // Cross-listings identify people, not similar display names.
 export const actingIdolLinks: Record<string, string> = {
   'kr-m-010': 'got7-jinyoung',
@@ -17,6 +19,7 @@ export const actingIdolLinks: Record<string, string> = {
 };
 
 export const artistIdolLinks: Record<string, string> = {
+  ...Object.fromEntries(soloIntake.map(entry => [entry.spotifyId, entry.idolId])),
   '0UntV1Bw2hk3fbRrm9eMP6': 'solista-b-i',
   '0qtqWLjAkheu9MaVCQ3FXa': 'twice-chaeyoung',
   '6jV25rzTKQ2zMgrqHha1V5': 'exo-chanyeol',

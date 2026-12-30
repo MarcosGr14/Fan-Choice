@@ -7,6 +7,7 @@ import { sumLuckPoints } from '../services/dailyLuck';
 import { catalogCelebrations, eventDay, eventEntryPoints } from '../services/specialEvents';
 import type { SpecialEventEntry } from '../types/specialEvents';
 import { intakeGroups } from '../data/musicIntake';
+import { soloIntake } from '../data/musicSoloIntake';
 import { today } from '../services/dates';
 import { musicOpeningPoints, type IdolSubmission, type PeriodicSubmission } from '../types/idols';
 import { periodicPoints } from '../services/periodicVoting';
@@ -147,6 +148,12 @@ export class LeagueStore {
         groupType: group.category === 'female' ? 'girl_group' : 'boy_group', musicScene: 'kpop', originCountry: 'KR',
         status: 'approved', isEligible: true, eligibilityEffectiveDate: today(),
       });
+    }
+    for (const solo of soloIntake) {
+      this.artists.set(solo.id, { id: solo.id, spotifyArtistId: solo.spotifyId, displayName: solo.name,
+        searchNormalizedName: solo.name.toLowerCase(), imageUrl: `/images/solos/${solo.id}.webp`,
+        category: solo.category, artistType: 'soloist', musicScene: solo.scene, originCountry: solo.country,
+        status: 'approved', isEligible: true, eligibilityEffectiveDate: today() });
     }
 
     // Seasons

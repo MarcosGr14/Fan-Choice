@@ -1,9 +1,13 @@
 import { intakeMembers } from './musicIntake';
+import { soloIntake } from './musicSoloIntake';
 import type { Idol } from '../types/idols';
 
 // Competition categories are curated independently of Spotify.
 export const IDOLS: Idol[] = [
   ...intakeMembers.map(member => member.idol),
+  ...soloIntake.filter(entry => entry.idolId.startsWith('solista-') || entry.idolId.startsWith('bts-'))
+    .map(entry => ({ id: entry.idolId, name: entry.name, category: entry.category,
+      group: entry.idolId.startsWith('bts-') ? 'BTS' : 'Solista' })),
   {
     "id": "twice-nayeon",
     "name": "Nayeon",

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { artistDebutDays, idolBirthdayDays } from '../data/eventAnniversaries';
 import { IDOLS } from '../data/idols';
+import { soloIntake } from '../data/musicSoloIntake';
 import { LeagueStore } from '../repositories/leagueStore';
 import type { LuckSelections } from '../types/dailyLuck';
 import type { Season } from '../types';
@@ -22,8 +23,10 @@ export async function runSpecialEventTests() {
   store.artists = new Map(artists.map(artist => [artist.id, artist]));
 
   assert.equal(Object.keys(artistDebutDays).length, 64);
-  assert.equal(IDOLS.length, 308);
-  assert(IDOLS.every(({ id }) => idolBirthdayDays[id]));
+  assert.equal(IDOLS.length, 308 + soloIntake.filter(entry => entry.idolId.startsWith('solista-') || entry.idolId.startsWith('bts-')).length);
+  assert.equal(new Set(IDOLS.map(idol => idol.id)).size, IDOLS.length);
+  const undatedNewIds = new Set(soloIntake.filter(entry => !entry.birthday).map(entry => entry.idolId));
+  assert(IDOLS.every(({ id }) => idolBirthdayDays[id] || undatedNewIds.has(id)));
   assert.equal(eventDay(makeDate('2026-12-25T04:59:59Z')), '2026-12-24');
   assert.equal(eventDay(makeDate('2026-12-25T05:00:00Z')), '2026-12-25');
 

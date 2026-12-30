@@ -1,4 +1,5 @@
 import { intakeMembers, musicIntakes } from '../data/musicIntake';
+import { soloIntake } from '../data/musicSoloIntake';
 import type { Artist, Season } from '../types';
 import type { IdolSubmission, MusicOpeningRound } from '../types/idols';
 
@@ -10,10 +11,10 @@ export function pendingMusicOpenings(artists: Artist[], season: Season | undefin
   if (!favorites.some(favorite => !favorite.openingBatch)) return [];
   const selected = new Set(favorites.flatMap(favorite => favorite.idolIds));
   const answered = new Set(favorites.map(favorite => favorite.openingBatch));
-  const newArtists = new Map(artists.filter(artist => artist.artistType === 'group' && artist.isEligible &&
+  const newArtists = new Map(artists.filter(artist => artist.isEligible &&
     artist.status === 'approved' && artist.eligibilityEffectiveDate > season.startDate &&
     artist.eligibilityEffectiveDate <= date).map(artist => [artist.spotifyArtistId, artist]));
-  return musicIntakes.flatMap(batch => {
+  const rounds: MusicOpeningRound[] = musicIntakes.flatMap(batch => {
     if (answered.has(batch.id)) return [];
     const groups = batch.groups.map(group => newArtists.get(group.spotifyId)).filter(artist => !!artist);
     if (groups.length !== batch.groups.length) return [];
@@ -21,4 +22,12 @@ export function pendingMusicOpenings(artists: Artist[], season: Season | undefin
     return [{ id: batch.id, groups: groups.map(group => ({ id: group.id, name: group.displayName, portrait: group.imageUrl })),
       idolIds: intakeMembers.filter(member => spotifyIds.has(member.spotifyId) && !selected.has(member.idol.id)).map(member => member.idol.id) }];
   });
+  const solos = soloIntake.map(entry => newArtists.get(entry.spotifyId)).filter(artist => !!artist);
+  if (!answered.has('solo-intake-2026-12') && solos.length) {
+    const soloSpotifyIds = new Set(solos.map(artist => artist.spotifyArtistId));
+    rounds.push({ id: 'solo-intake-2026-12', groups: solos.map(artist => ({ id: artist.id, name: artist.displayName, portrait: artist.imageUrl })),
+      idolIds: soloIntake.filter(entry => soloSpotifyIds.has(entry.spotifyId) && (entry.idolId.startsWith('solista-') || entry.idolId.startsWith('bts-')) && !selected.has(entry.idolId))
+        .map(entry => entry.idolId) });
+  }
+  return rounds;
 }

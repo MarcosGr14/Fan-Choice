@@ -1,4 +1,5 @@
 import { intakeMembers } from '../data/musicIntake';
+import { soloIntake } from '../data/musicSoloIntake';
 import { artistDebutDays, idolBirthdayDays } from '../data/eventAnniversaries';
 import { IDOLS } from '../data/idols';
 import type { Artist, Season } from '../types';
@@ -81,6 +82,11 @@ export function catalogCelebrations(artists: Artist[], season: Season | undefine
   if (from > until) return [];
   const admissionDates = new Map(artists.map(artist => [artist.spotifyArtistId, artist.eligibilityEffectiveDate]));
   const intakeDates = new Map(intakeMembers.map(member => [member.idol.id, admissionDates.get(member.spotifyId)]));
+  for (const entry of soloIntake) {
+    if (entry.idolId.startsWith('solista-') || entry.idolId.startsWith('bts-')) {
+      intakeDates.set(entry.idolId, admissionDates.get(entry.spotifyId));
+    }
+  }
   const targets = [
     ...artists.filter(a => a.isEligible && a.status === 'approved' && artistDebutDays[a.spotifyArtistId]).map(a => ({
       kind: 'artist' as const, targetId: a.id, name: a.displayName, imageUrl: a.imageUrl,

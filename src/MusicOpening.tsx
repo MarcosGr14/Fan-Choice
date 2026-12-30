@@ -57,8 +57,8 @@ export function MusicOpening({ round, catalog, account, seasonId, date, onSaved 
     <div className="space-y-4" role="group" aria-labelledby={titleId}>
       <p>Elige cuantas incorporaciones quieras. Cada selección recibe {musicOpeningPoints} puntos en su ranking.</p>
       <DraftNote stored={draft.stored} present={count > 0}/>
-      <h3>Grupos</h3>
-      <div className="idol-picker">{round.groups.map(group => choice(group.id, group.name, 'Grupo',
+      <h3>Artistas</h3>
+      <div className="idol-picker">{round.groups.map(group => choice(group.id, group.name, 'Artista',
         <span className="idol-portrait" aria-hidden="true"><img src={group.portrait} alt="" loading="lazy" width={72} height={72}/></span>))}</div>
       {!!idols.length && <><h3>Idols</h3>
         <div className="idol-picker">{idols.map(idol => choice(idol.id, idol.name, idol.group, <IdolPortrait idol={idol}/>))}</div></>}
